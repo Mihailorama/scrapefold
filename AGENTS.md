@@ -46,7 +46,7 @@ Releases are Plane **Modules** named after the version (`v0.12.0`). Plane Releas
 3. Create the `vX.Y.Z` module and add the shipped issues to it.
 4. On each issue, comment with the version and the GitHub Release and PyPI links, then set it to **Done**.
 
-An agent may perform step 4 only after the step-2 check passes. This is the repo exception to the shared rule that only a human sets Done.
+An agent may perform step 4 only after the step-2 check passes. Release-based Done is how this repo applies the shared rule that the owning session closes its own issues once the result is live (owner 2026-12-01).
 
 ## Output
 
