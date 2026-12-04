@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.Mihailorama/scrapefold -->
 <p align="center">
   <img src="docs/assets/logo.svg" alt="Scrapefold" width="420">
 </p>

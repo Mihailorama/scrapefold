@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-04
+
+### Added
+
+- `scrapefold mcp` runs the MCP server over stdio, so
+  `uvx --with mcp scrapefold mcp` works without a local install.
+- Listed in the official MCP Registry as `io.github.Mihailorama/scrapefold`
+  (`server.json`, `mcp-name` marker in README, CI publishes after PyPI).
+
 ### Added
 
 - `lurkapi` engine: LurkAPI, a Scrape Creators-compatible social API at
