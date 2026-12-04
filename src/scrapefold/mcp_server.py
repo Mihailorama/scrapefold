@@ -22,7 +22,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
 _INSTALL_HINT = (
     'scrapefold-mcp requires the "mcp" optional extra:\n\n    pip install "scrapefold[mcp]"\n'
@@ -49,16 +49,27 @@ def _result_payload(result: Any) -> dict[str, Any]:
     return payload
 
 
-def build_server() -> FastMCP:
-    """Construct the FastMCP server. Raises ImportError if ``mcp`` is missing."""
-    from mcp.server.fastmcp import FastMCP
+def _server_class() -> type[MCPServer]:
+    try:  # mcp 2.x
+        from mcp.server.mcpserver import MCPServer
+
+        return MCPServer
+    except ImportError:  # mcp 1.x
+        from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined,unused-ignore]
+
+        return FastMCP  # type: ignore[no-any-return,unused-ignore]
+
+
+def build_server() -> MCPServer:
+    """Construct the MCP server. Raises ImportError if ``mcp`` is missing."""
+    MCPServer = _server_class()  # noqa: N806
 
     import scrapefold
     from scrapefold import AllEnginesFailed, ScrapeOptions
     from scrapefold import classify_url as _classify
     from scrapefold.engines import list_engine_names
 
-    server = FastMCP("scrapefold", instructions=_INSTRUCTIONS)
+    server = MCPServer("scrapefold", instructions=_INSTRUCTIONS)
 
     @server.tool()
     async def scrape_url(

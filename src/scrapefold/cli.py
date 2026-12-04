@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: scrape, crawl, list-engines, classify, install, doctor, update.
+Subcommands: scrape, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -325,6 +325,14 @@ def install(
     except Exception as exc:
         typer.echo(f"install failed for {client}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+
+
+@app.command()
+def mcp() -> None:
+    """Run the scrapefold MCP server over stdio (same as scrapefold-mcp)."""
+    from scrapefold.mcp_server import main as serve
+
+    serve()
 
 
 def main() -> None:

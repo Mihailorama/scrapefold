@@ -10,6 +10,18 @@ import pytest
 from scrapefold import mcp_server
 from scrapefold.result import ScrapeResult
 
+
+async def _call(server: Any, name: str, args: dict[str, Any]) -> Any:
+    """call_tool across mcp 1.x (content, structured) and 2.x (CallToolResult)."""
+    out = await server.call_tool(name, args)
+    if isinstance(out, tuple):
+        return out[1]
+    data = getattr(out, "structured_content", None)
+    if data is None:
+        data = out.structuredContent
+    return data
+
+
 requires_mcp = pytest.mark.skipif(
     importlib.util.find_spec("mcp") is None,
     reason="mcp extra not installed (pip install 'scrapefold[mcp]')",
@@ -113,7 +125,8 @@ async def test_scrape_url_tool_returns_markdown_payload(
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
 
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool(
+    structured = await _call(
+        server,
         "scrape_url",
         {"url": "https://example.com/", "engines": "jina,firecrawl", "stealth": True},
     )
@@ -157,9 +170,7 @@ async def test_crawl_site_tool_returns_stitched_markdown(
     monkeypatch.setattr("scrapefold.crawl_site", _fake_crawl)
 
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool(
-        "crawl_site", {"url": "https://example.com/", "max_pages": 5}
-    )
+    structured = await _call(server, "crawl_site", {"url": "https://example.com/", "max_pages": 5})
 
     assert structured["markdown"] == "# stitched"
     assert structured["pages"] == [{"url": "https://example.com/a", "engine": "stub"}]
@@ -174,7 +185,7 @@ async def test_crawl_site_tool_returns_stitched_markdown(
 @requires_mcp
 async def test_list_engines_tool() -> None:
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool("list_engines", {})
+    structured = await _call(server, "list_engines", {})
     names = structured["result"] if isinstance(structured, dict) else structured
     assert "requests" in names
 
@@ -182,9 +193,7 @@ async def test_list_engines_tool() -> None:
 @requires_mcp
 async def test_classify_url_tool() -> None:
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool(
-        "classify_url", {"url": "https://www.linkedin.com/in/someone"}
-    )
+    structured = await _call(server, "classify_url", {"url": "https://www.linkedin.com/in/someone"})
     assert structured["site_class"] == "linkedin_profile"
 
 
@@ -210,7 +219,8 @@ async def test_scrape_url_focus_filters_markdown(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
 
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool(
+    structured = await _call(
+        server,
         "scrape_url",
         {"url": "https://example.com/", "focus": "price dollars cost"},
     )
@@ -239,7 +249,7 @@ async def test_scrape_url_all_engines_failed_structured(
     monkeypatch.setattr("scrapefold.scrape", _raise)
 
     server = mcp_server.build_server()
-    _content, structured = await server.call_tool("scrape_url", {"url": "https://example.com/"})
+    structured = await _call(server, "scrape_url", {"url": "https://example.com/"})
 
     assert structured["error"] == "all engines failed"
     assert structured["failures"] == ["requests:403", "jina:timeout"]
