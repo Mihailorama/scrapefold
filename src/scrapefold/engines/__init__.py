@@ -147,6 +147,11 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
             "scrapefold.engines.brightdata", fromlist=["BrightDataUnlockerEngine"]
         ).BrightDataUnlockerEngine
     ),
+    "impersonate": lambda: (
+        __import__(
+            "scrapefold.engines.impersonate", fromlist=["ImpersonateEngine"]
+        ).ImpersonateEngine
+    ),
     "lightpanda": lambda: (
         __import__("scrapefold.engines.lightpanda", fromlist=["LightpandaEngine"]).LightpandaEngine
     ),

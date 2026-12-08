@@ -363,6 +363,8 @@ def _race(*engines: str, **kwargs: object) -> RaceStep:
 
 _GENERAL_LADDER: Ladder = (
     _seq("requests", cost=_FREE),  # T0
+    # T0.5 Safari TLS fingerprint + link-preview UAs, no browser (SCRAPEFOLD-17 bench).
+    _seq("impersonate"),
     # T1 free JS: lightpanda (~1 s, no stealth) then obscura (Chrome UA/
     # fingerprint; got Amazon + LinkedIn public pages in the 2026-11-01 check).
     _seq("lightpanda"),
@@ -446,6 +448,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     "amazon_product": (
         # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint first.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
+        _seq("impersonate"),
         # Free next: both returned the real product page in the 2026-11-01
         # live check (obscura every run, lightpanda intermittently).
         _seq("lightpanda"),
@@ -455,6 +458,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("firecrawl", cost=_MED),
     ),
     "amazon_search": (
+        _seq("impersonate"),
         _seq("scrapingdog", cost=_LOW),
         _race("brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"),
     ),
@@ -525,6 +529,7 @@ LADDERS: dict[SiteClass, Ladder] = {
             "socialcrawl",
             "apify_actor",
             "requests",
+            "impersonate",
             budget_accounting="sum_all",
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
@@ -540,6 +545,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("telegram"),
         _race("tgstat", "telemetr", "apify_actor", budget_accounting="sum_all"),
         _seq("requests"),
+        _seq("impersonate"),
         _race("lightpanda", "scrapling_stealth"),
     ),
     # VK (vk.com / vk.ru) — structured path is the Apify VK actor; stealth
@@ -582,6 +588,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     "wikipedia": (_seq("requests"),),
     "news_site": (
         _seq("requests"),
+        _seq("impersonate"),
         _seq("scrapling_stealth"),
     ),
     "government": (
@@ -591,6 +598,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     "ecommerce_other": (
         _seq("requests"),
+        _seq("impersonate"),
         _seq("lightpanda"),
         _seq("obscura"),
         _race("scrapling_stealth", "cloakbrowser"),
@@ -609,6 +617,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     # Anti-bot vendor — reclassification targets
     "cloudflare_protected": (
+        _seq("impersonate"),
         # pydoll / camoufox specifically advertise clearing Cloudflare +
         # Turnstile without plugins; race them alongside the other free stealth
         # browsers before any paid fan-out.
@@ -617,14 +626,17 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "datadome_protected": (
+        _seq("impersonate"),
         _race("cloakbrowser", "obscura"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "akamai_protected": (
+        _seq("impersonate"),
         _seq("cloakbrowser"),
         _race("brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"),
     ),
     "perimeterx_protected": (
+        _seq("impersonate"),
         _seq("cloakbrowser"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),

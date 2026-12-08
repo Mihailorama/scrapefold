@@ -132,7 +132,7 @@ def test_difficulty_classes_skip_requests() -> None:
         first = get_ladder(cls)[0]
         engines = step_engines(first)
         assert "requests" not in engines, f"{cls} starts with requests"
-        stealth = {"cloakbrowser", "obscura", "scrapling_stealth"}
+        stealth = {"cloakbrowser", "obscura", "scrapling_stealth", "impersonate"}
         assert any(e in stealth for e in engines), f"{cls} first step has no stealth engine"
 
 

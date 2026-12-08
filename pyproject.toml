@@ -59,6 +59,7 @@ selenium     = ["selenium>=4.44", "webdriver-manager>=4.0"]
 jina         = []
 cloudflare   = []
 scrapling    = ["scrapling[fetchers]>=0.4"]
+impersonate  = ["curl_cffi>=0.11"]
 crawl4ai     = ["crawl4ai>=0.8"]
 outscraper   = ["outscraper>=6.0"]
 apify        = ["apify-client>=3.0"]
@@ -77,10 +78,10 @@ pydoll       = ["pydoll-python>=2.0"]
 camoufox     = ["camoufox[geoip]>=0.4"]
 trafilatura  = ["trafilatura>=2.0"]
 # --- interfaces ---
-mcp          = ["mcp>=1.27"]
+mcp          = ["mcp>=1.27", "curl_cffi>=0.11"]  # impersonate engine on by default for MCP users
 # --- meta ---
 all = [
-    "scrapefold[firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp]",
+    "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp]",
 ]
 test = [
     "pytest>=9.0",

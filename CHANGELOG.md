@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- `impersonate` engine: plain HTTP with Safari's TLS fingerprint (curl_cffi), then a retry as
+  the Slack and Facebook/iMessage link-preview bots when the answer looks like a block page.
+  No browser, no API key. Sits right after `requests` in the general, news, government,
+  e-commerce and Telegram ladders, leads the Cloudflare/DataDome/Akamai/PerimeterX ladders and
+  the free part of the Amazon ladders, and races in the Reddit step. New `impersonate` extra,
+  also pulled by `mcp`. `opts.extra["impersonate_fallbacks"] = False` skips the preview
+  retries. Approach from Belluxx/sharp-search (MIT) (SCRAPEFOLD-17).
+- `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems, same corpus and pass
+  rule as sharp-search, reports pass rate, median fetch time and peak memory (SCRAPEFOLD-17).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
