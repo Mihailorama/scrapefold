@@ -2526,3 +2526,40 @@ async def test_step_cap_and_deadline_leave_time_for_next_step(
     assert result.engine == "rec"
     assert seen[0] == 1  # the step cap, not the walk's 60 s
     assert seen[1] >= 58  # the next step still has nearly the whole budget
+
+
+async def test_step_cap_covers_all_race_members(
+    stub_registry: dict[str, type[ScrapeEngine]],
+    stub_ladder: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Five installed browsers at 15 s each used to eat the 60 s walk (SCRAPEFOLD-44).
+    import asyncio
+
+    from scrapefold import router as router_mod
+    from scrapefold.router import walk
+
+    calls: list[str] = []
+
+    async def _hang(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        calls.append(self.NAME)
+        await asyncio.sleep(30)
+        raise AssertionError("deadline did not fire")
+
+    async def _record(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        return _make_result("rec", url=url)
+
+    caps = EngineCapabilities(requires_api_key=False)
+    for name in ("hang1", "hang2"):
+        cls = type(name, (ScrapeEngine,), {"NAME": name, "CAPABILITIES": caps, "_fetch": _hang})
+        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+    rec = type("_Rec", (ScrapeEngine,), {"NAME": "rec", "CAPABILITIES": caps, "_fetch": _record})
+    monkeypatch.setitem(_REGISTRY, "rec", lambda: rec)
+    monkeypatch.setattr(router_mod, "_DEADLINE_GRACE_S", 0)
+    stub_ladder(
+        (RaceStep(engines=("hang1", "hang2"), max_timeout_s=1), SequentialStep(engine="rec"))
+    )
+
+    result = await walk("https://example.com/", ScrapeOptions(timeout_s=60))
+
+    assert result.engine == "rec" and calls == ["hang1"]

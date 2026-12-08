@@ -599,17 +599,26 @@ async def _walk_inner(
         # the default "inherit" keeps the walk byte-for-byte unchanged.
         _apply_budget_mode(budget, step.budget_mode)
 
+        step_started_ms = budget.elapsed_ms
         for engine_name in engines_to_try:
             # Elapsed-time budget check (per-engine, mirrors override path).
             if budget.elapsed_ms >= opts.timeout_s * 1000:
                 logger.info("router: walk halted budget=timeout (ladder path)")
                 failures.append("budget:timeout")
                 raise AllEnginesFailed(url=url, failures=failures)
+            # max_timeout_s caps the whole step, not each member: race members run one
+            # after another, and five capped browsers used to eat the walk (SCRAPEFOLD-44).
+            step_cap_s = None
+            if step.max_timeout_s is not None:
+                step_cap_s = int(step.max_timeout_s - (budget.elapsed_ms - step_started_ms) / 1000)
+                if step_cap_s < 1:
+                    failures.append(f"{engine_name}:step_timeout")
+                    break
 
             attempt = await _attempt_engine(
                 engine_name=engine_name,
                 url=url,
-                opts=_with_remaining_timeout(opts, budget.elapsed_ms, cap_s=step.max_timeout_s),
+                opts=_with_remaining_timeout(opts, budget.elapsed_ms, cap_s=step_cap_s),
                 policy=policy,
                 budget_cost_usd=budget.cost_usd,
                 budget_engines_tried=budget.engines_tried,
