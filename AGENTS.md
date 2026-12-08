@@ -6,7 +6,7 @@ This file mirrors [CLAUDE.md](CLAUDE.md) — pointers, not content. Read the doc
 
 ## What this project is
 
-`scrapefold` — unified Python library for web scraping with one async API across 47 engines and a built-in anti-bot escalation ladder.
+`scrapefold` — unified Python library for web scraping with one async API across 49 engines and a built-in anti-bot escalation ladder.
 
 ## Start here
 
@@ -37,16 +37,16 @@ States (owner decision 2026-11-01):
 
 - **Todo**: accepted and not started. **In Progress**: code is being written.
 - **In Review**: the code is finished and the PR is open or awaiting merge. Nothing is released yet.
-- **Done**: shipped in a published release. Merged-but-unreleased work stays In Review.
+- **Done**: shipped in a published release and accepted by Mike. Only a human sets Done; agents never do (owner 2026-12-04). Merged-but-unreleased work stays In Review.
 
 Releases are Plane **Modules** named after the version (`v0.12.0`). Plane Releases returns 404 on this instance. When releasing (see CONTRIBUTING.md › Release):
 
 1. Every CHANGELOG entry names its `SCRAPEFOLD-<n>`.
 2. After the `vX.Y.Z` tag is pushed, verify that PyPI serves `X.Y.Z` and that the GitHub Release exists.
 3. Create the `vX.Y.Z` module and add the shipped issues to it.
-4. On each issue, comment with the version and the GitHub Release and PyPI links, then set it to **Done**.
+4. On each issue, comment with the version and the GitHub Release and PyPI links, and leave it in **In Review** for Mike to accept and set Done.
 
-An agent may perform step 4 only after the step-2 check passes. Release-based Done is how this repo applies the shared rule that the owning session closes its own issues once the result is live (owner 2026-12-01).
+An agent posts the step-4 comment only after the step-2 check passes. This replaces the 2026-12-01 rule that let the agent set Done after a release (owner 2026-12-04).
 
 ## Output
 

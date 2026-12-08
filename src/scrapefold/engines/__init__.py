@@ -48,6 +48,9 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
         __import__("scrapefold.engines.scraperapi", fromlist=["ScraperApiEngine"]).ScraperApiEngine
     ),
     "exa": lambda: __import__("scrapefold.engines.exa", fromlist=["ExaEngine"]).ExaEngine,
+    "flowda": lambda: (
+        __import__("scrapefold.engines.flowda", fromlist=["FlowdaEngine"]).FlowdaEngine
+    ),
     "tinyfish": lambda: (
         __import__("scrapefold.engines.tinyfish", fromlist=["TinyFishEngine"]).TinyFishEngine
     ),
@@ -146,6 +149,11 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
         __import__(
             "scrapefold.engines.brightdata", fromlist=["BrightDataUnlockerEngine"]
         ).BrightDataUnlockerEngine
+    ),
+    "impersonate": lambda: (
+        __import__(
+            "scrapefold.engines.impersonate", fromlist=["ImpersonateEngine"]
+        ).ImpersonateEngine
     ),
     "lightpanda": lambda: (
         __import__("scrapefold.engines.lightpanda", fromlist=["LightpandaEngine"]).LightpandaEngine

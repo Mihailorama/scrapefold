@@ -6,6 +6,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- `impersonate` engine: plain HTTP with Safari's TLS fingerprint (curl_cffi), then a retry as
+  the Slack and Facebook/iMessage link-preview bots when the answer looks like a block page.
+  No browser, no API key. Sits right after `requests` in the general, news, government,
+  e-commerce and Telegram ladders, leads the Cloudflare/DataDome/Akamai/PerimeterX ladders and
+  the free part of the Amazon ladders, and races in the Reddit step. New `impersonate` extra,
+  also pulled by `mcp`. `opts.extra["impersonate_fallbacks"] = False` skips the preview
+  retries. Approach from Belluxx/sharp-search (MIT) (SCRAPEFOLD-17).
+- `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems, same corpus and pass
+  rule as sharp-search, reports pass rate, median fetch time and peak memory (SCRAPEFOLD-17).
+- `flowda` engine (Flowda extract API, `FLOWDA_API_KEY`): live Markdown, `stealth` turns on
+  the vendor's escalation. Passed 37 of the 61 bench pages alone, 17 of them missed by the free
+  ladder. Joins the paid race in the general and anti-bot vendor ladders (SCRAPEFOLD-17).
+
+### Fixed
+
+- Detection now flags four block pages that the bench showed being returned as real content:
+  PerimeterX press-and-hold ("Robot or human?"), Imperva "Pardon Our Interruption" and
+  "Incapsula incident ID", and the Fastly/JSTOR "Client Challenge" (SCRAPEFOLD-17).
+- Paid unblockers are now reached on protected pages. Free browser steps in the general and
+  vendor ladders are capped at 15 s each (new `max_timeout_s` on ladder steps), and every
+  engine call gets a hard deadline, so a hung browser no longer eats the 60 s walk. The
+  Cloudflare/DataDome/Akamai/PerimeterX ladders end in a Firecrawl / Bright Data / ScrapingBee
+  race, and Bright Data joined the general paid race. Detection also flags the Akamai
+  "Powered and protected by" page, "It needs a human touch", DynamoDB throttling pages and
+  Scrapingdog's Google refusal (SCRAPEFOLD-44).
+- pydoll and camoufox no longer fail to start on a busy host: their browser launch window
+  follows `timeout_s` instead of the libraries' fixed 10 s and 30 s (SCRAPEFOLD-44).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added

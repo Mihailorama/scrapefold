@@ -101,6 +101,9 @@ class _StepBase:
     legal_constraints: frozenset[str] = frozenset()
     budget_mode: BudgetMode = "inherit"
     max_extra_cost_usd: float | None = None
+    # Cap on each engine call in this step, so slow free browsers leave the
+    # paid step time inside the walk's timeout_s (SCRAPEFOLD-44 bench).
+    max_timeout_s: int | None = None
 
 
 @dataclass(frozen=True)
@@ -351,6 +354,9 @@ _MED = 0.001  # $1.00 per 1k
 _HIGH = 0.0015  # $1.50 per 1k
 _KEENABLE = 0.004  # keyed Keenable fetch
 _SD_DEDICATED = 0.005  # Scrapingdog dedicated endpoints (placeholder, see engine)
+# Free headless browsers on a data-center IP mostly fail against vendor checks
+# and used to spend the whole 60 s walk before a paid unblocker ran.
+_BROWSER_CAP_S = 15
 
 
 def _seq(engine: str, *, cost: float = 0.0, **kwargs: object) -> SequentialStep:
@@ -361,22 +367,33 @@ def _race(*engines: str, **kwargs: object) -> RaceStep:
     return RaceStep(engines=tuple(engines), **kwargs)  # type: ignore[arg-type]
 
 
+# Paid step for the anti-bot vendor ladders. On 2026-12-08 Firecrawl got
+# Etsy, Reuters and Stack Overflow, Bright Data got Home Depot, and neither
+# got all four, so they race (SCRAPEFOLD-44). Flowda got 17 pages the free ladder
+# missed, live rather than cached (SCRAPEFOLD-17).
+_PAID_UNBLOCK = _race(
+    "firecrawl", "brightdata_unlocker_sync", "flowda", "scrapingbee", budget_accounting="sum_all"
+)
+
 _GENERAL_LADDER: Ladder = (
     _seq("requests", cost=_FREE),  # T0
+    # T0.5 Safari TLS fingerprint + link-preview UAs, no browser (SCRAPEFOLD-17 bench).
+    _seq("impersonate"),
     # T1 free JS: lightpanda (~1 s, no stealth) then obscura (Chrome UA/
     # fingerprint; got Amazon + LinkedIn public pages in the 2026-11-01 check).
-    _seq("lightpanda"),
-    _seq("obscura"),
-    _race("scrapling_stealth", "cloakbrowser"),  # T2 free heavy stealth
+    _seq("lightpanda", max_timeout_s=_BROWSER_CAP_S),
+    _seq("obscura", max_timeout_s=_BROWSER_CAP_S),
+    _race("scrapling_stealth", "cloakbrowser", max_timeout_s=_BROWSER_CAP_S),  # T2 free stealth
     _race(
         "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
         "jina",
         budget_accounting="sum_all",  # paid engines: each attempted req is billed
-    ),  # T3
-    _seq("brightdata_unlocker_sync", cost=_HIGH),  # T4
+    ),  # T3: Firecrawl and Bright Data cover different sites (2026-12-08 bench)
 )
 
 
@@ -446,6 +463,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     "amazon_product": (
         # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint first.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
+        _seq("impersonate"),
         # Free next: both returned the real product page in the 2026-11-01
         # live check (obscura every run, lightpanda intermittently).
         _seq("lightpanda"),
@@ -455,6 +473,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("firecrawl", cost=_MED),
     ),
     "amazon_search": (
+        _seq("impersonate"),
         _seq("scrapingdog", cost=_LOW),
         _race("brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"),
     ),
@@ -525,6 +544,7 @@ LADDERS: dict[SiteClass, Ladder] = {
             "socialcrawl",
             "apify_actor",
             "requests",
+            "impersonate",
             budget_accounting="sum_all",
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
@@ -540,6 +560,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("telegram"),
         _race("tgstat", "telemetr", "apify_actor", budget_accounting="sum_all"),
         _seq("requests"),
+        _seq("impersonate"),
         _race("lightpanda", "scrapling_stealth"),
     ),
     # VK (vk.com / vk.ru) — structured path is the Apify VK actor; stealth
@@ -582,6 +603,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     "wikipedia": (_seq("requests"),),
     "news_site": (
         _seq("requests"),
+        _seq("impersonate"),
         _seq("scrapling_stealth"),
     ),
     "government": (
@@ -591,6 +613,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     "ecommerce_other": (
         _seq("requests"),
+        _seq("impersonate"),
         _seq("lightpanda"),
         _seq("obscura"),
         _race("scrapling_stealth", "cloakbrowser"),
@@ -609,24 +632,34 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     # Anti-bot vendor — reclassification targets
     "cloudflare_protected": (
+        _seq("impersonate"),
         # pydoll / camoufox specifically advertise clearing Cloudflare +
         # Turnstile without plugins; race them alongside the other free stealth
         # browsers before any paid fan-out.
-        _race("cloakbrowser", "obscura", "scrapling_stealth", "pydoll", "camoufox"),
-        _race("firecrawl", "scrapingbee", budget_accounting="sum_all"),
-        _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _race(
+            "cloakbrowser",
+            "obscura",
+            "scrapling_stealth",
+            "pydoll",
+            "camoufox",
+            max_timeout_s=_BROWSER_CAP_S,
+        ),
+        _PAID_UNBLOCK,
     ),
     "datadome_protected": (
-        _race("cloakbrowser", "obscura"),
-        _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("impersonate"),
+        _race("cloakbrowser", "obscura", max_timeout_s=_BROWSER_CAP_S),
+        _PAID_UNBLOCK,
     ),
     "akamai_protected": (
-        _seq("cloakbrowser"),
-        _race("brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"),
+        _seq("impersonate"),
+        _seq("cloakbrowser", max_timeout_s=_BROWSER_CAP_S),
+        _PAID_UNBLOCK,
     ),
     "perimeterx_protected": (
-        _seq("cloakbrowser"),
-        _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("impersonate"),
+        _seq("cloakbrowser", max_timeout_s=_BROWSER_CAP_S),
+        _PAID_UNBLOCK,
     ),
     # Difficulty class
     "js_spa": (
