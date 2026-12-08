@@ -369,9 +369,10 @@ def _race(*engines: str, **kwargs: object) -> RaceStep:
 
 # Paid step for the anti-bot vendor ladders. On 2026-12-08 Firecrawl got
 # Etsy, Reuters and Stack Overflow, Bright Data got Home Depot, and neither
-# got all four, so they race (SCRAPEFOLD-44).
+# got all four, so they race (SCRAPEFOLD-44). Flowda got 17 pages the free ladder
+# missed, live rather than cached (SCRAPEFOLD-17).
 _PAID_UNBLOCK = _race(
-    "firecrawl", "brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"
+    "firecrawl", "brightdata_unlocker_sync", "flowda", "scrapingbee", budget_accounting="sum_all"
 )
 
 _GENERAL_LADDER: Ladder = (
@@ -386,6 +387,7 @@ _GENERAL_LADDER: Ladder = (
     _race(
         "firecrawl",
         "brightdata_unlocker_sync",
+        "flowda",
         "scrapingbee",
         "scrapingdog",
         "cloudflare",

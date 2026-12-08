@@ -17,6 +17,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   retries. Approach from Belluxx/sharp-search (MIT) (SCRAPEFOLD-17).
 - `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems, same corpus and pass
   rule as sharp-search, reports pass rate, median fetch time and peak memory (SCRAPEFOLD-17).
+- `flowda` engine (Flowda extract API, `FLOWDA_API_KEY`): live Markdown, `stealth` turns on
+  the vendor's escalation. Passed 37 of the 61 bench pages alone, 17 of them missed by the free
+  ladder. Joins the paid race in the general and anti-bot vendor ladders (SCRAPEFOLD-17).
 
 ### Fixed
 

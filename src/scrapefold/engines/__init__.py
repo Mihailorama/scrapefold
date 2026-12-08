@@ -48,6 +48,9 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
         __import__("scrapefold.engines.scraperapi", fromlist=["ScraperApiEngine"]).ScraperApiEngine
     ),
     "exa": lambda: __import__("scrapefold.engines.exa", fromlist=["ExaEngine"]).ExaEngine,
+    "flowda": lambda: (
+        __import__("scrapefold.engines.flowda", fromlist=["FlowdaEngine"]).FlowdaEngine
+    ),
     "tinyfish": lambda: (
         __import__("scrapefold.engines.tinyfish", fromlist=["TinyFishEngine"]).TinyFishEngine
     ),
