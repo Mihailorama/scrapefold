@@ -113,6 +113,10 @@ class TestIsSuspiciousAntibotPhrases:
             ("Pardon Our Interruption As you were browsing" + "x" * 300, {}),
             ("Request unsuccessful. Incapsula incident ID: 69100" + "x" * 300, {}),
             ("Title: Client Challenge URL Source: https://www.jstor.org/" + "x" * 300, {}),
+            ("Powered and protected by ![Akamai](https://www.akamai.com/logo.svg)" + "x" * 300, {}),
+            ("It needs a human touch! Please complete the check" + "x" * 300, {}),
+            ("Too Many Requests Provisioned request rate has been exceeded" + "x" * 300, {}),
+            ('{"message":"To scrape Google use our Google Search API. Docs"}' + "x" * 300, {}),
         ],
     )
     def test_wrapped_block_pages_are_suspicious(self, text: str, meta: dict) -> None:

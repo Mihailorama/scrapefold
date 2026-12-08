@@ -23,6 +23,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Detection now flags four block pages that the bench showed being returned as real content:
   PerimeterX press-and-hold ("Robot or human?"), Imperva "Pardon Our Interruption" and
   "Incapsula incident ID", and the Fastly/JSTOR "Client Challenge" (SCRAPEFOLD-17).
+- Paid unblockers are now reached on protected pages. Free browser steps in the general and
+  vendor ladders are capped at 15 s each (new `max_timeout_s` on ladder steps), and every
+  engine call gets a hard deadline, so a hung browser no longer eats the 60 s walk. The
+  Cloudflare/DataDome/Akamai/PerimeterX ladders end in a Firecrawl / Bright Data / ScrapingBee
+  race, and Bright Data joined the general paid race. Detection also flags the Akamai
+  "Powered and protected by" page, "It needs a human touch", DynamoDB throttling pages and
+  Scrapingdog's Google refusal (SCRAPEFOLD-44).
 
 ## [0.16.0] - 2026-12-04
 

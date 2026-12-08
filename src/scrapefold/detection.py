@@ -49,6 +49,10 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
     "Incapsula incident ID",  # Imperva block page
     "<title>Client Challenge</title>",  # Fastly / JSTOR challenge (raw HTML)
     "Title: Client Challenge",  # the same page through Jina Reader
+    "Powered and protected by ![Akamai]",  # Akamai block page as markdown (Adidas)
+    "It needs a human touch",  # PerimeterX block page (Fiverr)
+    "Provisioned request rate has been exceeded",  # rate-limit page (Expedia)
+    "To scrape Google use our Google Search API",  # Scrapingdog's refusal JSON
 )
 
 # A JS-app shell: little visible text while scripts dominate the document.

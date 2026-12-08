@@ -25,6 +25,7 @@ capabilities by ``ladders.derive_budget_accounting`` + the ladder golden test.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, replace
 
@@ -57,6 +58,7 @@ logger = logging.getLogger(__name__)
 # stealth browsers) still leave room for the paid fan-out. At 4 the walk halted
 # before any paid engine once the free extras were installed.
 _DEFAULT_MAX_ENGINES = 8
+_DEADLINE_GRACE_S = 5
 _DEFAULT_MAX_COST_USD = 0.05
 _DEFAULT_AVG_RESPONSE_MB = 2.0
 _DEFAULT_PROXY_ROTATIONS = 2
@@ -344,7 +346,19 @@ async def _attempt_engine(
 
         # 7. Invoke
         try:
-            result = await engine.scrape(url, call_opts)
+            # Hard deadline: not every engine honours timeout_s (a headless
+            # browser can hang well past it), and the walk budget depends on it.
+            try:
+                result = await asyncio.wait_for(
+                    engine.scrape(url, call_opts), call_opts.timeout_s + _DEADLINE_GRACE_S
+                )
+            except TimeoutError as exc:
+                raise EngineError(
+                    engine=canonical,
+                    message=f"timeout after {call_opts.timeout_s}s",
+                    elapsed_ms=(call_opts.timeout_s + _DEADLINE_GRACE_S) * 1000,
+                    cause=exc,
+                ) from exc
         except RedirectScopeViolation as exc:
             # SSRF guard: a different exit IP would follow the same off-host
             # redirect, so terminate the walk regardless of rotation.
@@ -595,7 +609,7 @@ async def _walk_inner(
             attempt = await _attempt_engine(
                 engine_name=engine_name,
                 url=url,
-                opts=_with_remaining_timeout(opts, budget.elapsed_ms),
+                opts=_with_remaining_timeout(opts, budget.elapsed_ms, cap_s=step.max_timeout_s),
                 policy=policy,
                 budget_cost_usd=budget.cost_usd,
                 budget_engines_tried=budget.engines_tried,
@@ -630,7 +644,9 @@ async def _walk_inner(
     raise AllEnginesFailed(url=url, failures=failures)
 
 
-def _with_remaining_timeout(opts: ScrapeOptions, elapsed_ms: float) -> ScrapeOptions:
+def _with_remaining_timeout(
+    opts: ScrapeOptions, elapsed_ms: float, *, cap_s: int | None = None
+) -> ScrapeOptions:
     """Hand the engine only what is left of the walk's ``timeout_s`` (SCRAPEFOLD-18).
 
     Without this every engine got the full ``timeout_s`` and a late step could
@@ -638,6 +654,8 @@ def _with_remaining_timeout(opts: ScrapeOptions, elapsed_ms: float) -> ScrapeOpt
     already stopped the walk when nothing is left.
     """
     remaining = int(opts.timeout_s - elapsed_ms / 1000)
+    if cap_s is not None:
+        remaining = min(remaining, cap_s)
     if remaining >= opts.timeout_s:
         return opts
     return opts.with_updates(timeout_s=max(1, remaining))
