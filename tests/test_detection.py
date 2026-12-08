@@ -104,6 +104,15 @@ class TestIsSuspiciousAntibotPhrases:
                 {},
             ),
             ("Unfortunately, bots use DuckDuckGo too" + "x" * 300, {"status_code": 200}),
+            # Block pages the 2026-12-08 anti-bot bench took as real (SCRAPEFOLD-17).
+            (
+                "Robot or human? Activate and hold the button to confirm that you\u2019re human."
+                + "x" * 300,
+                {"status_code": 200},
+            ),
+            ("Pardon Our Interruption As you were browsing" + "x" * 300, {}),
+            ("Request unsuccessful. Incapsula incident ID: 69100" + "x" * 300, {}),
+            ("Title: Client Challenge URL Source: https://www.jstor.org/" + "x" * 300, {}),
         ],
     )
     def test_wrapped_block_pages_are_suspicious(self, text: str, meta: dict) -> None:

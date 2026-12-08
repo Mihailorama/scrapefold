@@ -18,6 +18,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems, same corpus and pass
   rule as sharp-search, reports pass rate, median fetch time and peak memory (SCRAPEFOLD-17).
 
+### Fixed
+
+- Detection now flags four block pages that the bench showed being returned as real content:
+  PerimeterX press-and-hold ("Robot or human?"), Imperva "Pardon Our Interruption" and
+  "Incapsula incident ID", and the Fastly/JSTOR "Client Challenge" (SCRAPEFOLD-17).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
