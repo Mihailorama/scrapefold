@@ -87,7 +87,12 @@ def _adapt_launch(opts: ScrapeOptions) -> dict[str, Any]:
     ``camoufox_*`` key in ``opts.extra`` (e.g. ``camoufox_proxy``,
     ``camoufox_os``, ``camoufox_geoip``) passes through and wins over ``proxy``.
     """
-    kwargs: dict[str, Any] = {"headless": True, "humanize": True}
+    # Playwright's 30 s launch window failed on a loaded host; follow the scrape timeout.
+    kwargs: dict[str, Any] = {
+        "headless": True,
+        "humanize": True,
+        "timeout": max(opts.timeout_s, 30) * 1000,
+    }
 
     if opts.language:
         kwargs["locale"] = opts.language

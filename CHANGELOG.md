@@ -30,6 +30,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   race, and Bright Data joined the general paid race. Detection also flags the Akamai
   "Powered and protected by" page, "It needs a human touch", DynamoDB throttling pages and
   Scrapingdog's Google refusal (SCRAPEFOLD-44).
+- pydoll and camoufox no longer fail to start on a busy host: their browser launch window
+  follows `timeout_s` instead of the libraries' fixed 10 s and 30 s (SCRAPEFOLD-44).
 
 ## [0.16.0] - 2026-12-04
 
