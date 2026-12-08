@@ -154,11 +154,12 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engines", help="comma-separated engine override")
     ap.add_argument("--out", help="write JSON results here")
+    ap.add_argument("--workers", type=int, default=WORKERS, help="parallel fetches")
     args = ap.parse_args()
     opts = (
         ScrapeOptions(engines=tuple(args.engines.split(","))) if args.engines else ScrapeOptions()
     )
-    sem = asyncio.Semaphore(WORKERS)
+    sem = asyncio.Semaphore(args.workers)
     jobs = {s: [one(u, p, opts, sem) for u, p in sites] for s, sites in SITES.items()}
     results = {s: await asyncio.gather(*js) for s, js in jobs.items()}
     rows = [r | {"system": s} for s, rs in results.items() for r in rs]
