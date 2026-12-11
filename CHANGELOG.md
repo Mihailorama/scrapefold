@@ -43,6 +43,11 @@
   IDs, legal name and legal address from a business's website and its
   contact and legal pages, each with the page it came from.
 
+- Add `GrokAnswerEngine`: a cited answer from Grok's web and X search through
+  the signed-in `grok` CLI (Grok subscription, no API key), also as the `grok`
+  engine of the MCP `answer` tool. A spent subscription quota (HTTP 402)
+  raises the new `AnswerEngineUnavailable`, a `SearchEngineError`.
+
 ## 0.11.1 — 2026-12-04
 
 - `enrichfold mcp` runs the MCP server, so `uvx --with mcp enrichfold mcp`

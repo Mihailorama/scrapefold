@@ -323,3 +323,95 @@ def test_is_available_needs_a_key(cls: type, monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch.delenv(env, raising=False)
     assert cls("m").is_available() is False
     assert cls("m", api_key="k").is_available() is True
+
+
+async def test_grok_request_and_structured_citations() -> None:
+    from enrichfold.search import GrokAnswerEngine
+
+    call = Recorder(
+        {
+            "result": {
+                "type": "result",
+                "subtype": "success",
+                "is_error": False,
+                "result": "{...}",
+                "structured_output": {
+                    "answer": " Acme shipped v2 [1]. ",
+                    "sources": [
+                        {"url": "https://x.com/acme/status/1", "title": "Acme on X"},
+                        {"url": "https://acme.test/blog", "snippet": "v2 is out"},
+                        {"url": "https://x.com/acme/status/1"},
+                    ],
+                },
+            }
+        }
+    )
+
+    result = await GrokAnswerEngine("grok-4.7", call=call).answer("Acme v2")
+
+    binary, body = call.calls[0]
+    argv = body["argv"]
+    assert binary == "grok"
+    assert argv[argv.index("-m") + 1] == "grok-4.7"
+    assert argv[argv.index("--tools") + 1] == "web_search,XSearch"
+    assert "Acme v2" in argv[argv.index("-p") + 1]
+    assert json.loads(argv[argv.index("--json-schema") + 1])["required"] == [
+        "answer",
+        "sources",
+    ]
+    assert result.text == "Acme shipped v2 [1]."
+    assert result.citations == (
+        Citation("https://x.com/acme/status/1", "Acme on X"),
+        Citation("https://acme.test/blog", "", "v2 is out"),
+    )
+    assert (result.engine, result.model) == ("grok", "grok-4.7")
+
+
+async def test_grok_quota_spent_is_unavailable_other_errors_fail() -> None:
+    from enrichfold.search import AnswerEngineUnavailable, GrokAnswerEngine
+
+    spent = Recorder(
+        {
+            "result": {
+                "is_error": True,
+                "errors": [
+                    (
+                        'Internal error: {"message": "API error (status 402 Payment '
+                        'Required): Grok Build usage balance exhausted", "http_status": 402}'
+                    )
+                ],
+            }
+        }
+    )
+    with pytest.raises(AnswerEngineUnavailable) as exc_info:
+        await GrokAnswerEngine("grok-4.7", call=spent).answer("q")
+    assert exc_info.value.engine == "grok"
+
+    broken = Recorder({"result": {"is_error": True, "errors": ["error_max_turns"]}})
+    with pytest.raises(SearchEngineError) as exc_info2:
+        await GrokAnswerEngine("grok-4.7", call=broken).answer("q")
+    assert not isinstance(exc_info2.value, AnswerEngineUnavailable)
+
+
+async def test_grok_cli_transport_reads_result_line(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real subprocess path against a stub ``grok`` that prints a stream."""
+    from enrichfold.search import GrokAnswerEngine
+
+    stub = tmp_path / "grok"
+    stub.write_text(
+        "#!/bin/sh\n"
+        'echo \'{"type":"system","subtype":"init"}\'\n'
+        'echo \'{"type":"result","is_error":false,"structured_output":'
+        '{"answer":"ok","sources":[{"url":"https://a.test"}]}}\'\n'
+    )
+    stub.chmod(0o755)
+    monkeypatch.setattr(GrokAnswerEngine, "BINARY", str(stub))
+
+    engine = GrokAnswerEngine("grok-4.7")
+    assert engine.is_available()
+    result = await engine.answer("q")
+
+    assert result.text == "ok"
+    assert result.citations == (Citation("https://a.test"),)

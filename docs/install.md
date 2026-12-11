@@ -2,7 +2,7 @@
 
 You are an AI agent setting up **enrichfold** for your user. enrichfold is an
 open-source Python library for company and people enrichment. It searches the
-web across 19 search engines and 4 answer engines and keeps the source URL,
+web across 19 search engines and 5 answer engines and keeps the source URL,
 date and confidence behind every result. Follow the steps below in order, then
 report what you installed and verified.
 
@@ -72,7 +72,8 @@ The server `enrichfold-mcp` speaks stdio and exposes three tools:
   several engines, each with its URL, score and the engines that found it.
 - `list_engines()`: every search engine and whether its key is set.
 - `answer(query, engine, model)`: a cited answer from `perplexity`, `gemini`,
-  `openai` or `openrouter`. The vendor model id is required.
+  `openai`, `openrouter` or `grok` (the signed-in `grok` CLI, no key). The
+  vendor model id is required.
 
 ## 5. Provider keys (optional)
 

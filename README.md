@@ -11,7 +11,7 @@ package. Applications supply credentials. Search engines include Exa, Parallel,
 You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, Keenable,
 Jina, SerpAPI (Google, Yandex), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
 Answer engines (Perplexity, Gemini grounding, OpenAI web search, OpenRouter
-`:online`) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
+`:online`, Grok web and X search) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
 Every accepted attribute retains its source
 URL, observation time, and confidence, so downstream systems can decide whether a
 result is suitable for an automated action or requires review.
@@ -216,6 +216,13 @@ result = await GeminiAnswerEngine("gemini-3.8-flash", call=call).answer("Acme Co
 ```
 
 Gemini citations are Google's grounding redirect URLs with domain titles.
+
+`GrokAnswerEngine("grok-4.7")` needs no key: it runs the signed-in
+`grok` CLI headless on a Grok subscription, searches the web
+and X posts, and returns the sources the model cites. The subscription quota is
+weekly and shared with interactive use. When it is spent the engine raises
+`AnswerEngineUnavailable` (a `SearchEngineError`), so move on to another engine.
+
 SERP engines from ai-utils read `JINA_API_KEY`, `SERPAPI_API_KEY`,
 `SCRAPINGDOG_API_KEY` and `OUTSCRAPER_API_KEY` (ai-utils' `JINAAI_API_KEY`,
 `SERAPI_API_KEY` and `PERPLEXITYAI_API_KEY` names also work).
@@ -496,8 +503,8 @@ enrichfold install claude   # or codex, cursor, vscode, generic
 
 `enrichfold mcp` (also `enrichfold-mcp`) is a stdio MCP server with three
 tools: `search` (fused multi-engine results), `list_engines` (key status) and
-`answer` (cited answer from Perplexity, Gemini, OpenAI or OpenRouter, same
-model defaults as `ask`). It reads the same env file. Agent setup instructions:
+`answer` (cited answer from Perplexity, Gemini, OpenAI, OpenRouter or Grok,
+same model defaults as `ask`). It reads the same env file. Agent setup instructions:
 https://enrichfold.com/install.md
 
 ### TypeScript / Node.js

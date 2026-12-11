@@ -13,6 +13,9 @@ and maps the reply to an ``AnswerResult``:
   citations from the ``url_citation`` annotations.
 - ``OpenRouterAnswerEngine``: an OpenRouter ``:online`` model (OpenRouter's
   web plugin); citations from the message's ``url_citation`` annotations.
+- ``GrokAnswerEngine``: the signed-in ``grok`` CLI (Grok subscription, no API
+  key) with its web and X search; citations from a ``--json-schema`` answer.
+  ``AnswerEngineUnavailable`` when the subscription quota is spent (HTTP 402).
 
 The model is a required argument; nothing is defaulted. ``call(url, body)``
 sends the JSON body and returns the vendor's JSON reply. The caller can inject
@@ -22,7 +25,11 @@ POSTs with ``httpx`` and a key from the constructor or the environment.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
+import shutil
+import tempfile
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
@@ -30,6 +37,10 @@ from typing import Any, ClassVar
 from enrichfold.search.engines.base import SearchEngineError, check_response
 
 Call = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+class AnswerEngineUnavailable(SearchEngineError):
+    """The engine can't answer now (quota spent); try another engine."""
 
 
 @dataclass(frozen=True)
@@ -144,6 +155,8 @@ class AnswerEngine:
         try:
             raw = await (self.call or self._post)(url, body)
             text, citations = self.parse(raw)
+        except SearchEngineError:
+            raise
         except Exception as exc:
             raise SearchEngineError(self.NAME, str(exc) or type(exc).__name__) from exc
         text = text.strip()
@@ -297,12 +310,125 @@ class GeminiAnswerEngine(AnswerEngine):
         return text, citations
 
 
+GROK_PROMPT = (
+    "Research this and answer with facts you found: {query}\n"
+    "\n"
+    "Search the web and X (Twitter) posts. Cover key facts and figures, the people "
+    "and organizations involved, and recent developments. Say clearly when something "
+    "is uncertain. In sources, list every page and X post you relied on, with its "
+    "full URL (x.com/<user>/status/<id> for posts)."
+)
+
+GROK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string"},
+        "sources": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string"},
+                    "title": {"type": "string"},
+                    "snippet": {"type": "string"},
+                },
+                "required": ["url"],
+            },
+        },
+    },
+    "required": ["answer", "sources"],
+}
+
+
+class GrokAnswerEngine(AnswerEngine):
+    """Grok through the signed-in ``grok`` CLI, e.g. ``model="grok-4.7"``.
+
+    Runs ``grok -p`` headless in an empty folder with only its search tools.
+    It uses the Grok subscription, so there is no key and no per-call charge,
+    but the weekly quota is shared with interactive use: a 402 raises
+    ``AnswerEngineUnavailable``. ``call`` receives ``("grok", {"argv": [...]})``
+    and returns ``{"result": <the stream's result line>}``.
+    """
+
+    NAME = "grok"
+    BINARY = "grok"
+    TOOLS = "web_search,XSearch"
+
+    def __init__(self, model: str, *, timeout_s: float = 300.0, **kwargs: Any) -> None:
+        super().__init__(model, timeout_s=timeout_s, **kwargs)
+
+    def is_available(self) -> bool:
+        return shutil.which(self.BINARY) is not None
+
+    def request(self, query: str) -> tuple[str, dict[str, Any]]:
+        return self.BINARY, {
+            "argv": [
+                "-p",
+                GROK_PROMPT.replace("{query}", query),
+                "-m",
+                self.model,
+                "--output-format",
+                "streaming-messages-json",
+                "--json-schema",
+                json.dumps(GROK_SCHEMA),
+                "--tools",
+                self.TOOLS,
+                "--no-memory",
+                "--no-subagents",
+            ]
+        }
+
+    async def _post(self, url: str, body: dict[str, Any]) -> dict[str, Any]:
+        with tempfile.TemporaryDirectory() as cwd:
+            proc = await asyncio.create_subprocess_exec(
+                url,
+                *body["argv"],
+                "--cwd",
+                cwd,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                out, err = await asyncio.wait_for(proc.communicate(), self.timeout_s)
+            except TimeoutError:
+                proc.kill()
+                await proc.wait()
+                raise
+        result: dict[str, Any] = {}
+        for line in out.decode(errors="replace").splitlines():
+            if line.startswith("{") and '"type":"result"' in line.replace(" ", ""):
+                result = json.loads(line)
+        if not result:
+            result = {"is_error": True, "errors": [err.decode(errors="replace")[-500:]]}
+        return {"result": result}
+
+    def parse(self, raw: dict[str, Any]) -> tuple[str, list[Citation]]:
+        result = raw.get("result") or {}
+        if result.get("is_error"):
+            message = "; ".join(str(e) for e in result.get("errors") or []) or "failed"
+            if "402" in message or "usage balance exhausted" in message:
+                raise AnswerEngineUnavailable(
+                    self.NAME, "Grok subscription quota spent"
+                )
+            raise SearchEngineError(self.NAME, message)
+        out = result.get("structured_output") or {}
+        citations = [
+            Citation(s.get("url") or "", s.get("title") or "", s.get("snippet") or "")
+            for s in out.get("sources") or []
+            if isinstance(s, dict)
+        ]
+        return out.get("answer") or result.get("result") or "", citations
+
+
 __all__ = [
     "AnswerEngine",
+    "AnswerEngineUnavailable",
     "AnswerResult",
     "Call",
     "Citation",
     "GeminiAnswerEngine",
+    "GrokAnswerEngine",
     "OpenAIAnswerEngine",
     "OpenRouterAnswerEngine",
     "PerplexityAnswerEngine",

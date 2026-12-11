@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from enrichfold.search.answer import (
     AnswerEngine,
+    AnswerEngineUnavailable,
     AnswerResult,
     Citation,
     GeminiAnswerEngine,
+    GrokAnswerEngine,
     OpenAIAnswerEngine,
     OpenRouterAnswerEngine,
     PerplexityAnswerEngine,
@@ -28,9 +30,11 @@ from enrichfold.search.types import SearchHit, SearchResult
 
 __all__ = [
     "AnswerEngine",
+    "AnswerEngineUnavailable",
     "AnswerResult",
     "Citation",
     "GeminiAnswerEngine",
+    "GrokAnswerEngine",
     "OpenAIAnswerEngine",
     "OpenRouterAnswerEngine",
     "PerplexityAnswerEngine",
