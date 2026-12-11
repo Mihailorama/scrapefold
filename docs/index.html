@@ -190,6 +190,16 @@
     *, *::before, *::after { transition: none !important; }
     .btn:hover { transform: none; }
   }
+  /* Social-data API comparison (SCRAPEFOLD-63) */
+  .tbl-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 20px; }
+  table.cmp { border-collapse: collapse; width: 100%; min-width: 1180px; font-size: 13.5px; }
+  table.cmp th, table.cmp td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  table.cmp thead th { background: var(--bg-soft); color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+  table.cmp tbody th { background: var(--card); position: sticky; left: 0; white-space: nowrap; font-weight: 600; }
+  table.cmp .tag { display: block; font-size: 11px; font-weight: 500; color: var(--dim); }
+  table.cmp .tag.in { color: var(--ok); }
+  .wip { display: inline-block; font-size: 13px; color: #FACC15; border: 1px solid #FACC15; border-radius: 6px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+  .fine { font-size: 13px; color: var(--dim); margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -204,6 +214,7 @@
       <a class="hide-sm" href="#why">Why</a>
       <a class="hide-sm" href="#search">Search</a>
       <a href="#engines">Engines</a>
+      <a class="hide-sm" href="#social-apis">Social APIs</a>
       <a href="#quickstart">Quickstart</a>
       <a class="gh" href="https://github.com/mihailorama/scrapefold">GitHub ↗</a>
     </div>
@@ -373,6 +384,48 @@ page = <span class="k">await</span> scrape(hits[0].url, ScrapeOptions(engines=("
       <li><span class="sit">Page is gone (404) or paywalled now</span><span class="rec"><strong>wayback</strong> — archive.org snapshot, marked <code>source=archive.org</code></span></li>
       <li><span class="sit">Need an MCP server for AI agents</span><span class="rec"><strong>scrapefold-mcp</strong> — built-in; register with <code>scrapefold install claude</code></span></li>
     </ul>
+  </div>
+</section>
+
+<section id="social-apis">
+  <div class="wrap">
+    <h2>Social-data APIs compared <span class="wip">Under construction</span></h2>
+    <p class="lead">What each social-media data API charges, read from the vendor's own pricing and docs pages. Checked 11 December 2026. Prices change often, so check the vendor before you buy.</p>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th scope="col">API</th><th scope="col">Price model</th><th scope="col">Entry price</th><th scope="col">Per 1,000 calls</th><th scope="col">Free tier</th><th scope="col">Credits expire</th><th scope="col">Platforms</th><th scope="col">LinkedIn company posts</th><th scope="col">X user posts</th><th scope="col">Instagram user posts</th><th scope="col">Keyword search</th><th scope="col">MCP</th></tr></thead>
+      <tbody>
+<tr><th scope="row"><a href="https://lurkapi.com" rel="nofollow noopener">LurkAPI</a> <span class="tag in">in Scrapefold</span></th><td>Credit packs</td><td>$39 for 42,000 credits</td><td>$0.59</td><td>100 + 20 a day</td><td>No</td><td>16</td><td>1 credit</td><td>1 credit (9 realtime)</td><td>1 credit</td><td>X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://scrapecreators.com" rel="nofollow noopener">Scrape Creators</a> <span class="tag in">in Scrapefold</span></th><td>Credit packs</td><td>$47 for 25,000 credits</td><td>$0.99</td><td>100 once</td><td>No</td><td>15</td><td>1 credit</td><td>1 credit</td><td>1 credit</td><td>Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://sociavault.com" rel="nofollow noopener">SociaVault</a> <span class="tag in">in Scrapefold</span></th><td>Credit packs</td><td>$29 for 6,000 credits</td><td>$1.99</td><td>50 once</td><td>No</td><td>15</td><td>—</td><td>1 credit</td><td>1 credit</td><td>LinkedIn, X</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://socialfetch.dev" rel="nofollow noopener">Social Fetch</a> <span class="tag in">in Scrapefold</span></th><td>Packs or monthly</td><td>$14 for 1,000 credits</td><td>$1.64</td><td>100 once</td><td>No</td><td>16</td><td>1 credit</td><td>1 credit</td><td>1 credit</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://www.socialcrawl.dev" rel="nofollow noopener">SocialCrawl</a> <span class="tag in">in Scrapefold</span></th><td>Credit packs</td><td>£15 for 2,500 credits</td><td>£2.45–6.00</td><td>100 once</td><td>No</td><td>21</td><td>5 credits*</td><td>1 credit / page</td><td>1 credit / page</td><td>All platforms</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://apify.com" rel="nofollow noopener">Apify</a> <span class="tag in">in Scrapefold</span></th><td>Monthly + per result</td><td>Free plan, $5 usage a month</td><td>$0.40–2.70 per 1k results</td><td>$5 a month</td><td>Monthly</td><td>11</td><td>$1.50 / 1k posts</td><td>$0.40 / 1k tweets</td><td>$1.00–2.70 / 1k posts</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://anysite.io" rel="nofollow noopener">Anysite</a> <span class="tag in">in Scrapefold</span></th><td>Monthly credits</td><td>$49 a month for 15,000 credits</td><td>$1.00</td><td>7-day trial, card</td><td>Monthly</td><td>12</td><td>1 credit</td><td>1 credit</td><td>1 credit</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://enrichlayer.com" rel="nofollow noopener">Enrich Layer</a> <span class="tag in">in Scrapefold</span></th><td>Packs or yearly</td><td>$10 for 100 credits</td><td>$7.70</td><td>100 once (14 days)</td><td>Yes</td><td>1</td><td>Inside company profile</td><td>—</td><td>—</td><td>—</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://www.scrapingdog.com" rel="nofollow noopener">Scrapingdog</a> <span class="tag in">in Scrapefold</span></th><td>Monthly credits</td><td>$40 a month for 200,000 credits</td><td>$1.00</td><td>100 credits</td><td>Monthly</td><td>6</td><td>10 credits (company profile)</td><td>—</td><td>—</td><td>—</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://apidirect.io" rel="nofollow noopener">API Direct</a> <span class="tag cand">candidate</span></th><td>Per request, postpaid</td><td>No minimum</td><td>$2.00–6.00</td><td>50 per endpoint a month</td><td>—</td><td>14</td><td>$0.006</td><td>$0.006 / page</td><td>$0.006 / page</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://scrapeio.com" rel="nofollow noopener">ScrapeIO</a> <span class="tag cand">candidate</span></th><td>Credit packs</td><td>$47 for 25,000 credits</td><td>$0.99</td><td>100–200 once*</td><td>No</td><td>15</td><td>1 credit</td><td>1 credit</td><td>1 credit</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://apiforagents.dev" rel="nofollow noopener">API for Agents</a> <span class="tag cand">candidate</span></th><td>Per record</td><td>$5 first top-up</td><td>$0.225 per 1k X posts</td><td>$0.10 once</td><td>No</td><td>15</td><td>—</td><td>$0.225 / 1k posts</td><td>$1.80 / 1k posts</td><td>LinkedIn, X</td><td>—</td></tr>
+<tr><th scope="row"><a href="https://scrapefield.com" rel="nofollow noopener">ScrapeField</a> <span class="tag cand">candidate</span></th><td>Credit packs</td><td>$39 for 50,000 credits</td><td>$0.44</td><td>2,000 once</td><td>No</td><td>5</td><td>3 credits</td><td>13 credits</td><td>3 credits</td><td>LinkedIn, X</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://www.insightsocial.app" rel="nofollow noopener">InsightSocial</a> <span class="tag cand">candidate</span></th><td>Monthly or packs</td><td>$9.99 a month for 10,000 credits</td><td>—</td><td>500 a month</td><td>—</td><td>16</td><td>50 credits</td><td>10 credits / page</td><td>—</td><td>LinkedIn, X</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://brightdata.com" rel="nofollow noopener">Bright Data scrapers</a> <span class="tag cand">candidate</span></th><td>Per record</td><td>$1.50 / 1k records</td><td>$1.30–1.50 per 1k records</td><td>5,000 a month</td><td>—</td><td>3</td><td>1 record</td><td>1 record</td><td>1 record</td><td>—</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://xpoz.ai" rel="nofollow noopener">Xpoz</a> <span class="tag cand">candidate</span></th><td>Monthly</td><td>$20 a month for 7,500 credits</td><td>$2.67</td><td>500 once</td><td>Monthly</td><td>4</td><td>—</td><td>2 credits / query</td><td>12 credits / query</td><td>X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://scrapersocial.com" rel="nofollow noopener">ScraperSocial</a> <span class="tag cand">candidate</span></th><td>Monthly or top-ups</td><td>$5 for 1,000 credits</td><td>$4.50</td><td>25 once</td><td>No</td><td>13</td><td>1 credit / post</td><td>1 credit / tweet</td><td>1 credit / post</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://socialkit.dev" rel="nofollow noopener">SocialKit</a> <span class="tag cand">candidate</span></th><td>Monthly or packs</td><td>$30 for 3,000 credits</td><td>$1.40</td><td>20 a month</td><td>Monthly</td><td>7</td><td>1 credit</td><td>1 credit / 20 tweets</td><td>1 credit / 20 posts</td><td>Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://anakin.io" rel="nofollow noopener">Anakin</a> <span class="tag cand">candidate</span></th><td>Monthly</td><td>$19 a month for 5,000 credits</td><td>$0.67</td><td>300 once</td><td>Monthly</td><td>11</td><td>31 credits</td><td>2 credits</td><td>2 credits</td><td>LinkedIn, X</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://bridgly.app" rel="nofollow noopener">Bridgly</a> <span class="tag cand">candidate</span></th><td>Credit packs</td><td>$5 top-up</td><td>$1.67–2.00</td><td>100 once</td><td>No</td><td>8</td><td>1 credit / result</td><td>1 credit / page</td><td>1 credit / page</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://okdata.online" rel="nofollow noopener">okdata</a> <span class="tag cand">candidate</span></th><td>Per request</td><td>$15 top-up</td><td>$0.33</td><td>$0.20 once</td><td>No</td><td>17</td><td>$0.12 / page</td><td>$0.0025 / page</td><td>$0.005 / page</td><td>LinkedIn, X, Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://twitterapi.io" rel="nofollow noopener">TwitterAPI.io</a> <span class="tag cand">candidate</span></th><td>Top-ups or monthly</td><td>$1 for 100,000 credits</td><td>$0.15 per 1k tweets</td><td>$0.10 (31 days)</td><td>No</td><td>1</td><td>—</td><td>$0.00015 / tweet</td><td>—</td><td>X</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://hikerapi.com" rel="nofollow noopener">HikerAPI</a> <span class="tag cand">candidate</span></th><td>Per request</td><td>$20 balance</td><td>$0.60–20.00</td><td>100 once</td><td>No</td><td>2</td><td>—</td><td>—</td><td>1 request / page</td><td>Instagram</td><td>Yes</td></tr>
+<tr><th scope="row"><a href="https://ensembledata.com" rel="nofollow noopener">EnsembleData</a> <span class="tag cand">candidate</span></th><td>Monthly</td><td>$100 a month</td><td>$2.22</td><td>50 a day</td><td>Daily</td><td>8</td><td>—</td><td>4 units</td><td>1 unit / post</td><td>Instagram</td><td>—</td></tr>
+<tr><th scope="row"><a href="https://data365.co" rel="nofollow noopener">Data365</a> <span class="tag cand">candidate</span></th><td>Monthly</td><td>€300 a month</td><td>—</td><td>14-day trial via sales</td><td>—</td><td>7</td><td>—</td><td>1 credit / post</td><td>1 credit / post</td><td>X, Instagram</td><td>No</td></tr>
+<tr><th scope="row">LabelUp <span class="tag in">in Scrapefold</span></th><td colspan="11">Data pending</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="fine">Per 1,000 calls is the cheapest listed rate, USD unless marked. "Credits expire: Monthly" means a subscription allowance that resets. Platforms is the number of networks the vendor lists. * SocialCrawl lists LinkedIn company posts at 5 credits in its endpoint docs and 1 credit on its LinkedIn page. ScrapeIO states both 100 and 200 free credits on its pricing page.</p>
+    <p class="fine">"In Scrapefold" vendors already have an engine: set the vendor's key and <code>scrape(url)</code> routes to it. Candidates are under review.</p>
   </div>
 </section>
 

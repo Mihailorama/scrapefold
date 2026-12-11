@@ -203,7 +203,8 @@ class ScrapeCreatorsEngine(ScrapeEngine):
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Fetch *url* via the Scrape Creators API and return a ``ScrapeResult``."""
         endpoint, params = _adapt(opts, url, prefix=f"{self.NAME}_", route=self._route)
-        headers = {"x-api-key": self.api_key or ""}
+        # LurkAPI's Cloudflare answers 403 (error 1010) to library default user agents.
+        headers = {"x-api-key": self.api_key or "", "User-Agent": "scrapefold"}
 
         logger.debug("%s endpoint=%s params=%s", self.NAME, endpoint, params)
 

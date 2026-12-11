@@ -6,6 +6,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- `lurkapi` reads LinkedIn: company page, company posts, member profile and job
+  (1 credit each). It runs in the LinkedIn ladders right after Scrapingdog's
+  dedicated endpoint. Company slugs with a dot are refused, LurkAPI's validator
+  rejects them (SCRAPEFOLD-33).
+- Site: a social-data API comparison table with vendor-page prices, checked
+  2026-12-11, marked under construction (SCRAPEFOLD-63).
+
+### Fixed
+
+- `scrapecreators` and `lurkapi` send a `User-Agent`: LurkAPI's Cloudflare
+  answers 403 (error 1010) to library default agents (SCRAPEFOLD-33).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added

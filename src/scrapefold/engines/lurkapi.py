@@ -21,7 +21,15 @@ Target URL                     Endpoint                     Query param
 tiktok.com/@u/video/123        /v2/tiktok/video             url=<full url>
 instagram.com/<u>               /v1/instagram/profile        username=<u>
 reddit.com/.../comments/…       /v1/reddit/post/comments     url=<full url>
+linkedin.com/company/<c>        /v1/linkedin/company         url=<full url>
+linkedin.com/company/<c>/posts  /v1/linkedin/company/posts   url=<company page>
+linkedin.com/in/<u>             /v1/linkedin/profile         url=<full url>
+linkedin.com/jobs/view/<id>     /v1/linkedin/job             url=<full url>
 ============================  ===========================  ==================
+
+LinkedIn (1 credit each, checked 2026-12-11) is LurkAPI-only. Its validator
+rejects a company slug with a dot (``/company/outsponsor.com/`` -> 400
+``invalid_params``), so those URLs fail here, free, and the ladder moves on.
 
 Every other route, and the escape hatch, is the Scrape Creators one; extras use
 the ``lurkapi_`` prefix (``extra={"lurkapi_endpoint": "/v1/threads/post"}``).
@@ -29,6 +37,7 @@ the ``lurkapi_`` prefix (``extra={"lurkapi_endpoint": "/v1/threads/post"}``).
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from scrapefold.engines.scrapecreators import ScrapeCreatorsEngine, _route_for
@@ -39,7 +48,24 @@ _RENAMED = {
 }
 
 
+_LINKEDIN = (
+    (re.compile(r"linkedin\.com/company/[^/?#]+/posts"), "/v1/linkedin/company/posts"),
+    (re.compile(r"linkedin\.com/company/"), "/v1/linkedin/company"),
+    (re.compile(r"linkedin\.com/in/"), "/v1/linkedin/profile"),
+    (re.compile(r"linkedin\.com/jobs/view/"), "/v1/linkedin/job"),
+)
+_DOTTED_COMPANY = re.compile(r"linkedin\.com/company/[^/?#]*\.")
+
+
 def _lurk_route(url: str) -> tuple[str, dict[str, str]]:
+    for pattern, linkedin_endpoint in _LINKEDIN:
+        if pattern.search(url):
+            if _DOTTED_COMPANY.search(url):
+                raise ValueError(f"LurkAPI rejects a LinkedIn company slug with a dot: {url!r}")
+            if linkedin_endpoint == "/v1/linkedin/company/posts":
+                # It takes the company page URL only: ".../posts/" is a 400.
+                url = url[: url.index("/posts")] + "/"
+            return linkedin_endpoint, {"url": url}
     endpoint, params = _route_for(url)
     if endpoint == "/v1/instagram/profile":
         params = {"username": params["handle"]}
