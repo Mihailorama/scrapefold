@@ -222,6 +222,33 @@ SERP engines from ai-utils read `JINA_API_KEY`, `SERPAPI_API_KEY`,
 The `twingly` news engine reads `TWINGLY_API_KEY` (a trial key allows 100 requests).
 `scripts/parity_ai_utils.py` compares live results with a saved ai-utils output.
 
+## Businesses in an area (Google Maps)
+
+`find_places` lists the businesses Google Maps shows for a query inside a
+circle, with name, category, phone, website, address, coordinates, rating and a
+Maps link as the source of every field:
+
+```python
+from enrichfold.search import find_places
+
+result = await find_places(
+    "club de pádel", 39.4699, -0.3763, 3000,  # query, centre, radius in metres
+    provider="scrapingdog",  # SCRAPINGDOG_API_KEY, or "serpapi" (SERPAPI_API_KEY)
+    max_requests=10,  # every page is one paid request
+    language="es",
+)
+for place in result.places:
+    print(place.name, place.phone, place.website, place.source_url)
+```
+
+One Maps search stops at about 120 places, so a tile that comes back full is
+split into four and searched again. A page padded with places from outside
+the tile ends the tile. Places outside the circle are dropped. `truncated` is
+true when the budget ran out first. Emails are not included: read
+`place.website` with a page reader. The tile-splitting idea comes from
+[google-maps-leads-scraper](https://github.com/userisaziz/google-maps-leads-scraper)
+(MIT).
+
 ## Treg: people, companies, and other catalog sources
 
 Install `enrichfold[treg]` (or `enrichfold[search]`) and supply `TREG_TOKEN`.

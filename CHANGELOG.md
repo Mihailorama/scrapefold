@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `find_places`: businesses in a circle from Google Maps through ScrapingDog
+  or SerpAPI, with tile splitting past the ~120-place cap per search, a
+  required request budget, and a Maps link as the source of every place.
+
 ## 0.11.1 — 2026-12-04
 
 - `enrichfold mcp` runs the MCP server, so `uvx --with mcp enrichfold mcp`
