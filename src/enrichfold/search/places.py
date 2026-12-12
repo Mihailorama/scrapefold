@@ -16,8 +16,9 @@ promise to stay inside ``ll``), and each place is kept once, by ``data_cid``.
 
 The tile-splitting idea comes from userisaziz/google-maps-leads-scraper
 (MIT); no code was copied. Every page is one paid request, so
-``max_requests`` is required. Emails are not here: read the place's website
-with a page reader if you need them.
+``max_requests`` is required. For emails and company IDs, pass each place's
+``website`` to :func:`enrichfold.contacts.contacts_for`. For a free route
+without an API key, see :mod:`enrichfold.search.places_browser`.
 """
 
 from __future__ import annotations

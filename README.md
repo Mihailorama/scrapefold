@@ -244,10 +244,47 @@ for place in result.places:
 One Maps search stops at about 120 places, so a tile that comes back full is
 split into four and searched again. A page padded with places from outside
 the tile ends the tile. Places outside the circle are dropped. `truncated` is
-true when the budget ran out first. Emails are not included: read
-`place.website` with a page reader. The tile-splitting idea comes from
+true when the budget ran out first. The tile-splitting idea comes from
 [google-maps-leads-scraper](https://github.com/userisaziz/google-maps-leads-scraper)
 (MIT).
+
+### Without an API key: a real browser
+
+`find_places_browser` reads the same list from maps.google.com in headless
+Chromium (`pip install "enrichfold[browser]"`, then `playwright install
+chromium`). It costs nothing per request and returns the same `Place` records,
+so results from both routes merge by `place.cid`:
+
+```python
+from enrichfold.search import find_places_browser
+
+result = await find_places_browser("cafetería", 39.4699, -0.3763, 400, language="es")
+```
+
+It covers one map view (about 120 places at most), answers the cookie screen
+with "Reject all", and raises if Google shows a CAPTCHA. It never tries to solve
+one: switch to `find_places` then. In a test in central Valencia it read 46
+cafés with address and category in about 70 seconds.
+
+### Emails, phones and company IDs from the website
+
+`contacts_for` reads each website's home page and up to three linked contact,
+legal and about pages (`/contacto`, `/aviso-legal`, `/impressum` ...) and
+returns emails, phones, social profiles, tax and registry IDs (CIF, NIF, VAT,
+ИНН ...), the legal name and the legal address. Each value keeps the page it
+was found on:
+
+```python
+from enrichfold.contacts import contacts_for
+
+contacts = await contacts_for(p.website for p in result.places)
+for site, found in contacts.items():
+    for c in found:
+        print(site, c.kind, c.label, c.value, c.source_url)
+```
+
+It reads what the site prints. It does not check that a mailbox exists or that
+an ID is valid.
 
 ## Treg: people, companies, and other catalog sources
 

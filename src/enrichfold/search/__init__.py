@@ -23,6 +23,7 @@ from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.fusion import fuse, reciprocal_rank_fusion
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.places import Place, PlacesResult, find_places
+from enrichfold.search.places_browser import find_places_browser
 from enrichfold.search.types import SearchHit, SearchResult
 
 __all__ = [
@@ -41,6 +42,7 @@ __all__ = [
     "SearchOptions",
     "SearchResult",
     "find_places",
+    "find_places_browser",
     "fuse",
     "get_search_engine",
     "list_search_engine_names",
