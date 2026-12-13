@@ -145,7 +145,7 @@ class AnswerEngine:
             raw = await (self.call or self._post)(url, body)
             text, citations = self.parse(raw)
         except Exception as exc:
-            raise SearchEngineError(self.NAME, str(exc)) from exc
+            raise SearchEngineError(self.NAME, str(exc) or type(exc).__name__) from exc
         text = text.strip()
         if not text:
             raise SearchEngineError(self.NAME, f"{self.model} returned no content")

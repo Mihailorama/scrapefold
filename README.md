@@ -434,19 +434,45 @@ pip install enrichfold
 pip install 'enrichfold[search]'
 ```
 
-### MCP server and CLI
+### CLI for agents (one search layer instead of many MCP servers)
 
 ```bash
-pip install "enrichfold[mcp]"
-enrichfold install claude   # or codex, cursor, vscode, generic
-enrichfold doctor           # version, MCP extra, engines with keys
-enrichfold search "example.com company"
+uv tool install --python 3.11 "enrichfold[mcp]"   # puts enrichfold on PATH
+enrichfold doctor                                  # env file, engines with keys
+enrichfold search "acme corp pricing" --json
+enrichfold ask "who founded Acme Corp?" --json     # Perplexity sonar, cited
+enrichfold ask "latest Acme news" --engine gemini --json   # Gemini Neon + Google Search
 ```
 
-`enrichfold-mcp` is a stdio MCP server with three tools: `search` (fused
-multi-engine results), `list_engines` (key status) and `answer` (cited answer
-from Perplexity, Gemini, OpenAI or OpenRouter, model required). Keys come from
-the environment. Agent setup instructions:
+Keys come from environment variables or from `KEY=VALUE` lines in
+`~/.config/enrichfold/env` (another path via `ENRICHFOLD_ENV_FILE`). The file
+must be `chmod 600`: if its group or others have any permission, it is not read
+and `doctor` says why. Environment variables win over the file. Standard names:
+`EXA_API_KEY`, `KEENABLE_API_KEY`, `JINA_API_KEY`, `TAVILY_API_KEY`,
+`SERPER_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY` and the rest listed by
+`enrichfold list-engines`.
+
+`--json` output is stable:
+
+- `search`: `{"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}`
+- `ask`: `{"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}`
+- errors: `{"error": "..."}` on stdout and exit code 1
+
+`ask` defaults to `sonar` for Perplexity and `gemini-4-neon` for Gemini (about
+1-2 minutes per answer; `--model gemini-3.8-flash` is faster). Gemini citation
+URLs are Google's grounding redirect links. OpenAI and OpenRouter need
+`--model`.
+
+### MCP server
+
+```bash
+enrichfold install claude   # or codex, cursor, vscode, generic
+```
+
+`enrichfold mcp` (also `enrichfold-mcp`) is a stdio MCP server with three
+tools: `search` (fused multi-engine results), `list_engines` (key status) and
+`answer` (cited answer from Perplexity, Gemini, OpenAI or OpenRouter, same
+model defaults as `ask`). It reads the same env file. Agent setup instructions:
 https://enrichfold.com/install.md
 
 ### TypeScript / Node.js

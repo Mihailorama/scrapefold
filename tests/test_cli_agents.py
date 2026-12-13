@@ -1,0 +1,107 @@
+import json
+import os
+
+import pytest
+
+from enrichfold import cli
+from enrichfold.config import load_env_file
+from enrichfold.search import AnswerResult, Citation, SearchEngineError, SearchResult
+
+
+def test_env_file_loads_and_environment_wins(tmp_path, monkeypatch):
+    f = tmp_path / "env"
+    f.write_text("# keys\nexport EXA_API_KEY='from-file'\nTAVILY_API_KEY=t\nbad line\n")
+    f.chmod(0o600)
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    monkeypatch.setenv("TAVILY_API_KEY", "from-env")
+    status = load_env_file(f)
+    assert status.state == "loaded" and status.keys == ("EXA_API_KEY",)
+    assert os.environ["EXA_API_KEY"] == "from-file"
+    assert os.environ["TAVILY_API_KEY"] == "from-env"
+    monkeypatch.delenv("EXA_API_KEY")
+
+
+def test_env_file_refused_when_group_readable(tmp_path, monkeypatch):
+    f = tmp_path / "env"
+    f.write_text("EXA_API_KEY=x\n")
+    f.chmod(0o640)
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    status = load_env_file(f)
+    assert status.state == "refused" and "chmod 600" in status.reason
+    assert "EXA_API_KEY" not in os.environ
+    assert load_env_file(tmp_path / "nope").state == "missing"
+
+
+def test_search_json_schema(monkeypatch, capsys):
+    async def fake_search(query, opts):
+        return [
+            SearchResult(
+                url="https://a.com",
+                title="A",
+                snippet="s",
+                score=0.5,
+                engines=("exa", "tavily"),
+                score_breakdown={"exa": 0.5},
+            )
+        ]
+
+    monkeypatch.setattr("enrichfold.search.search", fake_search)
+    with pytest.raises(SystemExit) as exit_:
+        cli.main(["search", "q", "--json"])
+    assert exit_.value.code == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "query": "q",
+        "results": [
+            {
+                "engine": "exa",
+                "engines": ["exa", "tavily"],
+                "title": "A",
+                "url": "https://a.com",
+                "snippet": "s",
+                "score": 0.5,
+            }
+        ],
+    }
+
+
+def test_search_json_error(monkeypatch, capsys):
+    async def failing(query, opts):
+        raise SearchEngineError("search", "all search engines failed")
+
+    monkeypatch.setattr("enrichfold.search.search", failing)
+    with pytest.raises(SystemExit) as exit_:
+        cli.main(["search", "q", "--json"])
+    assert exit_.value.code == 1
+    assert "all search engines failed" in json.loads(capsys.readouterr().out)["error"]
+
+
+def test_ask_json_schema_and_default_model(monkeypatch, capsys):
+    from enrichfold.search import PerplexityAnswerEngine
+
+    seen = {}
+
+    async def fake_answer(self, query):
+        seen["model"] = self.model
+        return AnswerResult(
+            "Paris.", (Citation("https://x.fr", "X", "snip"),), "perplexity", self.model
+        )
+
+    monkeypatch.setenv("PERPLEXITY_API_KEY", "k")
+    monkeypatch.setattr(PerplexityAnswerEngine, "answer", fake_answer)
+    with pytest.raises(SystemExit):
+        cli.main(["ask", "capital of France?", "--json"])
+    assert seen["model"] == "sonar"
+    assert json.loads(capsys.readouterr().out) == {
+        "engine": "perplexity",
+        "model": "sonar",
+        "answer": "Paris.",
+        "citations": [{"url": "https://x.fr", "title": "X", "snippet": "snip"}],
+    }
+
+
+def test_ask_without_key_or_model(monkeypatch, capsys):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as exit_:
+        cli.main(["ask", "q", "--engine", "openai", "--json"])
+    assert exit_.value.code == 1
+    assert "--model" in json.loads(capsys.readouterr().out)["error"]

@@ -6,8 +6,9 @@ Codex, Cursor, VS Code, ...). Requires the ``mcp`` extra::
     pip install "enrichfold[mcp]"
 
 Register it with ``enrichfold install claude`` (or codex, cursor, vscode,
-generic). Provider keys are read from the server's environment, for example
-``EXA_API_KEY`` or ``TAVILY_API_KEY``; DuckDuckGo works without a key.
+generic). Provider keys are read from the server's environment or from
+``~/.config/enrichfold/env`` (chmod 600), for example ``EXA_API_KEY`` or
+``TAVILY_API_KEY``; DuckDuckGo works without a key.
 
 Tools:
     - search        query -> RRF-fused results with per-engine scores
@@ -131,23 +132,33 @@ def build_server() -> MCPServer:
         return engine_status()
 
     @server.tool()
-    async def answer(query: str, engine: str, model: str) -> dict[str, Any]:
+    async def answer(
+        query: str, engine: str = "perplexity", model: str | None = None
+    ) -> dict[str, Any]:
         """Get a web-grounded answer with citations from one answer engine.
 
         Args:
             query: The question.
-            engine: One of perplexity, gemini, openai, openrouter.
-            model: The vendor model id, e.g. "sonar-pro". Required.
+            engine: One of perplexity (default), gemini, openai, openrouter.
+            model: The vendor model id. Defaults: perplexity "sonar", gemini
+                "gemini-4-neon" (slow, 1-2 minutes). Required for openai and
+                openrouter.
         """
+        from enrichfold.cli import ASK_MODELS
+
         engines = _answer_engines()
         if engine not in engines:
             return {"error": f"unknown engine {engine!r}; expected one of {sorted(engines)}"}
+        model = model or ASK_MODELS.get(engine)
+        if not model:
+            return {"error": f"{engine}: model is required"}
         try:
             result = await engines[engine](model).answer(query)
         except (SearchEngineError, ValueError) as exc:
             return {"error": str(exc)}
         return {
-            "text": result.text,
+            "answer": result.text,
+            "text": result.text,  # kept for clients of 0.11
             "citations": [asdict(c) for c in result.citations],
             "engine": result.engine,
             "model": result.model,
@@ -158,6 +169,11 @@ def build_server() -> MCPServer:
 
 def main() -> None:
     """Console-script entry point for ``enrichfold-mcp`` (stdio transport)."""
+    from enrichfold.config import load_env_file
+
+    env = load_env_file()
+    if env.state == "refused":
+        print(f"enrichfold: not reading {env.path}: {env.reason}", file=sys.stderr)
     try:
         server = build_server()
     except ImportError:

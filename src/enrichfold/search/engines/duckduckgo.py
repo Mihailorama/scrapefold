@@ -1,6 +1,6 @@
 """DuckDuckGoSearchEngine — keyless default via the DDG HTML endpoint.
 
-This engine scrapes the ``https://duckduckgo.com/html/`` results page with a
+This engine scrapes the ``https://html.duckduckgo.com/html/`` results page with a
 stdlib :class:`html.parser.HTMLParser` (no bs4 dependency) and unwraps DDG's
 ``/l/?uddg=`` redirect links to the real target URLs.
 
@@ -19,13 +19,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
-from enrichfold.search.engines.base import SearchEngine
+from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
 
 logger = logging.getLogger(__name__)
 
-_ENDPOINT = "https://duckduckgo.com/html/"
+_ENDPOINT = "https://html.duckduckgo.com/html/"
 _USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -112,6 +112,9 @@ class DuckDuckGoSearchEngine(SearchEngine):
             response = await client.get(_ENDPOINT, params=params, headers=headers)
             response.raise_for_status()
             html = response.text
+        if response.status_code == 202 or "anomaly-modal" in html:
+            # DuckDuckGo's bot check; never solved here, use a keyed engine instead.
+            raise SearchEngineError(self.NAME, "DuckDuckGo returned a bot check")
 
         parser = _DDGResultParser()
         try:

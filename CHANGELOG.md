@@ -1,7 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 — 2026-12-13
 
+- `enrichfold ask`: a cited answer from Perplexity (`sonar` by default) or
+  Gemini with Google Search grounding (`gemini-4-neon` by default), also OpenAI
+  and OpenRouter with `--model`. The MCP `answer` tool gets the same defaults
+  and an `answer` field.
+- Keys from `~/.config/enrichfold/env` (or `ENRICHFOLD_ENV_FILE`), refused
+  when group- or world-accessible. `doctor` shows the file and ready answer
+  engines.
+- Stable `--json` for agents: `search` returns `{query, results: [{engine,
+  engines, title, url, snippet, score}]}` (was a bare list), errors return
+  `{error}` with exit code 1. `--help` has agent examples.
+- `httpx` is now a core dependency, so `uv tool install enrichfold` can search.
+- DuckDuckGo: new endpoint, and its bot check is reported as an error instead
+  of empty results.
 - Add `find_places`: businesses in a circle from Google Maps through ScrapingDog
   or SerpAPI, with tile splitting past the ~120-place cap per search, a
   required request budget, and a Maps link as the source of every place.
