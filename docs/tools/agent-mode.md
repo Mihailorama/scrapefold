@@ -18,6 +18,12 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 Install once with `uv tool install "scrapefold[firecrawl,apify,mcp]"`. Keys come from the
 environment or `~/.config/scrapefold/env` (`chmod 600`, override `SCRAPEFOLD_ENV_FILE`).
 
+### `scrapefold actor ...` (Apify)
+
+`search "<query>"`, `info <actor>` (input schema), `run <actor> --input '<json>' --wait N`
+(returns `run_id`, `status`, `dataset_id`), `status <runId>`, `items <datasetId|runId> --limit N`.
+All take `--json`. Token: `APIFY_TOKEN` or `APIFY_API_TOKEN`.
+
 ### `scrapefold fetch <url>` / `scrapefold scrape <url>`
 
 `fetch` is the same command under the name agents look for. `--provider` is an alias of

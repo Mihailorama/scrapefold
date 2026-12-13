@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-13
+
+### Added
+
+- `scrapefold actor search|info|run|status|items`: search the Apify Store, read an
+  actor's input schema, start a run (`--input '<json>' --wait N`), and fetch dataset
+  items by dataset or run id. Plain REST, so no `apify` extra is needed. Replaces the
+  Apify MCP for agents (SCRAPEFOLD-65).
+- `APIFY_TOKEN` is accepted wherever `APIFY_API_TOKEN` was (SCRAPEFOLD-65).
+
 ## [0.17.0] - 2026-12-13
 
 ### Added
@@ -991,7 +1001,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/mihailorama/scrapefold/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/mihailorama/scrapefold/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/mihailorama/scrapefold/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/mihailorama/scrapefold/compare/v0.14.0...v0.15.0

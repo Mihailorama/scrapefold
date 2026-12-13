@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: fetch, scrape, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -344,6 +344,11 @@ def install(
     except Exception as exc:
         typer.echo(f"install failed for {client}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+
+
+from scrapefold.actor_cli import app as _actor_app  # noqa: E402
+
+app.add_typer(_actor_app, name="actor")
 
 
 @app.command()

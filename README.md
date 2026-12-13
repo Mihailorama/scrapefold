@@ -197,7 +197,13 @@ async def main():
         opts=ScrapeOptions(render_js=True, stealth=True),
     )
 
-    # Whole-site crawl with disk cache
+    # Apify actors (token: APIFY_TOKEN)
+scrapefold actor search "tiktok hashtag" --json
+scrapefold actor info clockworks/tiktok-scraper --json      # input schema
+scrapefold actor run apify/hello-world --input '{"message": "hi"}' --wait 120 --json
+scrapefold actor items <datasetId|runId> --limit 50 --json
+
+# Whole-site crawl with disk cache
     crawl = await crawl_site(
         "https://docs.example.com",
         # autothrottle: adaptive per-host delay — polite on slow / rate-limiting origins

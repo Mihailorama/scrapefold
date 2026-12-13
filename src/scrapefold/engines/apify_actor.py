@@ -169,7 +169,7 @@ class ApifyActorEngine(ScrapeEngine):
     one item, the full list when it produced several (social feeds, comment
     threads).
 
-    Requires ``APIFY_API_TOKEN`` in the environment (or pass ``api_key``
+    Requires ``APIFY_API_TOKEN`` (or ``APIFY_TOKEN``) in the environment (or pass ``api_key``
     directly). Install the optional extra: ``pip install scrapefold[apify]``.
     """
 
@@ -189,7 +189,7 @@ class ApifyActorEngine(ScrapeEngine):
     SUPPORTED_OPTIONS = frozenset({"output_format", "timeout_s", "extra"})
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__(api_key or os.getenv("APIFY_API_TOKEN"))
+        super().__init__(api_key or os.getenv("APIFY_API_TOKEN") or os.getenv("APIFY_TOKEN"))
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Run the resolved actor and map its dataset items to a ScrapeResult."""
