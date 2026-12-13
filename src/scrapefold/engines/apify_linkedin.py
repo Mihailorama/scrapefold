@@ -91,7 +91,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
     actor specified via ``opts.extra["apify_actor_id"]``) and returns the
     first dataset item as structured JSON.
 
-    Requires ``APIFY_API_TOKEN`` in the environment (or pass ``api_key``
+    Requires ``APIFY_API_TOKEN`` (or ``APIFY_TOKEN``) in the environment (or pass ``api_key``
     directly to the constructor). Install the optional extra:
     ``pip install scrapefold[apify]``.
 
@@ -115,7 +115,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
     SUPPORTED_OPTIONS = frozenset({"output_format", "timeout_s", "extra"})
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__(api_key or os.getenv("APIFY_API_TOKEN"))
+        super().__init__(api_key or os.getenv("APIFY_API_TOKEN") or os.getenv("APIFY_TOKEN"))
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Call the Apify actor and map the first dataset item to ScrapeResult."""
