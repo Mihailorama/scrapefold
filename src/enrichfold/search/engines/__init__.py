@@ -72,6 +72,12 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             "enrichfold.search.engines.nimble_search", fromlist=["NimbleSearchEngine"]
         ).NimbleSearchEngine
     ),
+    "brightdata": lambda: (
+        __import__(
+            "enrichfold.search.engines.brightdata_search",
+            fromlist=["BrightDataSearchEngine"],
+        ).BrightDataSearchEngine
+    ),
     "keenable": lambda: (
         __import__(
             "enrichfold.search.engines.keenable_search",

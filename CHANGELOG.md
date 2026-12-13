@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — 2026-12-13
+
+- Add the `brightdata` search engine: Google through the Bright Data SERP API
+  (`BRIGHTDATA_API_KEY`, `BRIGHTDATA_SERP_ZONE`). Google `goto` redirect links
+  are resolved where Google allows it, otherwise kept.
+
 ## 0.12.0 — 2026-12-13
 
 - `enrichfold ask`: a cited answer from Perplexity (`sonar` by default) or

@@ -449,8 +449,14 @@ Keys come from environment variables or from `KEY=VALUE` lines in
 must be `chmod 600`: if its group or others have any permission, it is not read
 and `doctor` says why. Environment variables win over the file. Standard names:
 `EXA_API_KEY`, `KEENABLE_API_KEY`, `JINA_API_KEY`, `TAVILY_API_KEY`,
-`SERPER_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY` and the rest listed by
+`SERPER_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`, `BRIGHTDATA_API_KEY`
+with `BRIGHTDATA_SERP_ZONE` (the SERP zone name), and the rest listed by
 `enrichfold list-engines`.
+
+The `brightdata` engine searches Google through the Bright Data SERP API. Many
+Google result links are `google.com/goto` redirects. The engine resolves them,
+but Google refuses that from some datacenter IPs, and then the `goto` link is
+kept: it still opens the result in a browser.
 
 `--json` output is stable:
 
