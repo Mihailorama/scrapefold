@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://pypi.org/project/scrapefold/"><img src="https://img.shields.io/pypi/v/scrapefold.svg" alt="PyPI version"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
   <a href="https://github.com/mihailorama/scrapefold/actions/workflows/ci.yml"><img src="https://github.com/mihailorama/scrapefold/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="#"><img src="https://img.shields.io/badge/tests-1221%20passed-brightgreen.svg" alt="Tests"></a>
@@ -289,18 +289,27 @@ pip install "scrapefold[all]"
 
 # MCP server for AI agents (Claude Code, Cursor, etc.)
 pip install "scrapefold[mcp]"
+
+# Global CLI for agents: puts `scrapefold` on PATH
+uv tool install "scrapefold[firecrawl,apify,mcp]"
 ```
 
-Requires **Python 3.10+**.
+API keys come from environment variables or a private env file,
+`~/.config/scrapefold/env` (override with `SCRAPEFOLD_ENV_FILE`), one `KEY=value`
+per line. Variables already set in the environment win. The file must be `chmod 600`:
+a file readable by group or others is ignored with a warning.
 
-PixelRAG's upstream package currently requires Python 3.12+. On Python 3.10/3.11,
+Requires **Python 3.11+**.
+
+PixelRAG's upstream package currently requires Python 3.12+. On Python 3.11,
 run `pixelshot` from a separate environment and point `PIXELRAG_BIN` at that executable.
 
 ## CLI
 
 ```bash
-# Single URL → markdown
-scrapefold scrape https://example.com
+# Single URL → markdown, falling back across providers (`fetch` is the agent name for `scrape`)
+scrapefold fetch https://example.com
+scrapefold fetch https://example.com --provider jina,firecrawl --json
 
 # Pick a specific engine
 scrapefold scrape https://example.com --engines firecrawl --json

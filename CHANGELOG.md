@@ -6,6 +6,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-13
+
+### Added
+
+- `scrapefold fetch <url> [--provider a,b] [--json]`: one page as clean markdown with
+  the automatic fallback ladder, an agent example in `--help`. `--provider` is also
+  accepted by `scrape` (SCRAPEFOLD-64).
+- Keys from a private env file, `~/.config/scrapefold/env` or `SCRAPEFOLD_ENV_FILE`,
+  read by the CLI and the MCP server. Environment variables win. A file readable by
+  group or others is ignored with a warning (SCRAPEFOLD-64).
+
+### Changed
+
+- Requires Python 3.11+. Installing with uv failed on 0.16.0 because `apify-client>=3.0`
+  needs 3.11 while the package claimed 3.10 (SCRAPEFOLD-64).
+
+### Fixed
+
+- `exa` contents fetch returns the page text as markdown, not the JSON envelope
+  (SCRAPEFOLD-64).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
@@ -970,7 +991,9 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/mihailorama/scrapefold/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/mihailorama/scrapefold/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/mihailorama/scrapefold/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/mihailorama/scrapefold/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/mihailorama/scrapefold/compare/v0.12.0...v0.13.0
