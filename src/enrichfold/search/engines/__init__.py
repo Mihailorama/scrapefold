@@ -72,6 +72,29 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             "enrichfold.search.engines.nimble_search", fromlist=["NimbleSearchEngine"]
         ).NimbleSearchEngine
     ),
+    "google": lambda: (
+        __import__(
+            "enrichfold.search.engines.google_search", fromlist=["GoogleSearchEngine"]
+        ).GoogleSearchEngine
+    ),
+    "dataforseo": lambda: (
+        __import__(
+            "enrichfold.search.engines.dataforseo_search",
+            fromlist=["DataForSEOSearchEngine"],
+        ).DataForSEOSearchEngine
+    ),
+    "dataforseo_standard": lambda: (
+        __import__(
+            "enrichfold.search.engines.dataforseo_search",
+            fromlist=["DataForSEOStandardSearchEngine"],
+        ).DataForSEOStandardSearchEngine
+    ),
+    "searchapi": lambda: (
+        __import__(
+            "enrichfold.search.engines.searchapi_search",
+            fromlist=["SearchApiSearchEngine"],
+        ).SearchApiSearchEngine
+    ),
     "brightdata": lambda: (
         __import__(
             "enrichfold.search.engines.brightdata_search",

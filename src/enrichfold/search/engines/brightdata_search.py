@@ -14,10 +14,8 @@ instead; then the ``goto`` link is kept, as it still opens in a browser.
 from __future__ import annotations
 
 import asyncio
-import html
 import os
-import re
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode
 
 import httpx
 
@@ -26,6 +24,7 @@ from enrichfold.search.engines.base import (
     SearchEngineError,
     check_response,
 )
+from enrichfold.search.engines.google_search import resolve_google_link
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
 
@@ -77,7 +76,9 @@ class BrightDataSearchEngine(SearchEngine):
             if isinstance(i, dict) and i.get("link")
         ][: opts.count]
         async with httpx.AsyncClient(timeout=10.0) as client:
-            urls = await asyncio.gather(*(_resolve(client, i) for i in items))
+            urls = await asyncio.gather(
+                *(resolve_google_link(client, i["link"]) for i in items)
+            )
         return [
             SearchHit(
                 url=url,
@@ -87,25 +88,6 @@ class BrightDataSearchEngine(SearchEngine):
             )
             for url, item in zip(urls, items, strict=True)
         ]
-
-
-async def _resolve(client: httpx.AsyncClient, item: dict) -> str:
-    link = item["link"]
-    if not (urlparse(link).netloc.endswith("google.com") and "/goto" in link):
-        return link
-    try:
-        response = await client.get(link, follow_redirects=False)
-        # A 302, or a 200 whose body is Google's "302 Moved" page with the link.
-        location = response.headers.get("location", "")
-        if not location and (m := re.search(r'HREF="(https?://[^"]+)"', response.text)):
-            location = html.unescape(m.group(1))
-        if location.startswith("http") and "google.com/" not in location[:30]:
-            return location
-    except httpx.HTTPError:
-        pass
-    # Google answers some IPs (datacenters) with a JS page instead: keep the goto
-    # link, which still opens the result in a browser.
-    return link
 
 
 __all__ = ["BrightDataSearchEngine", "build_url"]

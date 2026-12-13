@@ -31,10 +31,20 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
+# Never in the default fan-out: a slow batch queue, and SerpApi's Yandex
+# ($9-25 per 1K, Russian results). Both still run when named.
+_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex"})
+
+
 def _default_engines() -> list[SearchEngine]:
-    """Every registered engine whose instance reports itself available."""
+    """Every available engine; Google SERP providers collapse into ``google``
+    (the cheapest ready one, with fallback), so a query is paid once."""
+    from enrichfold.search.engines.google_search import GOOGLE_ORDER
+
     engines: list[SearchEngine] = []
     for name in list_search_engine_names():
+        if name in GOOGLE_ORDER or name in _NOT_DEFAULT:
+            continue
         engine = _instantiate(name)
         if engine is not None and engine.is_available():
             engines.append(engine)
@@ -72,7 +82,8 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
         if isinstance(outcome, BaseException):
             logger.warning("search engine %s failed: %s", engine.NAME, outcome)
             continue
-        per_engine[engine.NAME] = outcome
+        # ``google`` answers through one provider; credit that provider.
+        per_engine[outcome[0].engine if outcome else engine.NAME] = outcome
 
     if not per_engine:
         raise SearchEngineError("search", "all search engines failed")

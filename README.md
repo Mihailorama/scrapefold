@@ -453,6 +453,25 @@ and `doctor` says why. Environment variables win over the file. Standard names:
 with `BRIGHTDATA_SERP_ZONE` (the SERP zone name), and the rest listed by
 `enrichfold list-engines`.
 
+### Google results: the cheapest ready provider
+
+`--engines google` asks the cheapest Google SERP provider that has a key, and
+falls back down the list on an error. The default fused search does the same,
+so a query is paid once. `enrichfold doctor` prints the order:
+
+| Engine | Price per 1K Google searches (2026-12-13) | Keys |
+|---|---|---|
+| `serper` | $1.00 down to $0.30 | `SERPER_API_KEY` |
+| `scrapingdog` | about $1 down to $0.26 | `SCRAPINGDOG_API_KEY` |
+| `dataforseo` (live) | $2.00 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+| `brightdata` | $1.50 | `BRIGHTDATA_API_KEY`, `BRIGHTDATA_SERP_ZONE` |
+| `searchapi` | $1-4 | `SEARCHAPI_API_KEY` |
+| `serpapi_google` | $9-25 | `SERPAPI_API_KEY` |
+
+`dataforseo_standard` uses DataForSEO's standard queue ($0.60 per 1K) and waits
+for the task, which takes minutes: name it explicitly for batch jobs. It is
+never part of the default search, and neither is `serpapi_yandex`.
+
 The `brightdata` engine searches Google through the Bright Data SERP API. Many
 Google result links are `google.com/goto` redirects. The engine resolves them,
 but Google refuses that from some datacenter IPs, and then the `goto` link is

@@ -21,6 +21,7 @@ ASK_ENGINES = ("perplexity", "gemini", "openai", "openrouter")
 EPILOG = """examples for agents:
   enrichfold search "acme corp pricing" --json
   enrichfold search "acme corp" --engines exa,tavily --count 5 --json
+  enrichfold search "acme corp" --engines google --json          # cheapest ready Google provider
   enrichfold ask "who founded Acme Corp?" --json                 # perplexity sonar
   enrichfold ask "latest Acme news" --engine gemini --json       # Neon + Google Search, slow (~1-2 min)
   enrichfold ask "q" --engine gemini --model gemini-3.8-flash    # faster Gemini
@@ -113,6 +114,16 @@ def _ask(args: argparse.Namespace) -> int:
     return 0
 
 
+def _google_order() -> list[dict[str, object]]:
+    from enrichfold.search import get_search_engine
+    from enrichfold.search.engines.google_search import GOOGLE_ORDER
+
+    return [
+        {"name": n, "ready": get_search_engine(n)().is_available()}
+        for n in GOOGLE_ORDER
+    ]
+
+
 def _list_engines(args: argparse.Namespace) -> int:
     from enrichfold.mcp_server import engine_status
 
@@ -122,7 +133,9 @@ def _list_engines(args: argparse.Namespace) -> int:
     else:
         for row in rows:
             mark = "ready" if row["available"] else "no key"
-            print(f"{row['name']:16} {mark}")
+            print(f"{row['name']:20} {mark}")
+        order = " > ".join(g["name"] for g in _google_order())
+        print(f"\ngoogle = cheapest ready of: {order}")
     return 0
 
 
@@ -143,6 +156,7 @@ def _doctor(args: argparse.Namespace) -> int:
         "version": _version(),
         "env_file": {"path": env.path, "state": env.state, "keys": list(env.keys)},
         "mcp_extra": has_mcp,
+        "google_order": _google_order(),
         "answer_engines_ready": [
             name for name, cls in _answer_engines().items() if cls("x").is_available()
         ],
@@ -164,6 +178,13 @@ def _doctor(args: argparse.Namespace) -> int:
         )
         print(
             f"Answer engines ready: {', '.join(report['answer_engines_ready']) or 'none'}"
+        )
+        order = " > ".join(
+            g["name"] + ("" if g["ready"] else " (no key)")
+            for g in report["google_order"]
+        )
+        print(
+            f"Google order (cheapest first, engine 'google' uses the first ready): {order}"
         )
     return 0
 
@@ -210,7 +231,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--model",
         help="vendor model id; defaults: perplexity=sonar, gemini=gemini-4-neon",
     )
-    p.add_argument("--timeout", type=float, default=240.0, help="seconds (Gemini Neon can take 90+)")
+    p.add_argument(
+        "--timeout",
+        type=float,
+        default=240.0,
+        help="seconds (Gemini Neon can take 90+)",
+    )
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_ask)
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0 — 2026-12-13
+
+- Add `dataforseo` (live Google SERP) and `dataforseo_standard` (standard
+  queue, polls until done, for batch jobs), and `searchapi` (SearchApi.io).
+- Add `google`: the cheapest ready Google provider (serper, scrapingdog,
+  dataforseo, brightdata, searchapi, serpapi_google) with fallback on error.
+  The default search uses it instead of every keyed Google provider, so a
+  query is paid once. `doctor` and `list-engines` show the order.
+- Opaque Google redirect links (`/goto`, `/url`) are resolved where Google
+  allows it, otherwise kept.
+- `serpapi_yandex` and `dataforseo_standard` no longer run in the default
+  search; name them to use them.
+
 ## 0.13.0 — 2026-12-13
 
 - Add the `brightdata` search engine: Google through the Bright Data SERP API
