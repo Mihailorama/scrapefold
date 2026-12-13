@@ -35,7 +35,7 @@ async def run_cli(
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout_s)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         await proc.wait()
         raise TimeoutError(f"{os.path.basename(argv[0])} exceeded {timeout_s}s") from None

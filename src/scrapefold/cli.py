@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: scrape, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: fetch, scrape, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -43,7 +43,9 @@ def _root(
         help="Print version and exit.",
     ),
 ) -> None:
-    pass
+    from scrapefold.envfile import load_env_file
+
+    load_env_file()
 
 
 def _engines_arg(engines: str | None) -> tuple[str, ...] | None:
@@ -63,7 +65,9 @@ def scrape(
     engines: str | None = typer.Option(
         None,
         "--engines",
-        help="Comma-separated engine override (e.g. 'jina,firecrawl').",
+        "--provider",
+        help="Comma-separated engines to try in order (e.g. 'jina,firecrawl'). "
+        "Default: the automatic fallback ladder for the URL.",
     ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON to stdout."),
     output: Path | None = typer.Option(  # noqa: B008
@@ -98,6 +102,21 @@ def scrape(
         return
 
     typer.echo(result.markdown)
+
+
+_FETCH_EPILOG = (
+    "Examples for agents:\n\n"
+    "  scrapefold fetch https://example.com\n\n"
+    "  scrapefold fetch https://example.com --provider jina,firecrawl --json\n\n"
+    "Markdown goes to stdout, errors to stderr with exit code 1. Keys come from the "
+    "environment or ~/.config/scrapefold/env (chmod 600). --json adds engine, status "
+    "and the html/text slots."
+)
+app.command(
+    "fetch",
+    help="Fetch one page as clean markdown, falling back across providers until one works.",
+    epilog=_FETCH_EPILOG,
+)(scrape)
 
 
 # ---------------------------------------------------------------------------

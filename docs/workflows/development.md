@@ -10,7 +10,7 @@ related:
 
 ## Prerequisites
 
-- Python ≥ 3.10 (3.11 recommended, see `.python-version`)
+- Python ≥ 3.11 (see `.python-version`)
 - `uv` or `pip` for env management
 
 ## Clone + install

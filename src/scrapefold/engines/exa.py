@@ -229,8 +229,17 @@ def _validate_contents_payload(payload: dict[str, Any]) -> None:
         raise ValueError("exa contents returned no successful contents")
 
 
-def _result_from_payload(url: str, payload: dict[str, Any]) -> ScrapeResult:
-    text_out, markdown_out = json_to_scrape_text(payload)
+def _page_text(payload: dict[str, Any]) -> str:
+    """The page text /contents returned, so a fetch yields the page, not the JSON envelope."""
+    results = payload.get("results")
+    if not isinstance(results, list):
+        return ""
+    return "\n\n".join(r["text"] for r in results if isinstance(r, dict) and r.get("text"))
+
+
+def _result_from_payload(url: str, payload: dict[str, Any], mode: str = "") -> ScrapeResult:
+    page = _page_text(payload) if mode == "contents" else ""
+    text_out, markdown_out = (page, page) if page else json_to_scrape_text(payload)
     return ScrapeResult(
         url=url,
         text=text_out,
@@ -282,7 +291,7 @@ class ExaEngine(ScrapeEngine):
             data = response.json()
             if mode == "contents":
                 _validate_contents_payload(data)
-            return _result_from_payload(url, data)
+            return _result_from_payload(url, data, mode)
 
     async def _poll_agent_run(
         self,

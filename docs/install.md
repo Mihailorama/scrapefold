@@ -28,7 +28,7 @@ pip install "scrapefold[mcp]"
 ```
 
 Notes:
-- Requires Python >= 3.10.
+- Requires Python >= 3.11.
 - `[mcp]` includes the MCP server. Plain `pip install scrapefold` is enough
   for CLI/library-only use.
 - Vendor engines are optional extras, e.g.
