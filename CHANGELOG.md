@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-14
+
+### Fixed
+
+- The engine's own "failed for" warning also masks API keys in the URL. 0.18.1
+  masked the error message but this log line still printed the raw exception
+  (SCRAPEFOLD-66).
+
 ## [0.18.1] - 2026-12-14
 
 ### Fixed
@@ -1011,7 +1019,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/mihailorama/scrapefold/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/mihailorama/scrapefold/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/mihailorama/scrapefold/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/mihailorama/scrapefold/compare/v0.16.0...v0.17.0

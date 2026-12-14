@@ -94,3 +94,12 @@ def test_is_available_requires_api_key_by_default() -> None:
     paid_with_key = _Paid()
     paid_with_key.api_key = "fc-abc"
     assert paid_with_key.is_available() is True
+
+
+async def test_failure_warning_masks_key_in_url(caplog: pytest.LogCaptureFixture) -> None:
+    eng = _StubEngine(raise_with="401 for url 'https://api.x.com/s?q=a&apikey=SECRET-9'")
+    with caplog.at_level(logging.WARNING), pytest.raises(EngineError) as info:
+        await eng.scrape("https://example.com")
+    assert "SECRET" not in caplog.text
+    assert "SECRET" not in str(info.value)
+    assert "apikey=***" in caplog.text
