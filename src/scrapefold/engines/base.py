@@ -152,7 +152,7 @@ class ScrapeEngine(ABC):
             raise
         except Exception as exc:
             elapsed = int((time.monotonic() - started) * 1000)
-            logger.warning("%s failed for %s: %s", self.NAME, url, exc)
+            logger.warning("%s failed for %s: %s", self.NAME, url, mask_secrets(str(exc)))
             raise EngineError(self.NAME, str(exc), elapsed) from exc
         elapsed = int((time.monotonic() - started) * 1000)
         # Patch elapsed_ms in case the engine didn't set it
