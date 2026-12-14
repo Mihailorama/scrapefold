@@ -26,6 +26,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
+from scrapefold._log_redact import mask_secrets
 from scrapefold.options import ScrapeOptions
 from scrapefold.result import ScrapeResult
 
@@ -229,6 +230,11 @@ class EngineError(Exception):
     message: str
     elapsed_ms: int = 0
     cause: BaseException | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        # httpx errors quote the request URL, which carries ?apiKey=... for
+        # query-param vendors (Twingly, Scrapingdog); never let it reach output.
+        object.__setattr__(self, "message", mask_secrets(self.message))
 
     def __str__(self) -> str:
         return f"[{self.engine}] {self.message}"

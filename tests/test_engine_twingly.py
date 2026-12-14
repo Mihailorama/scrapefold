@@ -151,7 +151,7 @@ async def test_api_key_and_query_sent_as_params(httpx_mock) -> None:
     engine = TwinglyEngine(api_key="secret-key")
     await engine.scrape("https://blog.example.com/post")
     request = httpx_mock.get_requests()[0]
-    assert request.url.params["apiKey"] == "secret-key"
+    assert request.url.params["apikey"] == "secret-key"
     assert request.url.params["q"] == "blog.url:https://blog.example.com"
 
 
