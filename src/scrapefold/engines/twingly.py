@@ -13,7 +13,7 @@ Pinned API contract (verified 2026-08 against the official clients,
 https://github.com/twingly/twingly-search-api-python):
   Method   : GET
   Base URL : https://api.twingly.com/blog/search/api/v3/search
-  Auth     : apiKey=<api_key>  (query parameter)
+  Auth     : apikey=<api_key>  (query parameter)
   Request  : q=<query in the Twingly search language>
   Success  : XML root ``<twinglydata numberOfMatchesReturned=".." ``
              ``secondsElapsed=".." numberOfMatchesTotal=".." ``
@@ -27,7 +27,7 @@ Native parameter surface
 ==============================  ===============================  ==============================
 Twingly field                   Unified source                   Notes
 ==============================  ===============================  ==============================
-``apiKey`` (query param)        ``TWINGLY_SEARCH_KEY`` / ctor    Required auth
+``apikey`` (query param)        ``TWINGLY_SEARCH_KEY`` / ctor    Required auth
 ``q`` (query param)             target / ``twingly_q`` / extras  Built by ``_build_query``
 ``lang:`` operator              ``opts.language``                Appended unless already in q
 ``<op>:<value>`` operators      ``opts.extra["twingly_<op>"]``   ``_`` -> ``-`` (``page_size`` ->
@@ -229,7 +229,7 @@ class TwinglyEngine(ScrapeEngine):
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         query = _build_query(url, opts)
-        params = {"q": query, "apiKey": self.api_key or ""}
+        params = {"q": query, "apikey": self.api_key or ""}
 
         logger.debug("twingly q=%r", query)
 
