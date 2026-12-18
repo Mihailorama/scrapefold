@@ -41,6 +41,8 @@ class KeenableProvider:
         self._api_key = key
         self._max_results = max_results
         self._timeout = timeout
+        if not base_url.startswith("https://"):
+            raise ValueError("Keenable base_url must be https")
         self._url = f"{base_url.rstrip('/')}/v1/search"
 
     def research(self, entity: Entity) -> ProviderOutput:
@@ -54,7 +56,8 @@ class KeenableProvider:
             method="POST",
         )
         try:
-            with urlopen(request, timeout=self._timeout) as response:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            with urlopen(request, timeout=self._timeout) as response:  # https enforced in __init__
                 data = json.load(response)
         except HTTPError as error:
             try:
