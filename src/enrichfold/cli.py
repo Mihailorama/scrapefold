@@ -34,7 +34,7 @@ keys: environment variables, then ~/.config/scrapefold/env, then ~/.config/enric
 
 
 def _version() -> str:
-    return version("scrapefold")
+    return version("enrichfold")
 
 
 def _search(args: argparse.Namespace) -> int:

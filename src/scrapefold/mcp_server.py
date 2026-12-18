@@ -22,6 +22,8 @@ import sys
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
+from enrichfold.mcp_server import _server_class, register_search_tools
+
 if TYPE_CHECKING:  # pragma: no cover
     from mcp.server.mcpserver import MCPServer
 
@@ -45,17 +47,6 @@ def _result_payload(result: Any) -> dict[str, Any]:
     if html and len(html) > _MAX_HTML_CHARS:
         payload["html"] = None
     return payload
-
-
-def _server_class() -> type[MCPServer]:
-    try:  # mcp 2.x
-        from mcp.server.mcpserver import MCPServer
-
-        return MCPServer
-    except ImportError:  # mcp 1.x
-        from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined,unused-ignore]
-
-        return FastMCP  # type: ignore[no-any-return,unused-ignore]
 
 
 def build_server() -> MCPServer:
@@ -141,8 +132,6 @@ def build_server() -> MCPServer:
     def classify_url(url: str) -> dict[str, str]:
         """Return the SiteClass scrapefold's router would assign to a URL."""
         return {"url": url, "site_class": _classify(url)}
-
-    from enrichfold.mcp_server import register_search_tools
 
     register_search_tools(server, answer_name="ask")
     return server

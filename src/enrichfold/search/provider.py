@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from enrichfold.models import Claim, Entity
@@ -41,7 +41,7 @@ class WebSearchProvider:
         results = asyncio.run(
             search(query, SearchOptions(count=self._count, engines=self._engines))
         )
-        acquired_at = datetime.now(UTC).isoformat()
+        acquired_at = datetime.now(timezone.utc).isoformat()  # noqa: UP017 - Enrichfold supports Python 3.10
         sources = tuple(
             {
                 "url": result.url,

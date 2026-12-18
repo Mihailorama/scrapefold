@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-18
+
+### Fixed
+
+- Separate file ownership between Scrapefold and Enrichfold. Scrapefold now depends on Enrichfold 0.15.x, which owns `enrichfold/` and both Enrichfold commands (SCRAPEFOLD-67).
+- Upgrading from Scrapefold 0.20.0 can remove the newly installed Enrichfold files when pip removes the old wheel. After the upgrade, restore them with `python -m pip install --force-reinstall --no-deps enrichfold==0.15.0` (SCRAPEFOLD-67).
+
 ## [0.20.0] - 2026-12-18
 
 ### Added
@@ -1079,7 +1086,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/mihailorama/scrapefold/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/mihailorama/scrapefold/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/mihailorama/scrapefold/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/mihailorama/scrapefold/compare/v0.18.1...v0.18.2

@@ -4,9 +4,9 @@
 
 Provider-neutral, provenance-first entity enrichment for people and companies.
 
-[Website](https://scrapefold.com/) · [PyPI](https://pypi.org/project/scrapefold/) · [npm](https://www.npmjs.com/package/@mihailorama/enrichfold)
+[Website](https://scrapefold.com/) · [PyPI](https://pypi.org/project/enrichfold/) · [npm](https://www.npmjs.com/package/@mihailorama/enrichfold)
 
-`enrichfold` has an offline-first enrichment core and web search bundled in Scrapefold. Applications supply credentials. Search engines include Exa, Parallel,
+`enrichfold` has an offline-first enrichment core and web search. Scrapefold installs it as a dependency. Applications supply credentials. Search engines include Exa, Parallel,
 You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, Keenable,
 Jina, SerpAPI (Google, Yandex), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
 Answer engines (Perplexity, Gemini grounding, OpenAI web search, OpenRouter
@@ -258,7 +258,7 @@ true when the budget ran out first. The tile-splitting idea comes from
 ### Without an API key: a real browser
 
 `find_places_browser` reads the same list from maps.google.com in headless
-Chromium (`pip install "scrapefold[browser]"`, then `playwright install
+Chromium (`pip install "enrichfold[browser]"`, then `playwright install
 chromium`). It costs nothing per request and returns the same `Place` records,
 so results from both routes merge by `place.cid`:
 
@@ -295,7 +295,7 @@ an ID is valid.
 
 ## Treg: people, companies, and other catalog sources
 
-Install `scrapefold` and supply `TREG_TOKEN`.
+Install `enrichfold` and supply `TREG_TOKEN`.
 `TregClient` calls JSON endpoints from the [live catalog](https://treg.to/catalog).
 It preserves the provider's response and returns the billed cost, call ID,
 and serving provider from Treg's headers:
@@ -434,13 +434,15 @@ extraction stay with the host application.
 ### Python
 
 ```bash
+pip install enrichfold
+# For the optional Scrapefold page adapter
 pip install scrapefold
 ```
 
 ### CLI for agents (one search layer instead of many MCP servers)
 
 ```bash
-uv tool install --python 3.11 "scrapefold[mcp]"   # puts enrichfold on PATH
+uv tool install --python 3.11 "enrichfold[mcp]"   # puts enrichfold on PATH
 enrichfold doctor                                  # env file, engines with keys
 enrichfold search "acme corp pricing" --json
 enrichfold ask "who founded Acme Corp?" --json     # Perplexity sonar, cited

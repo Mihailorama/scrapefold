@@ -22,13 +22,31 @@ cd scrapefold
 # Editable install with test deps
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[test]"
+python -m pip install -e ./packages/enrichfold -e ".[test]"
 ```
 
-To install with every engine extras for local benchmarking:
+Both editable distributions use this checkout. Scrapefold depends on Enrichfold.
+The optional `ScrapefoldScrapeProvider` imports Scrapefold only when fetching a page.
+
+## Build both distributions
 
 ```bash
-pip install -e ".[all]"
+python -m pip install build
+python -m build
+python -m build --wheel --outdir "$PWD/dist" packages/enrichfold
+```
+
+Build Enrichfold directly from the checkout. Hatch includes `../../src/enrichfold`
+in the wheel, outside the packaging directory and therefore unavailable when
+building from an Enrichfold source archive. Only Scrapefold ships an sdist.
+Each wheel owns its own import package and console scripts (SCRAPEFOLD-67).
+
+## Optional engine extras
+
+For local benchmarking:
+
+```bash
+python -m pip install -e ./packages/enrichfold -e ".[all]"
 ```
 
 ## Run the CLI
@@ -47,14 +65,11 @@ scrapefold crawl https://docs.example.com --output site.md --max-pages 50
 scrapefold crawl https://docs.example.com --per-page-dir ./pages/
 ```
 
-CLI landed in 0.1.0a5; `scrapefold-mcp` is scaffold-only until the S10
-MCP tool/resource implementation lands.
-
 ## Run the MCP server
 
 ```bash
-pip install -e ".[mcp]"
-scrapefold-mcp     # scaffold today; full server tracked as S10
+python -m pip install -e ./packages/enrichfold -e ".[mcp]"
+scrapefold-mcp
 ```
 
 ## Lint / type-check / test

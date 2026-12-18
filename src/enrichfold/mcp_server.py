@@ -64,9 +64,14 @@ def engine_status() -> list[dict[str, Any]]:
 
 
 def _server_class() -> type[MCPServer]:
-    from scrapefold.mcp_server import _server_class as server_class
+    try:  # mcp 2.x
+        from mcp.server.mcpserver import MCPServer
 
-    return server_class()
+        return MCPServer
+    except ImportError:  # mcp 1.x
+        from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined,unused-ignore]
+
+        return FastMCP  # type: ignore[no-any-return,unused-ignore]
 
 
 def build_server() -> MCPServer:
