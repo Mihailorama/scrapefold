@@ -119,6 +119,10 @@ reason)` for a weak source or `EvidenceVerdict("rejected", reason)` to keep
 it out of resolution. In either case, the result preserves the original claim,
 source URL, and verdict in `evidence_assessments`.
 
+## Ad signals and Russian company cards
+
+See [ad sources and the advertiser lookup example](ad-signals.md) for private file configuration, report coverage and field provenance.
+
 ## Keenable search provider
 
 `KeenableProvider` uses the same REST search contract as Scrapefold's Keenable
