@@ -21,11 +21,13 @@ from __future__ import annotations
 
 import logging
 import os
+from dataclasses import dataclass, replace
+from decimal import Decimal, ROUND_CEILING
 from typing import Any
 
 import httpx
 
-from enrichfold.search.engines.base import SearchEngine
+from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
 
@@ -49,6 +51,12 @@ def _snippet_for(result: dict[str, Any]) -> str:
     return str(highlights[0]) if highlights else ""
 
 
+@dataclass(frozen=True)
+class ExaSearchReceipt:
+    hits: list[SearchHit]
+    cost_usd_micros: int | None
+
+
 class ExaSearchEngine(SearchEngine):
     """Exa web search engine (https://api.exa.ai/search)."""
 
@@ -60,6 +68,25 @@ class ExaSearchEngine(SearchEngine):
         super().__init__(api_key or os.getenv("EXA_API_KEY"))
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
+        return self._hits(await self._request(query, opts))
+
+    async def search_with_receipt(self, query: str, opts: SearchOptions | None = None) -> ExaSearchReceipt:
+        """Return the provider's cost even when the response has no hits."""
+        try:
+            data = await self._request(query, opts or SearchOptions())
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SearchEngineError(self.NAME, type(exc).__name__) from exc
+        charge = data.get("costDollars")
+        total = charge.get("total") if isinstance(charge, dict) else None
+        micros = None
+        if type(total) in (float, int):
+            dollars = Decimal(str(total))
+            if dollars.is_finite() and dollars >= 0:
+                micros = int((dollars * 1_000_000).to_integral_value(rounding=ROUND_CEILING))
+        hits = [replace(hit, rank=rank, engine=self.NAME) for rank, hit in enumerate(self._hits(data))]
+        return ExaSearchReceipt(hits, micros)
+
+    async def _request(self, query: str, opts: SearchOptions) -> dict[str, Any]:
         body = _build_body(query, opts)
         headers = {"x-api-key": self.api_key or "", "Content-Type": "application/json"}
 
@@ -69,7 +96,12 @@ class ExaSearchEngine(SearchEngine):
             response = await client.post("/search", json=body, headers=headers)
             response.raise_for_status()
             data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid Exa response")
+        return data
 
+    @staticmethod
+    def _hits(data: dict[str, Any]) -> list[SearchHit]:
         hits: list[SearchHit] = []
         for result in data.get("results") or []:
             if not isinstance(result, dict):
@@ -88,4 +120,4 @@ class ExaSearchEngine(SearchEngine):
         return hits
 
 
-__all__ = ["ExaSearchEngine", "_build_body"]
+__all__ = ["ExaSearchEngine", "ExaSearchReceipt", "_build_body"]
