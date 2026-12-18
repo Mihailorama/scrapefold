@@ -688,7 +688,7 @@
     },
     "Classifieds": {
       "url": "https://www.avito.ru/",
-      "route": "geofenced"
+      "route": "classifieds"
     },
     "Social stats": {
       "url": "https://www.instagram.com/nasa/",
@@ -696,6 +696,43 @@
     }
   },
   "ladders": {
+    "classifieds": [
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ],
+      [
+        "camoufox"
+      ],
+      [
+        "oxylabs"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "requests"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "flowda",
+        "scrapingbee",
+        "scrapingdog",
+        "cloudflare",
+        "jina"
+      ]
+    ],
     "linkedin_profile": [
       [
         "linkedin_public"

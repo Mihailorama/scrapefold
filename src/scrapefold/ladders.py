@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 SiteClass = Literal[
     # --- LinkedIn (5) ---
+    "classifieds",
     "linkedin_profile",
     "linkedin_company",
     "linkedin_post",
@@ -212,6 +213,10 @@ def get_default_policy(site_class: SiteClass) -> Policy:
 # Adding a new entry: ALSO add a row to GOLDEN_CORPUS in tests so the
 # parametrized classification test enforces correctness.
 URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
+    (
+        re.compile(r"^https?://(?:[a-z0-9-]+\.)*(?:avito|cian|auto|youla)\.ru(?:[/?#]|$)", re.I),
+        "classifieds",
+    ),
     (re.compile(r"linkedin\.com/sales/"), "linkedin_sales_navigator"),
     (re.compile(r"linkedin\.com/in/"), "linkedin_profile"),
     (re.compile(r"linkedin\.com/company/"), "linkedin_company"),
@@ -264,6 +269,10 @@ def classify_url(url: str) -> SiteClass:
 
 GOLDEN_CORPUS: tuple[tuple[str, SiteClass], ...] = (
     ("https://www.linkedin.com/sales/people/foo", "linkedin_sales_navigator"),
+    ("https://www.avito.ru/moskva", "classifieds"),
+    ("https://spb.cian.ru/", "classifieds"),
+    ("https://auto.ru/moskva/cars/", "classifieds"),
+    ("https://youla.ru/", "classifieds"),
     ("https://www.linkedin.com/in/john-doe/", "linkedin_profile"),
     ("https://www.linkedin.com/company/acme/", "linkedin_company"),
     ("https://www.linkedin.com/posts/foo_activity-1", "linkedin_post"),
@@ -442,6 +451,13 @@ def _with_general_fallbacks(first: Ladder) -> Ladder:
 
 
 LADDERS: dict[SiteClass, Ladder] = {
+    "classifieds": _with_general_fallbacks((
+        _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+        _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+        _seq("camoufox", max_timeout_s=_BROWSER_CAP_S),
+        _seq("oxylabs", cost=_HIGH),
+        _seq("brightdata_unlocker_sync", cost=_HIGH),
+    )),
     # LinkedIn — keyless public JSON-LD, then Keenable, then vendor endpoints; never plain HTTP.
     "linkedin_profile": (
         # SCRAPEFOLD-32: keyless public JSON-LD first, then Keenable's page fetch
