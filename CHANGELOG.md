@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+
+- Add Adyntel and Keys.so ad reports, Yandex advertiser INN extraction and company cards with field sources from EGRUL, Rusprofile and Kontur.Focus (SCRAPEFOLD-72).
 
 ### Added
 

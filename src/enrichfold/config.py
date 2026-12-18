@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import sys
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +26,7 @@ def env_file_path() -> Path:
     return Path(os.environ.get("ENRICHFOLD_ENV_FILE") or DEFAULT_ENV_FILE).expanduser()
 
 
-def _read_file(path: str | os.PathLike[str]) -> EnvFileStatus:
+def _read_file(path: str | os.PathLike[str], dest: MutableMapping[str, str]) -> EnvFileStatus:
     file = Path(path).expanduser()
     try:
         mode = file.stat().st_mode
@@ -48,17 +49,29 @@ def _read_file(path: str | os.PathLike[str]) -> EnvFileStatus:
         name, value = name.strip(), value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
             value = value[1:-1]
-        if name.isidentifier() and name not in os.environ:
-            os.environ[name] = value
+        if name.isidentifier() and name not in dest:
+            dest[name] = value
             keys.append(name)
     return EnvFileStatus(str(file), "loaded", tuple(keys))
 
 
+def _paths() -> list[Path]:
+    primary = os.environ.get("SCRAPEFOLD_ENV_FILE") or "~/.config/scrapefold/env"
+    return list(dict.fromkeys([Path(primary).expanduser(), env_file_path()]))
+
+
+def file_settings() -> dict[str, str]:
+    """Read only private files, without importing process credentials or exporting secrets."""
+    settings: dict[str, str] = {}
+    for path in _paths():
+        _read_file(path, settings)
+    return settings
+
+
 def load_env_files(path: str | os.PathLike[str] | None = None) -> list[EnvFileStatus]:
     """Resolve paths before reading either file. First value wins for each key."""
-    primary = os.environ.get("SCRAPEFOLD_ENV_FILE") or "~/.config/scrapefold/env"
-    paths = [Path(path)] if path is not None else [Path(primary).expanduser(), env_file_path()]
-    statuses = [_read_file(file) for file in dict.fromkeys(paths)]
+    paths = [Path(path)] if path is not None else _paths()
+    statuses = [_read_file(file, os.environ) for file in paths]
     for status in statuses:
         if status.state == "refused":
             print(f"ignoring {status.path}: {status.reason}", file=sys.stderr)

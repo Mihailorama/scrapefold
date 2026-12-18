@@ -1,5 +1,7 @@
 """Provider-neutral, provenance-first entity enrichment."""
 
+from .ads import AdyntelProvider, KeysSoProvider, advertiser_inn
+from .company import EgrulProvider, KonturFocusProvider, RusprofileProvider, company_card
 from .grounding import CitationCoverage, GroundingValidator, find_citations
 from .identity import (
     DEFAULT_FREE_EMAIL_DOMAINS,
@@ -44,10 +46,12 @@ from .treg import TregClient, TregProvider, TregResponse
 __all__ = [
     "DEFAULT_FREE_EMAIL_DOMAINS",
     "DEFAULT_GENERIC_COMPANY_NAMES",
+    "AdyntelProvider",
     "CitationCoverage",
     "Claim",
     "CompanyIdentity",
     "DiscoveryProvider",
+    "EgrulProvider",
     "EnrichmentPipeline",
     "EnrichmentResult",
     "Entity",
@@ -58,6 +62,8 @@ __all__ = [
     "FieldResolution",
     "GroundingValidator",
     "KeenableProvider",
+    "KeysSoProvider",
+    "KonturFocusProvider",
     "ProviderOutput",
     "ProviderRun",
     "ProviderSpec",
@@ -67,6 +73,7 @@ __all__ = [
     "ResearchProvider",
     "ResearchResult",
     "ResolvedAttribute",
+    "RusprofileProvider",
     "ScrapefoldScrapeProvider",
     "SiteIdentity",
     "SproutsDataProvider",
@@ -74,7 +81,9 @@ __all__ = [
     "TregProvider",
     "TregResponse",
     "WebSearchProvider",
+    "advertiser_inn",
     "canonical_website_domain",
+    "company_card",
     "company_email_domain",
     "company_name_matches_domain",
     "derive_company_identity",
