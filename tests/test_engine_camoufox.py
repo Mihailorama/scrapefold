@@ -284,3 +284,10 @@ def test_explicit_camoufox_proxy_overrides_unified_proxy() -> None:
 
 def test_camoufox_proxy_in_supported_options() -> None:
     assert "proxy" in CamoufoxEngine.SUPPORTED_OPTIONS
+
+
+def test_launch_waits_as_long_as_the_scrape_timeout() -> None:
+    # Playwright's 30 s launch window failed on a loaded host (SCRAPEFOLD-44).
+    from scrapefold.engines.camoufox import _adapt_launch
+
+    assert _adapt_launch(ScrapeOptions(timeout_s=60))["timeout"] == 60_000
