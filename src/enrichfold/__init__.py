@@ -1,0 +1,83 @@
+"""Provider-neutral, provenance-first entity enrichment."""
+
+from .grounding import CitationCoverage, GroundingValidator, find_citations
+from .identity import (
+    DEFAULT_FREE_EMAIL_DOMAINS,
+    DEFAULT_GENERIC_COMPANY_NAMES,
+    CompanyIdentity,
+    SiteIdentity,
+    canonical_website_domain,
+    company_email_domain,
+    company_name_matches_domain,
+    derive_company_identity,
+    is_free_email_domain,
+    is_generic_company_name,
+)
+from .keenable import KeenableProvider
+from .models import (
+    Claim,
+    EnrichmentResult,
+    Entity,
+    Evidence,
+    FieldResolution,
+    ReconciliationResult,
+    ResolvedAttribute,
+)
+from .pipeline import DiscoveryProvider, EnrichmentPipeline, reconcile_claims
+from .research import (
+    EvidenceAssessment,
+    EvidenceValidator,
+    EvidenceVerdict,
+    ProviderOutput,
+    ProviderRun,
+    ProviderSpec,
+    ResearchBudget,
+    ResearchEngine,
+    ResearchProvider,
+    ResearchResult,
+)
+from .scrapefold import ScrapefoldScrapeProvider
+from .search.provider import WebSearchProvider
+from .treg import TregClient, TregProvider, TregResponse
+
+__all__ = [
+    "DEFAULT_FREE_EMAIL_DOMAINS",
+    "DEFAULT_GENERIC_COMPANY_NAMES",
+    "CitationCoverage",
+    "Claim",
+    "CompanyIdentity",
+    "DiscoveryProvider",
+    "EnrichmentPipeline",
+    "EnrichmentResult",
+    "Entity",
+    "Evidence",
+    "EvidenceAssessment",
+    "EvidenceValidator",
+    "EvidenceVerdict",
+    "FieldResolution",
+    "GroundingValidator",
+    "KeenableProvider",
+    "ProviderOutput",
+    "ProviderRun",
+    "ProviderSpec",
+    "ReconciliationResult",
+    "ResearchBudget",
+    "ResearchEngine",
+    "ResearchProvider",
+    "ResearchResult",
+    "ResolvedAttribute",
+    "ScrapefoldScrapeProvider",
+    "SiteIdentity",
+    "TregClient",
+    "TregProvider",
+    "TregResponse",
+    "WebSearchProvider",
+    "canonical_website_domain",
+    "company_email_domain",
+    "company_name_matches_domain",
+    "derive_company_identity",
+    "find_citations",
+    "is_free_email_domain",
+    "is_generic_company_name",
+    "reconcile_claims",
+]

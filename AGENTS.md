@@ -63,3 +63,7 @@ Default CLI output is human-readable. Pass `--json` everywhere for machine-parse
 ## Shared instruction alignment
 
 Read this AGENTS.md and the project guidance in [CLAUDE.md](CLAUDE.md) once before working. Shared policies apply to every agent; commands, models, and tools explicitly tied to one runtime apply only to that runtime. CLAUDE.md imports AGENTS.md so both agents receive the same shared rules. When changing a shared policy, update its existing source and reconcile the counterpart in the same change. Do not recursively reload these files.
+
+## CLI contract for agent skills (2026-12-13)
+
+Since 0.12.0 the `enrichfold` CLI is the search layer for every agent on devserver and the Mac; skills (keenable-search, factcheck) call it instead of search MCPs. The command names (`search`, `ask`, `doctor`, `mcp`), their flags and the `--json` shapes (`search`: `{query, results: [{engine, engines, title, url, snippet, score}]}`, `ask`: `{engine, model, answer, citations: [{url, title, snippet}]}`, errors: `{error}` with exit code 1) are a contract. Before changing any of them, tell the `devserver-harness-config-claude` session and agree on the migration. Adding optional fields is fine.

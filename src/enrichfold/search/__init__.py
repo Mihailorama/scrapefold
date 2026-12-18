@@ -1,0 +1,51 @@
+"""Multi-engine web search with Reciprocal Rank Fusion.
+
+``search(query)`` fans out to several SERP engines concurrently and merges their
+ranked lists with RRF, producing deduped results with explainable per-engine
+score breakdowns. Scrapefold delegates its compatibility ``search()`` API here;
+query in, ranked results out.
+"""
+
+from __future__ import annotations
+
+from enrichfold.search.answer import (
+    AnswerEngine,
+    AnswerResult,
+    Citation,
+    GeminiAnswerEngine,
+    OpenAIAnswerEngine,
+    OpenRouterAnswerEngine,
+    PerplexityAnswerEngine,
+)
+from enrichfold.search.api import search
+from enrichfold.search.engines import get_search_engine, list_search_engine_names
+from enrichfold.search.engines.base import SearchEngine, SearchEngineError
+from enrichfold.search.fusion import fuse, reciprocal_rank_fusion
+from enrichfold.search.options import SearchOptions
+from enrichfold.search.places import Place, PlacesResult, find_places
+from enrichfold.search.places_browser import find_places_browser
+from enrichfold.search.types import SearchHit, SearchResult
+
+__all__ = [
+    "AnswerEngine",
+    "AnswerResult",
+    "Citation",
+    "GeminiAnswerEngine",
+    "OpenAIAnswerEngine",
+    "OpenRouterAnswerEngine",
+    "PerplexityAnswerEngine",
+    "Place",
+    "PlacesResult",
+    "SearchEngine",
+    "SearchEngineError",
+    "SearchHit",
+    "SearchOptions",
+    "SearchResult",
+    "find_places",
+    "find_places_browser",
+    "fuse",
+    "get_search_engine",
+    "list_search_engine_names",
+    "reciprocal_rank_fusion",
+    "search",
+]
