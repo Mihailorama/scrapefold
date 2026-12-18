@@ -682,7 +682,7 @@
     },
     "Classifieds": {
       "url": "https://www.avito.ru/",
-      "route": "static_general"
+      "route": "classifieds"
     },
     "Social stats": {
       "url": "https://www.instagram.com/nasa/",
@@ -690,6 +690,23 @@
     }
   },
   "ladders": {
+    "classifieds": [
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ],
+      [
+        "camoufox"
+      ],
+      [
+        "oxylabs"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
     "linkedin_profile": [
       [
         "linkedin_public"
