@@ -305,6 +305,8 @@
     <h2>Search and fetch with Scrapefold</h2>
     <p class="lead"><code>scrapefold.search(query)</code> merges ranked results from Exa, Parallel, You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, and DuckDuckGo. Then <code>scrapefold.scrape(url)</code> retrieves a page through the URL engine you choose.</p>
     <p class="lead">Use <code>scrapefold search</code> for ranked links, <code>scrapefold ask</code> for answers with citations and <code>scrapefold places</code> for nearby businesses. <a href="/tools/">Compare engines by task</a>.</p>
+    <p>Search Reddit threads and top comments without a key</p>
+    <pre>scrapefold search "asyncio" --engine reddit --subreddit Python,learnpython --json</pre>
     <pre><span class="k">from</span> scrapefold <span class="k">import</span> SearchOptions, ScrapeOptions, search, scrape
 
 hits = <span class="k">await</span> search("example.com company", SearchOptions(engines=("parallel", "tavily")))

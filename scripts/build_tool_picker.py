@@ -97,6 +97,140 @@ def catalog() -> dict:
     }
 
 
+NOTES = {
+    "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
+    "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
+    "Web search": "Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.",
+    "Answer with citations": "Use Exa for individual hits. This command returns a written answer with its source links.",
+    "Reddit": "Search Reddit directly for threads and their top comments without an API key. Use the fetch ladder for a known URL.",
+    "LinkedIn": "The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.",
+    "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
+    "Russian sites": "Fetch the known article URL directly. This example uses the general route today. A dedicated Russian route is coming.",
+    "Classifieds": "Fetch the listing URL directly to inspect its current contents. A dedicated Russian classifieds route is coming.",
+    "Social stats": "Use a profile URL to try social APIs that can return structured counts. The fields depend on the provider.",
+}
+
+
+def table(kind: str, engines: dict) -> str:
+    labels = {
+        "js_rendering": "JavaScript",
+        "stealth": "Stealth",
+        "screenshot": "Screenshot",
+        "crawl_native": "Native crawl",
+        "output_native_markdown": "Native Markdown",
+        "site_classified": "Site-specific",
+    }
+    headings = ["Engine", "Key required"]
+    if kind == "fetch":
+        headings.extend(["Free tier", "Capabilities"])
+    headings.append("Credential variables")
+    rows = []
+    flags = {True: "Yes", False: "No", None: "—"}
+    for name, info in sorted(engines.items()):
+        cells = [name, flags[info["requires_api_key"]]]
+        if kind == "fetch":
+            cells.extend(
+                [flags[info["free_tier"]], ", ".join(labels[c] for c in info["capabilities"])]
+            )
+        cells.append(", ".join(info["env"]))
+        rows.append("<tr>" + " ".join(f"<td>{escape(v or '—')}</td>" for v in cells) + "</tr>")
+    head = "".join(f"<th><button>{label}</button></th>" for label in headings)
+    return "\n".join(
+        [
+            f'<table aria-labelledby="{kind}"><thead><tr>{head}</tr></thead><tbody>',
+            *rows,
+            f'</tbody><tfoot hidden><tr><td colspan="{len(headings)}">No matching engines</td></tr></tfoot></table>',
+        ]
+    )
+
+
+def ladder(steps: list, engines: dict, task: str) -> str:
+    rows = []
+    for group in steps:
+        tags = []
+        for name in group:
+            info = engines[name]
+            keyed = info["requires_api_key"] or (task == "LinkedIn" and name == "keenable")
+            label = "◆ " if keyed else "○ "
+            tier = '<span class="free"> ✓</span>' if info.get("free_tier") else ""
+            env = escape(", ".join(info["env"]))
+            tags.append(
+                f'<code class="{"key" if keyed else "free"}" title="{env}">{label}{escape(name)}{tier}</code>'
+            )
+        rows.append("<li>" + "".join(tags) + "</li>")
+    return "<ol>" + "\n".join(rows) + "</ol>"
+
+
+def picker(data: dict) -> str:
+    buttons = "".join(f"<button>{task}</button>" for task in NOTES)
+    parts = [
+        f'<div class="picker"><div id="tasks" role="group" aria-label="Task" hidden>{buttons}</div><section id="result" aria-live="polite">'
+    ]
+    for task, note in NOTES.items():
+        parts.append(
+            f'<article><div class="row"><h3>{task}</h3><button class="copy" hidden>Copy command</button></div>'
+        )
+        example = data["examples"].get(task)
+        if example or task == "Protected site":
+            command = "scrapefold scrape " + (example["url"] if example else '"$URL"')
+            if task == "Social stats":
+                command += " --json"
+            if task == "Reddit":
+                command += '\nscrapefold search "asyncio" --engine reddit --subreddit Python,learnpython --json'
+            if example:
+                route = example["route"]
+                steps = (
+                    "<strong>Fetch ladder · "
+                    + escape(route.replace("_", " "))
+                    + "</strong>"
+                    + ladder(data["ladders"][route], data["fetch"], task)
+                )
+            else:
+                vendors = ["Cloudflare", "DataDome", "Akamai", "PerimeterX"]
+                steps = (
+                    '<select id="vendor" aria-label="Detected protection">'
+                    + "".join(f"<option>{v}</option>" for v in vendors)
+                    + "</select>"
+                )
+                for v in vendors:
+                    steps += (
+                        f'<div class="vendor">{v}'
+                        + ladder(data["ladders"][v.lower() + "_protected"], data["fetch"], task)
+                        + "</div>"
+                    )
+            detail = (
+                ("Set URL to the target page. " if not example else "")
+                + "Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget."
+            )
+        elif task == "Web search":
+            command = 'scrapefold search "python async" --engines exa,tavily --json'
+            steps = "Parallel search · merged results" + ladder(
+                [["exa", "tavily"]], data["search"], task
+            )
+            detail = (
+                "For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: "
+                + " → ".join(data["google"])
+                + "."
+            )
+        else:
+            answer = task == "Answer with citations"
+            provider = data["answer" if answer else "places"]
+            name = provider["name"]
+            command = (
+                f'scrapefold ask "Who created Python?" --engine {name} --json'
+                if answer
+                else f'scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider {name} --max-requests 1 --json'
+            )
+            steps = "Single provider · no fallback" + ladder(
+                [[name]], {name: dict(provider, requires_api_key=True)}, task
+            )
+            detail = "Set " + " or ".join(provider["env"]) + "."
+        parts.append(
+            f'<pre>{escape(command, quote=False)}</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div>{steps}<p>{escape(detail)}</p><p class="why"><strong>Why not just Exa? </strong>{escape(note)}</p></article>'
+        )
+    return "\n".join([*parts, "</section></div>"])
+
+
 def render(page: str, data: dict) -> str:
     fetch, search = data["fetch"], data["search"]
     description = (
@@ -109,7 +243,11 @@ def render(page: str, data: dict) -> str:
         for n, info in fetch.items()
         if not info["requires_api_key"] and "output_native_markdown" in info["capabilities"]
     )
-    crawlers = ", ".join(n for n, info in fetch.items() if "crawl_native" in info["capabilities"])
+    crawlers = ", ".join(
+        n
+        for n, info in fetch.items()
+        if n != "firecrawl" and "crawl_native" in info["capabilities"]
+    )
     keyless = ", ".join(n for n, info in search.items() if not info["requires_api_key"])
     reddit = data["examples"]["Reddit"]
     first = data["ladders"][reddit["route"]][0]
@@ -118,7 +256,8 @@ def render(page: str, data: dict) -> str:
         (
             "Firecrawl alternatives",
             "What are the best Firecrawl alternatives?",
-            f"For native Markdown without an API key, try {markdown}. For a native crawl endpoint, the registry lists {crawlers}.",
+            f"For native Markdown without an API key, try {markdown}."
+            + (f" For native crawling, try {crawlers}." if crawlers else ""),
         ),
         (
             "Exa vs Tavily, and when you need neither",
@@ -157,7 +296,13 @@ def render(page: str, data: dict) -> str:
         f"<h2>{escape(h)}</h2>\n<h3>{escape(q)}</h3>\n<p>{escape(a)}</p>" for h, q, a in faq
     )
     answers += f'\n<script type="application/ld+json">{json.dumps(schema, indent=2)}</script>'
-    for marker, content in (("meta", meta), ("faq", answers)):
+    for marker, content in (
+        ("meta", meta),
+        ("faq", answers),
+        ("picker", picker(data)),
+        ("fetch", table("fetch", fetch)),
+        ("search", table("search", search)),
+    ):
         start, end = f"<!-- generated {marker} -->", f"<!-- end {marker} -->"
         page = page[: page.index(start)] + f"{start}\n{content}\n" + page[page.index(end) :]
     return page

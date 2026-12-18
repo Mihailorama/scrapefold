@@ -32,6 +32,7 @@ button,select { cursor:pointer }
 button:hover,select:hover { border-color:var(--accent) }
 button[aria-pressed=true] { background:var(--accent); color:var(--bg); font-weight:700 }
 :focus-visible { outline:3px solid var(--ok); outline-offset:3px }
+[hidden] { display:none !important }
 .picker { display:grid; grid-template-columns:212px minmax(0,1fr); gap:20px }
 #tasks { display:flex; flex-direction:column; gap:5px }
 #tasks button { text-align:left; font-size:15px }
@@ -40,7 +41,7 @@ button[aria-pressed=true] { background:var(--accent); color:var(--bg); font-weig
 .row { justify-content:space-between; gap:8px }
 code,pre,td:first-child,td:last-child { font-family:"SF Mono",Menlo,Consolas,monospace; font-size:14px }
 pre { background:var(--bg); border-radius:8px; padding:14px; white-space:pre-wrap; color:var(--ok); margin:12px 0 }
-#copy,select,.legend,.note { font-size:14px }
+.copy,select,.legend,.note { font-size:14px }
 .legend { margin:10px 0; color:var(--muted) }
 ol { padding-left:25px; margin:10px 0 16px }
 li { padding:3px 0 3px 5px }
@@ -48,7 +49,7 @@ li::marker { color:var(--muted); font-weight:bold }
 li code { display:inline-block; margin-right:12px; overflow-wrap:anywhere }
 .free { color:var(--ok) }
 .key { color:var(--accent) }
-#why { border-top:1px solid var(--line); padding-top:14px; margin-bottom:0 }
+.why { border-top:1px solid var(--line); padding-top:14px; margin-bottom:0 }
 strong { color:var(--text) }
 .note { margin-top:16px; max-width:84ch }
 #catalog { margin-top:44px; padding-top:22px; border-top:1px solid var(--line) }
@@ -82,33 +83,157 @@ tr:hover { background:var(--card) }
 <main>
 <h1>Which web scraping tool or search API for which task</h1>
 <h2>Pick by task</h2>
-<div class="picker">
-  <div id="tasks" role="group" aria-label="Task"></div>
-  <section id="result" aria-live="polite">
-    <div class="row"><h3 id="task">Loading engines…</h3><button id="copy" hidden>Copy command</button></div>
-    <pre id="command"></pre>
-    <div class="row"><strong id="route"></strong><select id="vendor" aria-label="Detected protection" hidden></select></div>
-    <div class="legend"><span class="free">○ No key</span> &nbsp; <span id="tier" class="free">✓ Free tier</span> &nbsp; <span class="key">◆ Key required</span></div>
-    <ol id="steps"></ol>
-    <p id="detail"></p>
-    <p id="why"></p>
-  </section>
-</div>
-<!-- SCRAPEFOLD-67 -->
-<p class="note">Install <code>scrapefold</code> for all three commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
+<!-- generated picker -->
+<div class="picker"><div id="tasks" role="group" aria-label="Task" hidden><button>Page to Markdown</button><button>Protected site</button><button>Web search</button><button>Answer with citations</button><button>Reddit</button><button>LinkedIn</button><button>Maps and places</button><button>Russian sites</button><button>Classifieds</button><button>Social stats</button></div><section id="result" aria-live="polite">
+<article><div class="row"><h3>Page to Markdown</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://example.com/</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · static general</strong><ol><li><code class="free" title="">○ requests<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ lightpanda<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ obscura<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ scrapling_stealth<span class="free"> ✓</span></code><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog<span class="free"> ✓</span></code><code class="key" title="CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID">◆ cloudflare</code><code class="free" title="JINA_API_KEY, JINAAI_API_KEY">○ jina<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.</p></article>
+<article><div class="row"><h3>Protected site</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape "$URL"</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><select id="vendor" aria-label="Detected protection"><option>Cloudflare</option><option>DataDome</option><option>Akamai</option><option>PerimeterX</option></select><div class="vendor">Cloudflare<ol><li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code><code class="free" title="">○ obscura<span class="free"> ✓</span></code><code class="free" title="">○ scrapling_stealth<span class="free"> ✓</span></code><code class="free" title="">○ pydoll<span class="free"> ✓</span></code><code class="free" title="">○ camoufox<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code></li></ol></div><div class="vendor">DataDome<ol><li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code><code class="free" title="">○ obscura<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code></li></ol></div><div class="vendor">Akamai<ol><li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code></li></ol></div><div class="vendor">PerimeterX<ol><li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code></li></ol></div><p>Set URL to the target page. Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.</p></article>
+<article><div class="row"><h3>Web search</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold search "python async" --engines exa,tavily --json</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div>Parallel search · merged results<ol><li><code class="key" title="EXA_API_KEY">◆ exa</code><code class="key" title="TAVILY_API_KEY">◆ tavily</code></li></ol><p>For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: serper → scrapingdog → dataforseo → brightdata → searchapi → serpapi_google.</p><p class="why"><strong>Why not just Exa? </strong>Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.</p></article>
+<article><div class="row"><h3>Answer with citations</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold ask "Who created Python?" --engine perplexity --json</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div>Single provider · no fallback<ol><li><code class="key" title="PERPLEXITY_API_KEY, PERPLEXITYAI_API_KEY">◆ perplexity</code></li></ol><p>Set PERPLEXITY_API_KEY or PERPLEXITYAI_API_KEY.</p><p class="why"><strong>Why not just Exa? </strong>Use Exa for individual hits. This command returns a written answer with its source links.</p></article>
+<article><div class="row"><h3>Reddit</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://www.reddit.com/r/python/
+scrapefold search "asyncio" --engine reddit --subreddit Python,learnpython --json</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · reddit</strong><ol><li><code class="key" title="LURKAPI_API_KEY">◆ lurkapi<span class="free"> ✓</span></code><code class="key" title="SCRAPECREATORS_API_KEY">◆ scrapecreators<span class="free"> ✓</span></code><code class="key" title="SOCIALCRAWL_API_KEY">◆ socialcrawl<span class="free"> ✓</span></code><code class="key" title="APIFY_API_TOKEN, APIFY_TOKEN">◆ apify_actor<span class="free"> ✓</span></code><code class="free" title="">○ requests<span class="free"> ✓</span></code><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="key" title="SOCIAVAULT_API_KEY">◆ sociavault<span class="free"> ✓</span></code><code class="key" title="SOCIALFETCH_API_KEY">◆ socialfetch<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ lightpanda<span class="free"> ✓</span></code><code class="free" title="">○ scrapling_stealth<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Search Reddit directly for threads and their top comments without an API key. Use the fetch ladder for a known URL.</p></article>
+<article><div class="row"><h3>LinkedIn</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://www.linkedin.com/in/john-doe/</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · linkedin profile</strong><ol><li><code class="free" title="">○ linkedin_public<span class="free"> ✓</span></code></li>
+<li><code class="key" title="KEENABLE_API_KEY">◆ keenable<span class="free"> ✓</span></code></li>
+<li><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog_dedicated<span class="free"> ✓</span></code></li>
+<li><code class="key" title="LURKAPI_API_KEY">◆ lurkapi<span class="free"> ✓</span></code></li>
+<li><code class="key" title="ENRICHLAYER_API_KEY">◆ enrichlayer<span class="free"> ✓</span></code><code class="key" title="APIFY_API_TOKEN, APIFY_TOKEN">◆ apify_linkedin<span class="free"> ✓</span></code><code class="key" title="ANYSITE_API_KEY">◆ anysite<span class="free"> ✓</span></code><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog<span class="free"> ✓</span></code><code class="key" title="EXA_API_KEY">◆ exa<span class="free"> ✓</span></code><code class="key" title="SOCIALCRAWL_API_KEY">◆ socialcrawl<span class="free"> ✓</span></code></li>
+<li><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.</p></article>
+<article><div class="row"><h3>Maps and places</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider scrapingdog --max-requests 1 --json</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div>Single provider · no fallback<ol><li><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog</code></li></ol><p>Set SCRAPINGDOG_API_KEY.</p><p class="why"><strong>Why not just Exa? </strong>A web result can mention a café anywhere. This query limits places to a radius around coordinates.</p></article>
+<article><div class="row"><h3>Russian sites</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://www.kommersant.ru/</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · static general</strong><ol><li><code class="free" title="">○ requests<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ lightpanda<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ obscura<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ scrapling_stealth<span class="free"> ✓</span></code><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog<span class="free"> ✓</span></code><code class="key" title="CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID">◆ cloudflare</code><code class="free" title="JINA_API_KEY, JINAAI_API_KEY">○ jina<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Fetch the known article URL directly. This example uses the general route today. A dedicated Russian route is coming.</p></article>
+<article><div class="row"><h3>Classifieds</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://www.avito.ru/</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · static general</strong><ol><li><code class="free" title="">○ requests<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ impersonate<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ lightpanda<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ obscura<span class="free"> ✓</span></code></li>
+<li><code class="free" title="">○ scrapling_stealth<span class="free"> ✓</span></code><code class="free" title="">○ cloakbrowser<span class="free"> ✓</span></code></li>
+<li><code class="key" title="FIRECRAWL_API_KEY">◆ firecrawl<span class="free"> ✓</span></code><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code><code class="key" title="FLOWDA_API_KEY">◆ flowda<span class="free"> ✓</span></code><code class="key" title="SCRAPINGBEE_API_KEY">◆ scrapingbee<span class="free"> ✓</span></code><code class="key" title="SCRAPINGDOG_API_KEY">◆ scrapingdog<span class="free"> ✓</span></code><code class="key" title="CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID">◆ cloudflare</code><code class="free" title="JINA_API_KEY, JINAAI_API_KEY">○ jina<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Fetch the listing URL directly to inspect its current contents. A dedicated Russian classifieds route is coming.</p></article>
+<article><div class="row"><h3>Social stats</h3><button class="copy" hidden>Copy command</button></div>
+<pre>scrapefold scrape https://www.instagram.com/nasa/ --json</pre><div class="legend">○ No key · ✓ Free tier · ◆ Key required</div><strong>Fetch ladder · instagram</strong><ol><li><code class="key" title="LURKAPI_API_KEY">◆ lurkapi<span class="free"> ✓</span></code><code class="key" title="SCRAPECREATORS_API_KEY">◆ scrapecreators<span class="free"> ✓</span></code><code class="key" title="SOCIALCRAWL_API_KEY">◆ socialcrawl<span class="free"> ✓</span></code><code class="key" title="APIFY_API_TOKEN, APIFY_TOKEN">◆ apify_actor<span class="free"> ✓</span></code><code class="key" title="ANYSITE_API_KEY">◆ anysite<span class="free"> ✓</span></code></li>
+<li><code class="key" title="SOCIAVAULT_API_KEY">◆ sociavault<span class="free"> ✓</span></code><code class="key" title="SOCIALFETCH_API_KEY">◆ socialfetch<span class="free"> ✓</span></code></li>
+<li><code class="key" title="BRIGHTDATA_API_KEY">◆ brightdata_unlocker_sync<span class="free"> ✓</span></code></li></ol><p>Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.</p><p class="why"><strong>Why not just Exa? </strong>Use a profile URL to try social APIs that can return structured counts. The fields depend on the provider.</p></article>
+</section></div>
+<!-- end picker -->
+<p class="note">Install <code>scrapefold</code> to use <code>scrapefold search</code>, <code>scrapefold ask</code> and <code>scrapefold places</code>.</p>
 <section id="catalog">
   <div class="row"><label for="filter">Filter both tables</label><input id="filter" type="search" placeholder="Engine, capability or variable"></div>
   <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials.</p>
   <h2 id="fetch">All fetch engines</h2>
-  <div class="scroll" tabindex="0" role="region" aria-labelledby="fetch"><table aria-labelledby="fetch"></table></div>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="fetch"><!-- generated fetch -->
+<table aria-labelledby="fetch"><thead><tr><th><button>Engine</button></th><th><button>Key required</button></th><th><button>Free tier</button></th><th><button>Capabilities</button></th><th><button>Credential variables</button></th></tr></thead><tbody>
+<tr><td>anysite</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Native Markdown</td> <td>ANYSITE_API_KEY</td></tr>
+<tr><td>apify_actor</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Site-specific</td> <td>APIFY_API_TOKEN, APIFY_TOKEN</td></tr>
+<tr><td>apify_linkedin</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Site-specific</td> <td>APIFY_API_TOKEN, APIFY_TOKEN</td></tr>
+<tr><td>brightdata_unlocker_sync</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth</td> <td>BRIGHTDATA_API_KEY</td></tr>
+<tr><td>browserbase</td> <td>Yes</td> <td>No</td> <td>—</td> <td>BROWSERBASE_API_KEY</td></tr>
+<tr><td>camoufox</td> <td>No</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot</td> <td>—</td></tr>
+<tr><td>cloakbrowser</td> <td>No</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot</td> <td>—</td></tr>
+<tr><td>cloudflare</td> <td>Yes</td> <td>No</td> <td>JavaScript, Native Markdown</td> <td>CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID</td></tr>
+<tr><td>crawl4ai</td> <td>No</td> <td>Yes</td> <td>JavaScript, Screenshot, Native Markdown</td> <td>—</td></tr>
+<tr><td>enrichlayer</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>ENRICHLAYER_API_KEY</td></tr>
+<tr><td>exa</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>EXA_API_KEY</td></tr>
+<tr><td>firecrawl</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot, Native crawl, Native Markdown</td> <td>FIRECRAWL_API_KEY</td></tr>
+<tr><td>flowda</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth</td> <td>FLOWDA_API_KEY</td></tr>
+<tr><td>impersonate</td> <td>No</td> <td>Yes</td> <td>Stealth</td> <td>—</td></tr>
+<tr><td>jina</td> <td>No</td> <td>Yes</td> <td>JavaScript, Screenshot, Native Markdown</td> <td>JINA_API_KEY, JINAAI_API_KEY</td></tr>
+<tr><td>keenable</td> <td>No</td> <td>Yes</td> <td>Native Markdown</td> <td>KEENABLE_API_KEY</td></tr>
+<tr><td>labelup</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>LABELUP_API_TOKEN</td></tr>
+<tr><td>lightpanda</td> <td>No</td> <td>Yes</td> <td>JavaScript</td> <td>—</td></tr>
+<tr><td>linkedin_public</td> <td>No</td> <td>Yes</td> <td>Site-specific</td> <td>—</td></tr>
+<tr><td>linkup</td> <td>Yes</td> <td>No</td> <td>JavaScript, Native Markdown</td> <td>LINKUP_API_KEY</td></tr>
+<tr><td>lurkapi</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>LURKAPI_API_KEY</td></tr>
+<tr><td>maxun</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot, Native Markdown</td> <td>MAXUN_API_KEY</td></tr>
+<tr><td>nimble</td> <td>Yes</td> <td>No</td> <td>JavaScript, Stealth, Screenshot</td> <td>NIMBLE_API_KEY</td></tr>
+<tr><td>obscura</td> <td>No</td> <td>Yes</td> <td>JavaScript, Stealth</td> <td>—</td></tr>
+<tr><td>outscraper</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Site-specific</td> <td>OUTSCRAPER_API_KEY</td></tr>
+<tr><td>oxylabs</td> <td>Yes</td> <td>No</td> <td>JavaScript, Stealth, Screenshot</td> <td>OXYLABS_USERNAME, OXYLABS_PASSWORD</td></tr>
+<tr><td>pixelrag</td> <td>No</td> <td>Yes</td> <td>JavaScript, Screenshot</td> <td>—</td></tr>
+<tr><td>pydoll</td> <td>No</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot</td> <td>—</td></tr>
+<tr><td>requests</td> <td>No</td> <td>Yes</td> <td>—</td> <td>—</td></tr>
+<tr><td>scrapecreators</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>SCRAPECREATORS_API_KEY</td></tr>
+<tr><td>scraperapi</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Native Markdown</td> <td>SCRAPERAPI_API_KEY</td></tr>
+<tr><td>scrapingbee</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Stealth, Screenshot</td> <td>SCRAPINGBEE_API_KEY</td></tr>
+<tr><td>scrapingdog</td> <td>Yes</td> <td>Yes</td> <td>JavaScript</td> <td>SCRAPINGDOG_API_KEY</td></tr>
+<tr><td>scrapingdog_dedicated</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>SCRAPINGDOG_API_KEY</td></tr>
+<tr><td>scrapling_fast</td> <td>No</td> <td>Yes</td> <td>—</td> <td>—</td></tr>
+<tr><td>scrapling_stealth</td> <td>No</td> <td>Yes</td> <td>JavaScript, Stealth</td> <td>—</td></tr>
+<tr><td>selenium</td> <td>No</td> <td>Yes</td> <td>JavaScript, Screenshot</td> <td>—</td></tr>
+<tr><td>serper</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Native Markdown</td> <td>SERPER_API_KEY</td></tr>
+<tr><td>socialcrawl</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>SOCIALCRAWL_API_KEY</td></tr>
+<tr><td>socialfetch</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>SOCIALFETCH_API_KEY</td></tr>
+<tr><td>sociavault</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>SOCIAVAULT_API_KEY</td></tr>
+<tr><td>spytrend</td> <td>Yes</td> <td>Yes</td> <td>Stealth</td> <td>SPYTREND_TOKEN, SPYTREND_CLIENT_ID, SPYTREND_CLIENT_SECRET</td></tr>
+<tr><td>telegram</td> <td>No</td> <td>Yes</td> <td>Site-specific</td> <td>—</td></tr>
+<tr><td>telemetr</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>TELEMETR_API_TOKEN</td></tr>
+<tr><td>tgstat</td> <td>Yes</td> <td>Yes</td> <td>Stealth, Site-specific</td> <td>TGSTAT_API_TOKEN</td></tr>
+<tr><td>tinyfish</td> <td>Yes</td> <td>Yes</td> <td>JavaScript, Native Markdown</td> <td>TINYFISH_API_KEY</td></tr>
+<tr><td>treg</td> <td>Yes</td> <td>No</td> <td>Native Markdown</td> <td>TREG_TOKEN</td></tr>
+<tr><td>twingly</td> <td>Yes</td> <td>No</td> <td>Stealth</td> <td>TWINGLY_SEARCH_KEY</td></tr>
+<tr><td>wayback</td> <td>No</td> <td>Yes</td> <td>—</td> <td>—</td></tr>
+</tbody><tfoot hidden><tr><td colspan="5">No matching engines</td></tr></tfoot></table>
+<!-- end fetch --></div>
   <h2 id="search">All search engines</h2>
-  <div class="scroll" tabindex="0" role="region" aria-labelledby="search"><table aria-labelledby="search"></table></div>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="search"><!-- generated search -->
+<table aria-labelledby="search"><thead><tr><th><button>Engine</button></th><th><button>Key required</button></th><th><button>Credential variables</button></th></tr></thead><tbody>
+<tr><td>brightdata</td> <td>Yes</td> <td>BRIGHTDATA_API_KEY, BRIGHTDATA_SERP_ZONE</td></tr>
+<tr><td>browserbase</td> <td>Yes</td> <td>BROWSERBASE_API_KEY</td></tr>
+<tr><td>dataforseo</td> <td>Yes</td> <td>DATAFORSEO_LOGIN, DATAFORSEO_USERNAME, DATAFORSEO_PASSWORD</td></tr>
+<tr><td>dataforseo_standard</td> <td>Yes</td> <td>DATAFORSEO_LOGIN, DATAFORSEO_USERNAME, DATAFORSEO_PASSWORD</td></tr>
+<tr><td>duckduckgo</td> <td>No</td> <td>—</td></tr>
+<tr><td>exa</td> <td>Yes</td> <td>EXA_API_KEY</td></tr>
+<tr><td>google</td> <td>Yes</td> <td>—</td></tr>
+<tr><td>jina</td> <td>Yes</td> <td>JINA_API_KEY, JINAAI_API_KEY</td></tr>
+<tr><td>keenable</td> <td>Yes</td> <td>KEENABLE_API_KEY</td></tr>
+<tr><td>linkup</td> <td>Yes</td> <td>LINKUP_API_KEY</td></tr>
+<tr><td>nimble</td> <td>Yes</td> <td>NIMBLE_API_KEY</td></tr>
+<tr><td>outscraper</td> <td>Yes</td> <td>OUTSCRAPER_API_KEY</td></tr>
+<tr><td>parallel</td> <td>Yes</td> <td>PARALLEL_API_KEY</td></tr>
+<tr><td>scrapingdog</td> <td>Yes</td> <td>SCRAPINGDOG_API_KEY</td></tr>
+<tr><td>searchapi</td> <td>Yes</td> <td>SEARCHAPI_API_KEY</td></tr>
+<tr><td>seltz</td> <td>Yes</td> <td>SELTZ_API_KEY</td></tr>
+<tr><td>serpapi_google</td> <td>Yes</td> <td>SERPAPI_API_KEY, SERAPI_API_KEY</td></tr>
+<tr><td>serpapi_yandex</td> <td>Yes</td> <td>SERPAPI_API_KEY, SERAPI_API_KEY</td></tr>
+<tr><td>serper</td> <td>Yes</td> <td>SERPER_API_KEY</td></tr>
+<tr><td>tavily</td> <td>Yes</td> <td>TAVILY_API_KEY</td></tr>
+<tr><td>tinyfish</td> <td>Yes</td> <td>TINYFISH_API_KEY</td></tr>
+<tr><td>treg</td> <td>Yes</td> <td>TREG_TOKEN</td></tr>
+<tr><td>twingly</td> <td>Yes</td> <td>TWINGLY_API_KEY</td></tr>
+<tr><td>you</td> <td>Yes</td> <td>YOU_API_KEY</td></tr>
+</tbody><tfoot hidden><tr><td colspan="3">No matching engines</td></tr></tfoot></table>
+<!-- end search --></div>
 </section>
 <section id="faq" aria-label="Frequently asked questions">
 <!-- generated faq -->
 <h2>Firecrawl alternatives</h2>
 <h3>What are the best Firecrawl alternatives?</h3>
-<p>For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl.</p>
+<p>For native Markdown without an API key, try crawl4ai, jina, keenable.</p>
 <h2>Exa vs Tavily, and when you need neither</h2>
 <h3>Exa vs Tavily: which one?</h3>
 <p>Exa handles both URL fetches and search with EXA_API_KEY. Tavily is a search engine here and uses TAVILY_API_KEY. For keyless search, try duckduckgo.</p>
@@ -130,7 +255,7 @@ tr:hover { background:var(--card) }
       "name": "What are the best Firecrawl alternatives?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl."
+        "text": "For native Markdown without an API key, try crawl4ai, jina, keenable."
       }
     },
     {
@@ -183,145 +308,53 @@ if (location.hostname === 'scrapefold.com') {
   analytics.dataset.ga4 = 'G-4ZY26YBTS8';
   document.head.append(analytics);
 }
-const notes = {
-  "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
-  "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
-  "Web search": "Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.",
-  "Answer with citations": "Use Exa for individual hits. This command returns a written answer with its source links.",
-  "Reddit": "Search finds candidate discussions. Fetch the thread URL to try Reddit-specific providers alongside direct requests.",
-  "LinkedIn": "The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.",
-  "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
-  // SCRAPEFOLD-19 and SCRAPEFOLD-69
-  "Russian sites": "Fetch the known article URL directly. This example uses the general route today. A dedicated Russian route is coming.",
-  "Classifieds": "Fetch the listing URL directly to inspect its current contents. A dedicated Russian classifieds route is coming.",
-  "Social stats": "Use a profile URL to try social APIs that can return structured counts. The fields depend on the provider."
-};
-const labels = {js_rendering:"JavaScript", stealth:"Stealth", screenshot:"Screenshot", crawl_native:"Native crawl", output_native_markdown:"Native Markdown", site_classified:"Site-specific"};
-function catalogTable(kind, engines) {
-  const table = document.querySelector('#' + kind + ' + div table');
-  const headers = ['Engine', 'Key required'];
-  if (kind === 'fetch') headers.push('Free tier', 'Capabilities');
-  headers.push('Credential variables');
-  const yes = flag => flag == null ? '—' : flag ? 'Yes' : 'No';
-  const rows = Object.entries(engines).map(([name, info]) => {
-    const row = [name, yes(info.requires_api_key)];
-    if (kind === 'fetch') row.push(yes(info.free_tier), info.capabilities.map(c => labels[c]).join(', ') || '—');
-    return [...row, info.env.join(', ') || '—'];
-  });
-  const head = table.createTHead().insertRow(), body = table.createTBody();
-  let column = 0, direction = 1;
-  function draw() {
-    const query = $('filter').value.trim().toLowerCase();
-    body.replaceChildren();
-    rows.sort((a,b) => direction * a[column].localeCompare(b[column]));
-    for (const row of rows) {
-      if (!row.join(' ').toLowerCase().includes(query)) continue;
-      const tr = body.insertRow();
-      row.forEach(value => tr.insertCell().textContent = value);
-    }
-    if (!body.rows.length) {
-      const cell = body.insertRow().insertCell();
-      cell.colSpan = headers.length;
-      cell.textContent = 'No matching engines';
-    }
-    head.cells[column].setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
-  }
-  headers.forEach((name, i) => {
-    const th = document.createElement('th'), button = document.createElement('button');
-    button.textContent = name;
-    button.onclick = () => {
-      head.cells[column].removeAttribute('aria-sort');
-      direction = column === i ? -direction : 1;
-      column = i;
-      draw();
-    };
-    th.append(button);
-    head.append(th);
-  });
-  $('filter').addEventListener('input', draw);
-  draw();
-}
-function picker(data) {
-  const vendor = $('vendor');
-  for (const label of ['Cloudflare','DataDome','Akamai','PerimeterX']) {
-    vendor.add(new Option(label, label.toLowerCase() + '_protected'));
-  }
-  function show(task) {
-    for (const button of $('tasks').children) button.setAttribute('aria-pressed', button.textContent === task);
-    $('task').textContent = task;
-    $('copy').textContent = 'Copy command';
-    $('why').replaceChildren(Object.assign(document.createElement('strong'), {textContent:'Why not just Exa? '}), notes[task]);
-    $('tier').hidden = !data.examples[task] && task !== 'Protected site';
-    vendor.hidden = task !== 'Protected site';
-    $('steps').replaceChildren();
-    function step(names, registry) {
-      const li = document.createElement('li');
-      for (const name of names) {
-        const info = registry[name], tag = document.createElement('code');
-        const keyed = info.requires_api_key || (task === 'LinkedIn' && name === 'keenable');
-        tag.className = keyed ? 'key' : 'free';
-        tag.textContent = (keyed ? '◆ ' : '○ ') + name;
-        if (info.free_tier) tag.append(Object.assign(document.createElement('span'), {className:'free', textContent:' ✓'}));
-        tag.title = info.env.join(', ');
-        li.append(tag);
-      }
-      $('steps').append(li);
-    }
-    const example = data.examples[task];
-    if (example || !vendor.hidden) {
-      const route = example ? example.route : vendor.value;
-      $('command').textContent = 'scrapefold scrape ' + (example ? example.url : '"$URL"') + (task === 'Social stats' ? ' --json' : '');
-      $('route').textContent = 'Fetch ladder · ' + route.replaceAll('_',' ');
-      for (const names of data.ladders[route]) step(names, data.fetch);
-      $('detail').textContent = (example ? '' : 'Set URL to the target page. This route starts after detection. ') +
-        'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
-      if (task === 'Reddit') {
-        $('command').textContent += '\nscrapefold search "site:reddit.com python" --engines duckduckgo --json';
-        $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
-      }
-    } else if (task === 'Web search') {
-      $('command').textContent = 'scrapefold search "python async" --engines exa,tavily --json';
-      $('route').textContent = 'Parallel search · merged results';
-      step(['exa','tavily'], data.search);
-      $('detail').textContent = 'For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: ' + data.google.join(' → ') + '.';
-    } else {
-      const answer = task === 'Answer with citations';
-      const provider = answer ? data.answer : data.places;
-      $('command').textContent = answer
-        ? `scrapefold ask "Who created Python?" --engine ${provider.name} --json`
-        : `scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider ${provider.name} --max-requests 1 --json`;
-      $('route').textContent = 'Single provider · no fallback';
-      step([provider.name], {[provider.name]: {requires_api_key:true, env:provider.env}});
-      $('detail').textContent = (answer ? '' : '500 m around central Berlin, one request maximum. ') + 'Set ' + provider.env.join(' or ') + '.';
-    }
-  }
-  for (const task of Object.keys(notes)) {
-    const button = document.createElement('button');
-    button.textContent = task;
-    button.onclick = () => show(task);
-    $('tasks').append(button);
-  }
-  vendor.onchange = () => show('Protected site');
-  $('copy').hidden = !navigator.clipboard;
-  $('copy').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText($('command').textContent);
-      $('copy').textContent = 'Copied';
-    } catch { $('copy').textContent = 'Select text to copy'; }
+
+const panels = document.querySelectorAll('#result article');
+const buttons = document.querySelectorAll('#tasks button');
+buttons.forEach((button, i) => {
+  button.onclick = () => {
+    panels.forEach((panel, j) => {
+      panel.hidden = i !== j;
+      buttons[j].setAttribute('aria-pressed', i === j);
+    });
   };
-  show('Page to Markdown');
-}
-fetch('engines.json').then(response => {
-  if (!response.ok) throw new Error(response.statusText);
-  return response.json();
-}).then(data => {
-  picker(data);
-  catalogTable('fetch', data.fetch);
-  catalogTable('search', data.search);
-}).catch(error => {
-  $('task').textContent = 'Could not load engines. Reload to try again.';
-  console.error(error);
 });
+buttons[0].click();
+$('tasks').hidden = false;
+$('vendor').onchange = () => {
+  document.querySelectorAll('.vendor').forEach((item, i) => {
+    item.hidden = i !== $('vendor').selectedIndex;
+  });
+};
+$('vendor').onchange();
+for (const button of document.querySelectorAll('.copy')) {
+  button.hidden = !navigator.clipboard;
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(button.closest('article').querySelector('pre').textContent);
+      button.textContent = 'Copied';
+    } catch { button.textContent = 'Select text to copy'; }
+  };
+}
+for (const table of document.querySelectorAll('#catalog table')) {
+  const body = table.tBodies[0], rows = Array.from(body.rows);
+  const headers = table.tHead.rows[0].cells;
+  for (const header of headers) {
+    header.querySelector('button').onclick = () => {
+      const asc = header.getAttribute('aria-sort') !== 'ascending';
+      for (const cell of headers) cell.removeAttribute('aria-sort');
+      header.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      const value = row => row.cells[header.cellIndex].textContent;
+      rows.sort((a,b) => (asc ? 1 : -1) * value(a).localeCompare(value(b)));
+      body.append(...rows);
+    };
+  }
+  $('filter').addEventListener('input', () => {
+    const query = $('filter').value.trim().toLowerCase();
+    for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(query);
+    table.tFoot.hidden = rows.some(row => !row.hidden);
+  });
+}
 </script>
 </body>
 </html>
