@@ -1,0 +1,1209 @@
+{
+  "fetch": {
+    "anysite": {
+      "requires_api_key": true,
+      "env": [
+        "ANYSITE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "output_native_markdown"
+      ]
+    },
+    "apify_actor": {
+      "requires_api_key": true,
+      "env": [
+        "APIFY_API_TOKEN",
+        "APIFY_TOKEN"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "apify_linkedin": {
+      "requires_api_key": true,
+      "env": [
+        "APIFY_API_TOKEN",
+        "APIFY_TOKEN"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "brightdata_unlocker_sync": {
+      "requires_api_key": true,
+      "env": [
+        "BRIGHTDATA_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth"
+      ]
+    },
+    "browserbase": {
+      "requires_api_key": true,
+      "env": [
+        "BROWSERBASE_API_KEY"
+      ],
+      "free_tier": false,
+      "capabilities": []
+    },
+    "camoufox": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "cloakbrowser": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "cloudflare": {
+      "requires_api_key": true,
+      "env": [
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "js_rendering",
+        "output_native_markdown"
+      ]
+    },
+    "crawl4ai": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "screenshot",
+        "output_native_markdown"
+      ]
+    },
+    "enrichlayer": {
+      "requires_api_key": true,
+      "env": [
+        "ENRICHLAYER_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "exa": {
+      "requires_api_key": true,
+      "env": [
+        "EXA_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "firecrawl": {
+      "requires_api_key": true,
+      "env": [
+        "FIRECRAWL_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot",
+        "crawl_native",
+        "output_native_markdown"
+      ]
+    },
+    "flowda": {
+      "requires_api_key": true,
+      "env": [
+        "FLOWDA_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth"
+      ]
+    },
+    "impersonate": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "stealth"
+      ]
+    },
+    "jina": {
+      "requires_api_key": false,
+      "env": [
+        "JINA_API_KEY",
+        "JINAAI_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "screenshot",
+        "output_native_markdown"
+      ]
+    },
+    "keenable": {
+      "requires_api_key": false,
+      "env": [
+        "KEENABLE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "output_native_markdown"
+      ]
+    },
+    "labelup": {
+      "requires_api_key": true,
+      "env": [
+        "LABELUP_API_TOKEN"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "lightpanda": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering"
+      ]
+    },
+    "linkedin_public": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
+    "linkup": {
+      "requires_api_key": true,
+      "env": [
+        "LINKUP_API_KEY"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "js_rendering",
+        "output_native_markdown"
+      ]
+    },
+    "lurkapi": {
+      "requires_api_key": true,
+      "env": [
+        "LURKAPI_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "maxun": {
+      "requires_api_key": true,
+      "env": [
+        "MAXUN_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot",
+        "output_native_markdown"
+      ]
+    },
+    "nimble": {
+      "requires_api_key": true,
+      "env": [
+        "NIMBLE_API_KEY"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "obscura": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth"
+      ]
+    },
+    "outscraper": {
+      "requires_api_key": true,
+      "env": [
+        "OUTSCRAPER_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "oxylabs": {
+      "requires_api_key": true,
+      "env": [
+        "OXYLABS_USERNAME",
+        "OXYLABS_PASSWORD"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "pixelrag": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "screenshot"
+      ]
+    },
+    "pydoll": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "requests": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": []
+    },
+    "scrapecreators": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPECREATORS_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "scraperapi": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPERAPI_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "output_native_markdown"
+      ]
+    },
+    "scrapingbee": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPINGBEE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
+    "scrapingdog": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPINGDOG_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering"
+      ]
+    },
+    "scrapingdog_dedicated": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPINGDOG_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "scrapling_fast": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": []
+    },
+    "scrapling_stealth": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth"
+      ]
+    },
+    "selenium": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "screenshot"
+      ]
+    },
+    "serper": {
+      "requires_api_key": true,
+      "env": [
+        "SERPER_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "output_native_markdown"
+      ]
+    },
+    "socialcrawl": {
+      "requires_api_key": true,
+      "env": [
+        "SOCIALCRAWL_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "socialfetch": {
+      "requires_api_key": true,
+      "env": [
+        "SOCIALFETCH_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "sociavault": {
+      "requires_api_key": true,
+      "env": [
+        "SOCIAVAULT_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "spytrend": {
+      "requires_api_key": true,
+      "env": [
+        "SPYTREND_TOKEN",
+        "SPYTREND_CLIENT_ID",
+        "SPYTREND_CLIENT_SECRET"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth"
+      ]
+    },
+    "telegram": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
+    "telemetr": {
+      "requires_api_key": true,
+      "env": [
+        "TELEMETR_API_TOKEN"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "tgstat": {
+      "requires_api_key": true,
+      "env": [
+        "TGSTAT_API_TOKEN"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "stealth",
+        "site_classified"
+      ]
+    },
+    "tinyfish": {
+      "requires_api_key": true,
+      "env": [
+        "TINYFISH_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "output_native_markdown"
+      ]
+    },
+    "treg": {
+      "requires_api_key": true,
+      "env": [
+        "TREG_TOKEN"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "output_native_markdown"
+      ]
+    },
+    "twingly": {
+      "requires_api_key": true,
+      "env": [
+        "TWINGLY_SEARCH_KEY"
+      ],
+      "free_tier": false,
+      "capabilities": [
+        "stealth"
+      ]
+    },
+    "wayback": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": []
+    }
+  },
+  "search": {
+    "brightdata": {
+      "requires_api_key": true,
+      "env": [
+        "BRIGHTDATA_API_KEY",
+        "BRIGHTDATA_SERP_ZONE"
+      ]
+    },
+    "browserbase": {
+      "requires_api_key": true,
+      "env": [
+        "BROWSERBASE_API_KEY"
+      ]
+    },
+    "dataforseo": {
+      "requires_api_key": true,
+      "env": [
+        "DATAFORSEO_LOGIN",
+        "DATAFORSEO_USERNAME",
+        "DATAFORSEO_PASSWORD"
+      ]
+    },
+    "dataforseo_standard": {
+      "requires_api_key": true,
+      "env": [
+        "DATAFORSEO_LOGIN",
+        "DATAFORSEO_USERNAME",
+        "DATAFORSEO_PASSWORD"
+      ]
+    },
+    "duckduckgo": {
+      "requires_api_key": false,
+      "env": []
+    },
+    "exa": {
+      "requires_api_key": true,
+      "env": [
+        "EXA_API_KEY"
+      ]
+    },
+    "google": {
+      "requires_api_key": true,
+      "env": []
+    },
+    "jina": {
+      "requires_api_key": true,
+      "env": [
+        "JINA_API_KEY",
+        "JINAAI_API_KEY"
+      ]
+    },
+    "keenable": {
+      "requires_api_key": true,
+      "env": [
+        "KEENABLE_API_KEY"
+      ]
+    },
+    "linkup": {
+      "requires_api_key": true,
+      "env": [
+        "LINKUP_API_KEY"
+      ]
+    },
+    "nimble": {
+      "requires_api_key": true,
+      "env": [
+        "NIMBLE_API_KEY"
+      ]
+    },
+    "outscraper": {
+      "requires_api_key": true,
+      "env": [
+        "OUTSCRAPER_API_KEY"
+      ]
+    },
+    "parallel": {
+      "requires_api_key": true,
+      "env": [
+        "PARALLEL_API_KEY"
+      ]
+    },
+    "scrapingdog": {
+      "requires_api_key": true,
+      "env": [
+        "SCRAPINGDOG_API_KEY"
+      ]
+    },
+    "searchapi": {
+      "requires_api_key": true,
+      "env": [
+        "SEARCHAPI_API_KEY"
+      ]
+    },
+    "seltz": {
+      "requires_api_key": true,
+      "env": [
+        "SELTZ_API_KEY"
+      ]
+    },
+    "serpapi_google": {
+      "requires_api_key": true,
+      "env": [
+        "SERPAPI_API_KEY",
+        "SERAPI_API_KEY"
+      ]
+    },
+    "serpapi_yandex": {
+      "requires_api_key": true,
+      "env": [
+        "SERPAPI_API_KEY",
+        "SERAPI_API_KEY"
+      ]
+    },
+    "serper": {
+      "requires_api_key": true,
+      "env": [
+        "SERPER_API_KEY"
+      ]
+    },
+    "tavily": {
+      "requires_api_key": true,
+      "env": [
+        "TAVILY_API_KEY"
+      ]
+    },
+    "tinyfish": {
+      "requires_api_key": true,
+      "env": [
+        "TINYFISH_API_KEY"
+      ]
+    },
+    "treg": {
+      "requires_api_key": true,
+      "env": [
+        "TREG_TOKEN"
+      ]
+    },
+    "twingly": {
+      "requires_api_key": true,
+      "env": [
+        "TWINGLY_API_KEY"
+      ]
+    },
+    "you": {
+      "requires_api_key": true,
+      "env": [
+        "YOU_API_KEY"
+      ]
+    }
+  },
+  "examples": {
+    "Page to Markdown": {
+      "url": "https://example.com/",
+      "route": "static_general"
+    },
+    "Reddit": {
+      "url": "https://www.reddit.com/r/python/",
+      "route": "reddit"
+    },
+    "LinkedIn": {
+      "url": "https://www.linkedin.com/in/john-doe/",
+      "route": "linkedin_profile"
+    },
+    "Russian sites": {
+      "url": "https://www.kommersant.ru/",
+      "route": "static_general"
+    },
+    "Classifieds": {
+      "url": "https://www.avito.ru/",
+      "route": "static_general"
+    },
+    "Social stats": {
+      "url": "https://www.instagram.com/nasa/",
+      "route": "instagram"
+    }
+  },
+  "ladders": {
+    "linkedin_profile": [
+      [
+        "linkedin_public"
+      ],
+      [
+        "keenable"
+      ],
+      [
+        "scrapingdog_dedicated"
+      ],
+      [
+        "lurkapi"
+      ],
+      [
+        "enrichlayer",
+        "apify_linkedin",
+        "anysite",
+        "scrapingdog",
+        "exa",
+        "socialcrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "linkedin_company": [
+      [
+        "linkedin_public"
+      ],
+      [
+        "keenable"
+      ],
+      [
+        "scrapingdog_dedicated"
+      ],
+      [
+        "lurkapi"
+      ],
+      [
+        "enrichlayer",
+        "apify_linkedin",
+        "anysite",
+        "scrapingdog",
+        "exa",
+        "socialcrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "linkedin_post": [
+      [
+        "apify_linkedin",
+        "anysite",
+        "socialcrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "linkedin_job": [
+      [
+        "linkedin_public"
+      ],
+      [
+        "keenable"
+      ],
+      [
+        "scrapingdog_dedicated"
+      ],
+      [
+        "lurkapi"
+      ],
+      [
+        "enrichlayer",
+        "apify_linkedin",
+        "anysite",
+        "scrapingdog"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "linkedin_sales_navigator": [
+      [
+        "apify_linkedin",
+        "anysite"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "amazon_product": [
+      [
+        "scrapingdog_dedicated"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "scrapingdog"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "firecrawl"
+      ]
+    ],
+    "amazon_search": [
+      [
+        "impersonate"
+      ],
+      [
+        "scrapingdog"
+      ],
+      [
+        "brightdata_unlocker_sync",
+        "scrapingbee"
+      ]
+    ],
+    "twitter": [
+      [
+        "scrapingdog_dedicated"
+      ],
+      [
+        "lurkapi",
+        "scrapecreators",
+        "socialcrawl",
+        "apify_actor",
+        "scrapingdog"
+      ],
+      [
+        "sociavault",
+        "socialfetch"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "instagram": [
+      [
+        "lurkapi",
+        "scrapecreators",
+        "socialcrawl",
+        "apify_actor",
+        "anysite"
+      ],
+      [
+        "sociavault",
+        "socialfetch"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "tiktok": [
+      [
+        "lurkapi",
+        "scrapecreators",
+        "socialcrawl",
+        "apify_actor"
+      ],
+      [
+        "sociavault",
+        "socialfetch"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "facebook": [
+      [
+        "socialcrawl",
+        "apify_actor",
+        "anysite"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "youtube": [
+      [
+        "socialcrawl",
+        "lurkapi",
+        "scrapecreators",
+        "apify_actor",
+        "anysite"
+      ],
+      [
+        "sociavault",
+        "socialfetch"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "reddit": [
+      [
+        "lurkapi",
+        "scrapecreators",
+        "socialcrawl",
+        "apify_actor",
+        "requests",
+        "impersonate"
+      ],
+      [
+        "sociavault",
+        "socialfetch"
+      ],
+      [
+        "lightpanda",
+        "scrapling_stealth"
+      ],
+      [
+        "firecrawl"
+      ]
+    ],
+    "telegram": [
+      [
+        "telegram"
+      ],
+      [
+        "tgstat",
+        "telemetr",
+        "apify_actor"
+      ],
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "lightpanda",
+        "scrapling_stealth"
+      ]
+    ],
+    "vk": [
+      [
+        "apify_actor",
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "scrapingdog"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "max": [
+      [
+        "apify_actor",
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "russian_social": [
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "scrapingdog"
+      ]
+    ],
+    "serp_google": [
+      [
+        "scrapingdog"
+      ],
+      [
+        "scrapingbee"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ]
+    ],
+    "serp_bing": [
+      [
+        "scrapingdog"
+      ],
+      [
+        "scrapingbee"
+      ],
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ]
+    ],
+    "serp_yandex": [
+      [
+        "scrapingdog",
+        "scrapling_stealth"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "wikipedia": [
+      [
+        "requests"
+      ]
+    ],
+    "news_site": [
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ]
+    ],
+    "government": [
+      [
+        "requests"
+      ],
+      [
+        "scrapling_stealth"
+      ]
+    ],
+    "ecommerce_other": [
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "scrapingbee"
+      ]
+    ],
+    "paywall_news": [
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "yandex_protected": [
+      [
+        "cloakbrowser",
+        "obscura"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "cloudflare_protected": [
+      [
+        "impersonate"
+      ],
+      [
+        "cloakbrowser",
+        "obscura",
+        "scrapling_stealth",
+        "pydoll",
+        "camoufox"
+      ],
+      [
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
+        "scrapingbee"
+      ]
+    ],
+    "datadome_protected": [
+      [
+        "impersonate"
+      ],
+      [
+        "cloakbrowser",
+        "obscura"
+      ],
+      [
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
+        "scrapingbee"
+      ]
+    ],
+    "akamai_protected": [
+      [
+        "impersonate"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
+        "scrapingbee"
+      ]
+    ],
+    "perimeterx_protected": [
+      [
+        "impersonate"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
+        "scrapingbee"
+      ]
+    ],
+    "js_spa": [
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "static_general": [
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "scrapling_stealth",
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "flowda",
+        "scrapingbee",
+        "scrapingdog",
+        "cloudflare",
+        "jina"
+      ]
+    ]
+  },
+  "google": [
+    "serper",
+    "scrapingdog",
+    "dataforseo",
+    "brightdata",
+    "searchapi",
+    "serpapi_google"
+  ],
+  "answer": {
+    "name": "perplexity",
+    "env": [
+      "PERPLEXITY_API_KEY",
+      "PERPLEXITYAI_API_KEY"
+    ]
+  },
+  "places": {
+    "name": "scrapingdog",
+    "env": [
+      "SCRAPINGDOG_API_KEY"
+    ]
+  },
+  "mcp": {
+    "command": "enrichfold mcp",
+    "extra": "enrichfold[mcp]",
+    "tool": "search",
+    "parameter": "engines"
+  }
+}
