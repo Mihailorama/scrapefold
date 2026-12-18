@@ -31,9 +31,8 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
-# Never in the default fan-out: a slow batch queue, and SerpApi's Yandex
-# ($9-25 per 1K, Russian results). Both still run when named.
-_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex"})
+# Reddit fetches comments per hit. Batch search and Yandex are also opt-in.
+_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex", "reddit"})
 
 
 def _default_engines() -> list[SearchEngine]:
@@ -64,6 +63,10 @@ def _select_engines(opts: SearchOptions) -> list[SearchEngine]:
 async def search(query: str, opts: SearchOptions | None = None) -> list[SearchResult]:
     """Search across multiple engines concurrently and RRF-fuse the results."""
     opts = opts or SearchOptions()
+    if opts.extra.get("reddit_subreddit"):
+        if opts.engines and opts.engines != ("reddit",):
+            raise SearchEngineError("reddit", "Subreddit filters require the reddit engine alone")
+        opts = opts.with_updates(engines=("reddit",))
     engines = _select_engines(opts)
 
     outcomes = await asyncio.gather(
@@ -73,6 +76,8 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
 
     per_engine: dict[str, list[SearchHit]] = {}
     for engine, outcome in zip(engines, outcomes, strict=True):
+        if engine.NAME == "reddit" and len(engines) == 1 and isinstance(outcome, SearchEngineError):
+            raise outcome
         if isinstance(outcome, BaseException):
             logger.warning("search engine %s failed: %s", engine.NAME, outcome)
             continue

@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+
+- Search Reddit threads and top comments by subreddit without a key (SCRAPEFOLD-68).
 
 ## [0.20.1] - 2026-12-18
 
