@@ -406,6 +406,9 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("keenable", cost=_KEENABLE),
         # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint next.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
+        # LurkAPI: 1 credit (~$0.001) per profile, company page, its posts or a job,
+        # 2026-12-11. Behind Scrapingdog only to keep ai-utils parity (AIDE-164).
+        _seq("lurkapi", cost=0.001),
         _race(
             "enrichlayer",
             "apify_linkedin",
@@ -424,6 +427,9 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("keenable", cost=_KEENABLE),
         # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint next.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
+        # LurkAPI: 1 credit (~$0.001) per profile, company page, its posts or a job,
+        # 2026-12-11. Behind Scrapingdog only to keep ai-utils parity (AIDE-164).
+        _seq("lurkapi", cost=0.001),
         _race(
             "enrichlayer",
             "apify_linkedin",
@@ -446,6 +452,9 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("keenable", cost=_KEENABLE),
         # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint next.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
+        # LurkAPI: 1 credit (~$0.001) per profile, company page, its posts or a job,
+        # 2026-12-11. Behind Scrapingdog only to keep ai-utils parity (AIDE-164).
+        _seq("lurkapi", cost=0.001),
         _race(
             "enrichlayer",
             "apify_linkedin",

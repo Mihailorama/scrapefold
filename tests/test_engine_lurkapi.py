@@ -25,16 +25,34 @@ from scrapefold.social import Profile, platform_kind
             {"url": "https://www.reddit.com/r/x/comments/abc/t/"},
         ),
         ("https://x.com/nasa", "/v1/twitter/profile", {"handle": "nasa"}),
+        *(
+            (u, e, {"url": u})
+            for u, e in [
+                ("https://www.linkedin.com/company/hubspot/", "/v1/linkedin/company"),
+                ("https://www.linkedin.com/in/williamhgates", "/v1/linkedin/profile"),
+                ("https://www.linkedin.com/jobs/view/4415336738", "/v1/linkedin/job"),
+            ]
+        ),
+        (
+            "https://www.linkedin.com/company/hubspot/posts/?feedView=all",
+            "/v1/linkedin/company/posts",
+            {"url": "https://www.linkedin.com/company/hubspot/"},
+        ),
     ],
 )
 def test_routes(url: str, endpoint: str, params: dict[str, str]) -> None:
     assert _lurk_route(url) == (endpoint, params)
 
 
+def test_dotted_linkedin_company_slug_is_refused() -> None:
+    with pytest.raises(ValueError, match="dot"):
+        _lurk_route("https://www.linkedin.com/company/outsponsor.com/")
+
+
 async def test_instagram_profile_envelope(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
         url="https://api.lurkapi.com/v1/instagram/profile?username=nike",
-        match_headers={"x-api-key": "lk_live_test"},
+        match_headers={"x-api-key": "lk_live_test", "User-Agent": "scrapefold"},
         json={
             "success": True,
             "credits_remaining": 99,

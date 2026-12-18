@@ -20,6 +20,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - `flowda` engine (Flowda extract API, `FLOWDA_API_KEY`): live Markdown, `stealth` turns on
   the vendor's escalation. Passed 37 of the 61 bench pages alone, 17 of them missed by the free
   ladder. Joins the paid race in the general and anti-bot vendor ladders (SCRAPEFOLD-17).
+- `lurkapi` reads LinkedIn: company page, company posts, member profile and job
+  (1 credit each). It runs in the LinkedIn ladders right after Scrapingdog's
+  dedicated endpoint. Company slugs with a dot are refused, LurkAPI's validator
+  rejects them (SCRAPEFOLD-33).
+- Site: a social-data API comparison table with vendor-page prices, checked
+  2026-12-11, marked under construction (SCRAPEFOLD-63).
 
 ### Fixed
 
@@ -35,6 +41,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   Scrapingdog's Google refusal (SCRAPEFOLD-44).
 - pydoll and camoufox no longer fail to start on a busy host: their browser launch window
   follows `timeout_s` instead of the libraries' fixed 10 s and 30 s (SCRAPEFOLD-44).
+- `scrapecreators` and `lurkapi` send a `User-Agent`: LurkAPI's Cloudflare
+  answers 403 (error 1010) to library default agents (SCRAPEFOLD-33).
 
 ## [0.18.2] - 2026-12-14
 
