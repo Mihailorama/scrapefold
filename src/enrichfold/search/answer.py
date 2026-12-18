@@ -352,7 +352,7 @@ class GrokAnswerEngine(AnswerEngine):
 
     NAME = "grok"
     BINARY = "grok"
-    TOOLS = "web_search,XSearch"
+    TOOLS = "web_search"
 
     def __init__(self, model: str, *, timeout_s: float = 300.0, **kwargs: Any) -> None:
         super().__init__(model, timeout_s=timeout_s, **kwargs)

@@ -353,7 +353,7 @@ async def test_grok_request_and_structured_citations() -> None:
     argv = body["argv"]
     assert binary == "grok"
     assert argv[argv.index("-m") + 1] == "grok-4.7"
-    assert argv[argv.index("--tools") + 1] == "web_search,XSearch"
+    assert argv[argv.index("--tools") + 1] == "web_search"
     assert "Acme v2" in argv[argv.index("-p") + 1]
     assert json.loads(argv[argv.index("--json-schema") + 1])["required"] == [
         "answer",
