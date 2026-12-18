@@ -87,6 +87,8 @@ def _adapt_options(opts: ScrapeOptions, options_cls: Any) -> Any:
     """
     options = options_cls()
     options.headless = True
+    # pydoll waits only 10 s for the browser to answer; a loaded host needs longer.
+    options.start_timeout = max(int(opts.timeout_s), 10)
 
     def _add(arg: str) -> None:
         # pydoll's add_argument raises on a duplicate flag, and it reserves

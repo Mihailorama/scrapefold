@@ -398,3 +398,9 @@ def test_unified_proxy_maps_to_proxy_server_flag() -> None:
 def test_proxy_in_supported_options() -> None:
     # Rotation only engages for engines that opt in via SUPPORTED_OPTIONS.
     assert "proxy" in PydollEngine.SUPPORTED_OPTIONS
+
+
+def test_browser_start_waits_as_long_as_the_scrape_timeout() -> None:
+    # pydoll's own 10 s start window failed every launch on a loaded host (SCRAPEFOLD-44).
+    options = _adapt_options(ScrapeOptions(timeout_s=45), _make_options_cls())
+    assert options.start_timeout == 45
