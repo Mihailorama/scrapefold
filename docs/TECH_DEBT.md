@@ -360,6 +360,9 @@ Recorded so the next reviewer doesn't re-litigate:
   operator used for URL-target routing could not be verified against current
   vendor docs (app.twingly.com requires a login), and the `$5/1k` cost
   estimate is a placeholder for "contact us" pricing.
+- **Live check 2026-12-14:** the API rejects `apiKey` as empty and wants
+  lowercase `apikey` (fixed in the engine). The Vault key "Twingly API key"
+  then returns 401 Unauthorized, so the engine is still unverified end to end.
 - **Fix:** once a trial key is provisioned, run
   `scrapefold scrape "datatera lang:en" --engines twingly` plus one blog-URL
   target; confirm the `blog.url:` routed query returns that blog's posts and

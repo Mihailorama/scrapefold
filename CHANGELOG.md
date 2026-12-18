@@ -20,6 +20,55 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - `scrapecreators` and `lurkapi` send a `User-Agent`: LurkAPI's Cloudflare
   answers 403 (error 1010) to library default agents (SCRAPEFOLD-33).
 
+## [0.18.2] - 2026-12-14
+
+### Fixed
+
+- The engine's own "failed for" warning also masks API keys in the URL. 0.18.1
+  masked the error message but this log line still printed the raw exception
+  (SCRAPEFOLD-66).
+
+## [0.18.1] - 2026-12-14
+
+### Fixed
+
+- Engine errors no longer print API keys. A failed request to a vendor that takes the
+  key in the URL (Twingly, Scrapingdog, ScraperAPI, Oxylabs) used to quote the full
+  URL, key included, in the "all engines failed" message (SCRAPEFOLD-66).
+- Twingly sends its key as `apikey`. The API rejected `apiKey` as empty, so the engine
+  never authenticated (SCRAPEFOLD-66, SCRAPEFOLD-11).
+
+## [0.18.0] - 2026-12-13
+
+### Added
+
+- `scrapefold actor search|info|run|status|items`: search the Apify Store, read an
+  actor's input schema, start a run (`--input '<json>' --wait N`), and fetch dataset
+  items by dataset or run id. Plain REST, so no `apify` extra is needed. Replaces the
+  Apify MCP for agents (SCRAPEFOLD-65).
+- `APIFY_TOKEN` is accepted wherever `APIFY_API_TOKEN` was (SCRAPEFOLD-65).
+
+## [0.17.0] - 2026-12-13
+
+### Added
+
+- `scrapefold fetch <url> [--provider a,b] [--json]`: one page as clean markdown with
+  the automatic fallback ladder, an agent example in `--help`. `--provider` is also
+  accepted by `scrape` (SCRAPEFOLD-64).
+- Keys from a private env file, `~/.config/scrapefold/env` or `SCRAPEFOLD_ENV_FILE`,
+  read by the CLI and the MCP server. Environment variables win. A file readable by
+  group or others is ignored with a warning (SCRAPEFOLD-64).
+
+### Changed
+
+- Requires Python 3.11+. Installing with uv failed on 0.16.0 because `apify-client>=3.0`
+  needs 3.11 while the package claimed 3.10 (SCRAPEFOLD-64).
+
+### Fixed
+
+- `exa` contents fetch returns the page text as markdown, not the JSON envelope
+  (SCRAPEFOLD-64).
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
@@ -984,7 +1033,12 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/mihailorama/scrapefold/compare/v0.18.1...v0.18.2
+[0.18.1]: https://github.com/mihailorama/scrapefold/compare/v0.18.0...v0.18.1
+[0.18.0]: https://github.com/mihailorama/scrapefold/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/mihailorama/scrapefold/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/mihailorama/scrapefold/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/mihailorama/scrapefold/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/mihailorama/scrapefold/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/mihailorama/scrapefold/compare/v0.12.0...v0.13.0

@@ -43,7 +43,7 @@ Releases are Plane **Modules** named after the version (`v0.12.0`). Plane Releas
 
 1. Every CHANGELOG entry names its `SCRAPEFOLD-<n>`.
 2. After the `vX.Y.Z` tag is pushed, verify that PyPI serves `X.Y.Z` and that the GitHub Release exists.
-3. Create the `vX.Y.Z` module and add the shipped issues to it.
+3. Create the `vX.Y.Z` module and add the shipped issues to it: `uv run --no-project --with plane-cli==0.2.4 python scripts/plane_release_module.py vX.Y.Z <seq> ...` (plane-cli has no modules command).
 4. On each issue, comment with the version and the GitHub Release and PyPI links, then set it to **Done**.
 
 An agent may perform step 4 only after the step-2 check passes. Release-based Done is how this repo applies the shared rule that the owning session closes its own issues once the result is live (owner 2026-12-01).

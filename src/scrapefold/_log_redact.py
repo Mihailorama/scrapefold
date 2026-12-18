@@ -16,10 +16,15 @@ _SECRET_PARAM = re.compile(
 )
 
 
+def mask_secrets(text: str) -> str:
+    """Return ``text`` with API-key query parameter values replaced by ``***``."""
+    return _SECRET_PARAM.sub(r"\1***", text)
+
+
 class _MaskSecretParams(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        masked = _SECRET_PARAM.sub(r"\1***", message)
+        masked = mask_secrets(message)
         if masked != message:
             record.msg, record.args = masked, None
         return True
