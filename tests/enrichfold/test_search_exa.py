@@ -65,6 +65,19 @@ async def test_extra_forwarded_into_body(httpx_mock: HTTPXMock) -> None:
     assert body["category"] == "news"
 
 
+async def test_empty_people_search_preserves_actual_cost(httpx_mock: HTTPXMock) -> None:
+    engine = _engine()
+    httpx_mock.add_response(method="POST", url=_ENDPOINT, json={
+        "results": [], "costDollars": {"total": 0.006},
+    })
+
+    result = await engine.search_with_receipt("partnership director", SearchOptions(extra={"exa_category": "people"}))
+
+    assert result.hits == []
+    assert result.cost_usd_micros == 6000
+    assert _json_body(httpx_mock.get_requests()[0])["category"] == "people"
+
+
 async def test_http_error_raises_search_engine_error(httpx_mock: HTTPXMock) -> None:
     engine = _engine()
     httpx_mock.add_response(method="POST", url=_ENDPOINT, status_code=401, json={})
