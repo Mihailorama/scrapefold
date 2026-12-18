@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+
+- Route Russian sites through a configured RU proxy and existing geo-aware providers (SCRAPEFOLD-19).
 
 ### Added
 

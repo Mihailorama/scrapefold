@@ -684,11 +684,11 @@
     },
     "Russian sites": {
       "url": "https://www.kommersant.ru/",
-      "route": "static_general"
+      "route": "geofenced"
     },
     "Classifieds": {
       "url": "https://www.avito.ru/",
-      "route": "static_general"
+      "route": "geofenced"
     },
     "Social stats": {
       "url": "https://www.instagram.com/nasa/",
@@ -961,6 +961,23 @@
       ],
       [
         "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ]
+    ],
+    "geofenced": [
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ],
+      [
+        "oxylabs"
       ],
       [
         "brightdata_unlocker_sync"

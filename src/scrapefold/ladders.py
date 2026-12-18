@@ -58,6 +58,7 @@ SiteClass = Literal[
     "vk",
     "max",
     "russian_social",
+    "geofenced",
     # --- Search engines (3) ---
     "serp_google",
     "serp_bing",
@@ -220,7 +221,7 @@ URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
     # Short links (amzn.to) are not resolved and fall through to static_general.
     (re.compile(r"amazon\.[a-z.]+/(?:.*/)?(dp|gp/product)/"), "amazon_product"),
     (re.compile(r"amazon\.[a-z.]+/s\?"), "amazon_search"),
-    (re.compile(r"(twitter|x)\.com/"), "twitter"),
+    (re.compile(r"(?:^|//|\.)(twitter|x)\.com/"), "twitter"),
     (re.compile(r"instagram\.com/"), "instagram"),
     (re.compile(r"tiktok\.com/"), "tiktok"),
     (re.compile(r"(facebook|fb)\.com/"), "facebook"),
@@ -229,12 +230,21 @@ URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
     (re.compile(r"(t\.me|telegram\.me|telegram\.dog)/"), "telegram"),
     (re.compile(r"(vk\.com|vk\.ru)/"), "vk"),
     (re.compile(r"(//|\.)max\.ru/"), "max"),
-    (re.compile(r"(mail|my)\.ru/"), "russian_social"),
+    (re.compile(r"(?:^|//|\.)(mail|my)\.ru/"), "russian_social"),
     (re.compile(r"google\.[a-z.]+/search"), "serp_google"),
     (re.compile(r"bing\.com/search"), "serp_bing"),
-    (re.compile(r"yandex\.[a-z.]+/search"), "serp_yandex"),
+    (re.compile(r"yandex\.[a-z.]+/search", re.I), "serp_yandex"),
     (re.compile(r"wikipedia\.org/"), "wikipedia"),
     (re.compile(r"\.(gov|gov\.[a-z]{2}|mil)(/|$)"), "government"),
+    # Specific routes above (VK, Yandex search, etc.) keep their own ladders.
+    (
+        re.compile(
+            r"^https?://(?:[\w-]+\.)+(?:ru|рф|xn--p1ai|yandex\.com|yandex\.net)\.?(?::\d+)?(?:[/?#]|$)",
+            re.I,
+        ),
+        "geofenced",
+    ),
+    (re.compile(r"^https?://yandex\.(?:com|net)(?::\d+)?(?:[/?#]|$)", re.I), "geofenced"),
 )
 
 
@@ -275,6 +285,10 @@ GOLDEN_CORPUS: tuple[tuple[str, SiteClass], ...] = (
     ("https://t.me/durov/123", "telegram"),
     ("https://telegram.me/durov", "telegram"),
     ("https://vk.com/durov", "vk"),
+    ("https://www.kommersant.ru/", "geofenced"),
+    ("https://Yandex.com/maps", "geofenced"),
+    ("https://example.com/?target=example.ru/", "static_general"),
+    ("https://example.ru.invalid/", "static_general"),
     ("https://vk.ru/durov", "vk"),
     ("https://max.ru/u/foo", "max"),
     ("https://web.max.ru/u/foo", "max"),
@@ -584,6 +598,13 @@ LADDERS: dict[SiteClass, Ladder] = {
     "max": (
         _race("apify_actor", "scrapling_stealth", "cloakbrowser", budget_accounting="sum_all"),
         _seq("firecrawl", cost=_MED),
+        _seq("brightdata_unlocker_sync", cost=_HIGH),
+    ),
+    "geofenced": (
+        _seq("requests", max_timeout_s=_BROWSER_CAP_S),
+        _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+        _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+        _seq("oxylabs", cost=_HIGH),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "russian_social": (
