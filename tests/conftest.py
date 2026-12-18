@@ -35,3 +35,11 @@ def sample_html() -> str:
 def fake_png_bytes() -> bytes:
     """Minimal valid-looking PNG header + padding, for screenshot tests."""
     return b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+@pytest.fixture(autouse=True)
+def _no_user_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Keep the developer's ~/.config/scrapefold/env out of CLI tests (SCRAPEFOLD-64)."""
+    monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", str(tmp_path_factory.getbasetemp() / "no-env"))

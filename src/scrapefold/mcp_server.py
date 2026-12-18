@@ -149,6 +149,9 @@ def build_server() -> MCPServer:
 
 def main() -> None:
     """Console-script entry point for ``scrapefold-mcp`` (stdio transport)."""
+    from scrapefold.envfile import load_env_file
+
+    load_env_file()
     try:
         server = build_server()
     except ImportError:

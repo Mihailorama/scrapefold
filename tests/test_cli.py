@@ -410,3 +410,18 @@ def test_scrape_focus_filters_markdown(runner: CliRunner, monkeypatch: pytest.Mo
     assert result.exit_code == 0
     assert "42 dollars" in result.stdout
     assert "Unrelated text" not in result.stdout
+
+
+def test_fetch_is_scrape_with_provider_alias(
+    runner: CliRunner, stub_scrape: dict[str, Any]
+) -> None:
+    result = runner.invoke(app, ["fetch", "https://example.com", "--provider", "jina,firecrawl"])
+    assert result.exit_code == 0, result.output
+    assert "# hello" in result.stdout
+    assert stub_scrape["called_with"]["engines"] == ["jina", "firecrawl"]
+
+
+def test_fetch_help_has_agent_example(runner: CliRunner) -> None:
+    result = runner.invoke(app, ["fetch", "--help"])
+    assert result.exit_code == 0
+    assert "scrapefold fetch https://example.com" in result.stdout

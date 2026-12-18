@@ -61,6 +61,8 @@ async def test_default_contents_request_uses_top_level_text(httpx_mock: HTTPXMoc
     assert "Example text" in result.text
     assert "Example text" in result.markdown
 
+    assert result.markdown == "Example text"  # the page, not the JSON envelope
+
 
 async def test_contents_all_failed_statuses_raise_engine_error(httpx_mock: HTTPXMock) -> None:
     engine = _engine()

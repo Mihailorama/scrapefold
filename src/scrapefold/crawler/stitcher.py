@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -15,7 +15,7 @@ def _front_matter(result: ScrapeResult) -> str:
         "url": result.url,
         "engine": result.engine,
         "elapsed_ms": result.elapsed_ms,
-        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "fetched_at": datetime.now(UTC).isoformat(),
     }
     return "---\n" + yaml.safe_dump(meta, sort_keys=True) + "---\n"
 
