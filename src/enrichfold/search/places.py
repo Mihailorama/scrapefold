@@ -202,10 +202,7 @@ async def find_places(
                     continue
                 if not _in_square(place.latitude, place.longitude, lat, lng, side):
                     outside += 1
-                if (
-                    _distance_m(latitude, longitude, place.latitude, place.longitude)
-                    <= radius_m
-                ):
+                if _distance_m(latitude, longitude, place.latitude, place.longitude) <= radius_m:
                     found.setdefault(place.cid, place)
             if len(page) < PAGE_SIZE or outside * 2 > len(page):
                 full = False

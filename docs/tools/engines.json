@@ -1201,8 +1201,8 @@
     ]
   },
   "mcp": {
-    "command": "enrichfold mcp",
-    "extra": "enrichfold[mcp]",
+    "command": "scrapefold mcp",
+    "extra": "scrapefold[mcp]",
     "tool": "search",
     "parameter": "engines"
   }

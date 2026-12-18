@@ -30,6 +30,4 @@ def test_urls_in_each_ai_utils_format() -> None:
     assert parity.urls_in(outscraper) == ["https://a.test", "https://b.test"]
     assert parity.urls_in(scrapingdog) == ["https://a.test"]
     assert parity.urls_in(answer) == ["https://a.test", "https://b.test/page"]
-    assert (
-        parity.overlap(["https://a.test/"], ["https://a.test", "https://b.test"]) == 0.5
-    )
+    assert parity.overlap(["https://a.test/"], ["https://a.test", "https://b.test"]) == 0.5

@@ -41,9 +41,7 @@ class Response:
 def test_search_maps_keenable_results_to_claims(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("KEENABLE_API_KEY", "keen_test")
 
-    def map_results(
-        entity: Entity, results: tuple[Mapping[str, Any], ...]
-    ) -> list[Claim]:
+    def map_results(entity: Entity, results: tuple[Mapping[str, Any], ...]) -> list[Claim]:
         assert entity.identifiers == {"domain": "example.com"}
         result = results[0]
         return [
@@ -62,13 +60,13 @@ def test_search_maps_keenable_results_to_claims(monkeypatch: pytest.MonkeyPatch)
 
     with patch("enrichfold.keenable.urlopen", return_value=Response()) as mocked_urlopen:
         provider = KeenableProvider(
-            lambda entity: f'{entity.identifiers["domain"]} company',
+            lambda entity: f"{entity.identifiers['domain']} company",
             map_results,
             max_results=3,
         )
-        result = ResearchEngine(
-            [ProviderSpec("keenable", provider, reserved_units=1)]
-        ).run(Entity.company(domain="example.com"), requested_fields=("summary",))
+        result = ResearchEngine([ProviderSpec("keenable", provider, reserved_units=1)]).run(
+            Entity.company(domain="example.com"), requested_fields=("summary",)
+        )
 
     request = mocked_urlopen.call_args.args[0]
     assert json.loads(request.data) == {"query": "example.com company", "max_results": 3}

@@ -4,14 +4,13 @@
 
 Provider-neutral, provenance-first entity enrichment for people and companies.
 
-[Website](https://enrichfold.com/) · [PyPI](https://pypi.org/project/enrichfold/) · [npm](https://www.npmjs.com/package/@mihailorama/enrichfold)
+[Website](https://scrapefold.com/) · [PyPI](https://pypi.org/project/scrapefold/) · [npm](https://www.npmjs.com/package/@mihailorama/enrichfold)
 
-`enrichfold` has an offline-first enrichment core and an optional web search
-package. Applications supply credentials. Search engines include Exa, Parallel,
+`enrichfold` has an offline-first enrichment core and web search bundled in Scrapefold. Applications supply credentials. Search engines include Exa, Parallel,
 You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, Keenable,
 Jina, SerpAPI (Google, Yandex), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
 Answer engines (Perplexity, Gemini grounding, OpenAI web search, OpenRouter
-`:online`, Grok web and X search) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
+`:online`, Grok web search) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
 Every accepted attribute retains its source
 URL, observation time, and confidence, so downstream systems can decide whether a
 result is suitable for an automated action or requires review.
@@ -162,8 +161,10 @@ result = ResearchEngine([
 
 ## Web search and Scrapefold pages
 
-Install `enrichfold[search]` for direct search. Scrapefold's `search()` delegates
-to this API; its URL engines fetch pages. The caller decides which results
+Install `scrapefold` to use both search and URL fetching. The async
+`ExaSearchEngine.search_with_receipt(query, opts)` returns ranked hits and
+`cost_usd_micros`, even for empty results. A missing cost is `None`, distinct from zero.
+The caller decides which results
 substantiate claims:
 
 ```python
@@ -218,8 +219,7 @@ result = await GeminiAnswerEngine("gemini-3.8-flash", call=call).answer("Acme Co
 Gemini citations are Google's grounding redirect URLs with domain titles.
 
 `GrokAnswerEngine("grok-4.7")` needs no key: it runs the signed-in
-`grok` CLI headless on a Grok subscription, searches the web
-and X posts, and returns the sources the model cites. The subscription quota is
+`grok` CLI headless on a Grok subscription, uses only `web_search` and reads citations from streamed `web_search_result` blocks. The subscription quota is
 weekly and shared with interactive use. When it is spent the engine raises
 `AnswerEngineUnavailable` (a `SearchEngineError`), so move on to another engine.
 
@@ -258,7 +258,7 @@ true when the budget ran out first. The tile-splitting idea comes from
 ### Without an API key: a real browser
 
 `find_places_browser` reads the same list from maps.google.com in headless
-Chromium (`pip install "enrichfold[browser]"`, then `playwright install
+Chromium (`pip install "scrapefold[browser]"`, then `playwright install
 chromium`). It costs nothing per request and returns the same `Place` records,
 so results from both routes merge by `place.cid`:
 
@@ -295,7 +295,7 @@ an ID is valid.
 
 ## Treg: people, companies, and other catalog sources
 
-Install `enrichfold[treg]` (or `enrichfold[search]`) and supply `TREG_TOKEN`.
+Install `scrapefold` and supply `TREG_TOKEN`.
 `TregClient` calls JSON endpoints from the [live catalog](https://treg.to/catalog).
 It preserves the provider's response and returns the billed cost, call ID,
 and serving provider from Treg's headers:
@@ -359,7 +359,7 @@ stays true. Wire in a Scrapefold-backed fetch (or any other):
 
 ```python
 from enrichfold import GroundingValidator, ProviderSpec, ResearchEngine, Entity
-import scrapefold  # host dependency, not enrichfold's
+import scrapefold
 
 validator = GroundingValidator(lambda url: scrapefold.scrape_sync(url).text)
 
@@ -385,9 +385,7 @@ URL, and verdict are preserved in `evidence_assessments`.
 
 The matching is done by `find_citations(text, targets)`, a stdlib-only,
 two-pass exact-then-normalized substring matcher returning coverage. It is a
-port of Scrapefold's citation algorithm, kept inside this adapter rather than
-imported so enrichfold has no dependency on Scrapefold and stays
-offline-testable.
+port of Scrapefold's citation algorithm.
 
 ## Company identity gate
 
@@ -436,15 +434,13 @@ extraction stay with the host application.
 ### Python
 
 ```bash
-pip install enrichfold
-# For direct web search:
-pip install 'enrichfold[search]'
+pip install scrapefold
 ```
 
 ### CLI for agents (one search layer instead of many MCP servers)
 
 ```bash
-uv tool install --python 3.11 "enrichfold[mcp]"   # puts enrichfold on PATH
+uv tool install --python 3.11 "scrapefold[mcp]"   # puts enrichfold on PATH
 enrichfold doctor                                  # env file, engines with keys
 enrichfold search "acme corp pricing" --json
 enrichfold ask "who founded Acme Corp?" --json     # Perplexity sonar, cited
@@ -452,7 +448,7 @@ enrichfold ask "latest Acme news" --engine gemini --json   # Gemini Neon + Googl
 ```
 
 Keys come from environment variables or from `KEY=VALUE` lines in
-`~/.config/enrichfold/env` (another path via `ENRICHFOLD_ENV_FILE`). The file
+`~/.config/scrapefold/env`, then `~/.config/enrichfold/env` (overrides `SCRAPEFOLD_ENV_FILE` and `ENRICHFOLD_ENV_FILE`). Each file
 must be `chmod 600`: if its group or others have any permission, it is not read
 and `doctor` says why. Environment variables win over the file. Standard names:
 `EXA_API_KEY`, `KEENABLE_API_KEY`, `JINA_API_KEY`, `TAVILY_API_KEY`,
@@ -505,7 +501,7 @@ enrichfold install claude   # or codex, cursor, vscode, generic
 tools: `search` (fused multi-engine results), `list_engines` (key status) and
 `answer` (cited answer from Perplexity, Gemini, OpenAI, OpenRouter or Grok,
 same model defaults as `ask`). It reads the same env file. Agent setup instructions:
-https://enrichfold.com/install.md
+https://scrapefold.com/enrichfold/install.md
 
 ### TypeScript / Node.js
 

@@ -13,10 +13,23 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 1. **CLI** — `scrapefold` console script, Typer-based, `--json` flag everywhere.
 2. **MCP server** — `scrapefold-mcp` console script, stdio transport by default.
 
-## CLI subcommands (v0.1.0a5)
+## CLI subcommands
 
 Install once with `uv tool install "scrapefold[firecrawl,apify,mcp]"`. Keys come from the
 environment or `~/.config/scrapefold/env` (`chmod 600`, override `SCRAPEFOLD_ENV_FILE`).
+The CLI fills missing keys from `~/.config/enrichfold/env` or `ENRICHFOLD_ENV_FILE`.
+Both files refuse group or other permissions. The same rules apply to MCP.
+
+```bash
+scrapefold search "python" --engines exa,tavily --count 5 --json
+scrapefold ask "Who created Python?" --engine perplexity --json
+scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider scrapingdog --json
+```
+
+Search returns `query` and `results`. Ask returns `engine`, `model`, `answer` and
+`citations`. The legacy `enrichfold search` and `enrichfold ask` commands keep
+their flags and JSON output. Places returns `places`, `requests` and `truncated`.
+Choose `scrapingdog` or `serpapi` and cap usage with `--max-requests` (default 1).
 
 ### `scrapefold actor ...` (Apify)
 
@@ -208,7 +221,9 @@ Exposed tools:
 |---|---|---|
 | `scrape_url` | `url`, `engines?` (comma-separated), `render_js?`, `stealth?`, `focus?` | `ScrapeResult` JSON (screenshot dropped, oversized `html` nulled). With `focus="query"`, only BM25-relevant markdown blocks are returned — a fraction of the tokens of the full page |
 | `crawl_site` | `url`, `max_pages?` (default 25) | `{url, pages, markdown, failures}` — `markdown` is the stitched crawl |
-| `list_engines` | — | engine name list |
+| `list_engines` | — | fetch engine name list |
+| `search` | `query`, `engines?`, `count?`, `country?`, `language?` | Merged ranked hits |
+| `ask` | `query`, `engine?`, `model?` | Answer and citations |
 | `classify_url` | `url` | `{url, site_class}` |
 
 Error honesty: when every engine fails, `scrape_url` returns a structured
@@ -217,8 +232,7 @@ error page posing as content. (The router itself never returns a
 suspicious/blocked page: it escalates, and raises when the ladder is
 exhausted.)
 
-Token cost: all 4 tool definitions + server instructions ≈ **750 tokens**
-(estimate, chars/4) — pinned by a budget test so they stay tight.
+The six tool definitions and instructions have a tested budget of 1,200 estimated tokens.
 
 Planned (not yet implemented): `inspect_options` tool, `scrapefold://cache/{sha}`
 and `scrapefold://engines` resources.

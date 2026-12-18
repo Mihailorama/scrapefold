@@ -50,8 +50,14 @@ async def test_search_tool_returns_fused_results(monkeypatch):
 
     async def fake_search(query, opts):
         seen["engines"] = opts.engines
-        return [SearchResult(url="https://example.com", score=0.5, engines=("exa",),
-                             raw_by_engine={"exa": {"big": 1}})]
+        return [
+            SearchResult(
+                url="https://example.com",
+                score=0.5,
+                engines=("exa",),
+                raw_by_engine={"exa": {"big": 1}},
+            )
+        ]
 
     monkeypatch.setattr("enrichfold.search.search", fake_search)
     server = mcp_server.build_server()

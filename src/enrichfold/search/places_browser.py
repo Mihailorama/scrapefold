@@ -21,6 +21,7 @@ import asyncio
 import math
 import re
 from dataclasses import replace
+from typing import Any
 from urllib.parse import quote, unquote
 
 from enrichfold.search.engines.base import SearchEngineError
@@ -31,9 +32,7 @@ _REJECT = re.compile(
     r"Отклонить все)$",
     re.IGNORECASE,
 )
-_HREF = re.compile(
-    r"!1s0x[0-9a-f]+:0x([0-9a-f]+)!.*?!3d(-?[\d.]+)!4d(-?[\d.]+)", re.IGNORECASE
-)
+_HREF = re.compile(r"!1s0x[0-9a-f]+:0x([0-9a-f]+)!.*?!3d(-?[\d.]+)!4d(-?[\d.]+)", re.IGNORECASE)
 _PLACE_ID = re.compile(r"!19s(ChIJ[\w-]+)")
 
 
@@ -118,9 +117,7 @@ async def find_places_browser(
     opened = 0
     truncated = False
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(
-            headless=headless, executable_path=executable_path
-        )
+        browser = await pw.chromium.launch(headless=headless, executable_path=executable_path)
         try:
             context = await browser.new_context(
                 locale=language, viewport={"width": width, "height": 900}
@@ -137,9 +134,7 @@ async def find_places_browser(
             try:
                 await feed.wait_for()
             except Exception as exc:  # a single exact match opens the place directly
-                raise SearchEngineError(
-                    "browser_maps", "no results list on the page"
-                ) from exc
+                raise SearchEngineError("browser_maps", "no results list on the page") from exc
             cards = feed.locator('a[href*="/maps/place/"]')
             count, still = 0, 0
             while still < 3:  # scroll until nothing new loads three times running
@@ -159,15 +154,17 @@ async def find_places_browser(
                             stars ? stars.getAttribute('aria-label') || '' : ''];
                 })"""
             )
-            places: list[tuple[Place, str, dict[str, object]]] = []
+            places: list[tuple[Place, str, dict[str, Any]]] = []
             for href, name, stars in items[:max_places]:
                 place = parse_place_href(unquote(href), name)
-                if not place or any(p.cid == place.cid for p, _, _ in places):
-                    continue
                 if (
-                    _distance_m(latitude, longitude, place.latitude, place.longitude)
-                    > radius_m
+                    not place
+                    or place.latitude is None
+                    or place.longitude is None
+                    or any(p.cid == place.cid for p, _, _ in places)
                 ):
+                    continue
+                if _distance_m(latitude, longitude, place.latitude, place.longitude) > radius_m:
                     continue
                 rating, reviews = _rating(stars)
                 places.append((place, href, {"rating": rating, "reviews": reviews}))
@@ -176,15 +173,13 @@ async def find_places_browser(
             for _ in range(min(tabs_n, len(places)) if details else 0):
                 tabs.put_nowait(await context.new_page())
 
-            async def read(href: str, extra: dict[str, object]) -> None:
+            async def read(href: str, extra: dict[str, Any]) -> None:
                 tab = await tabs.get()
                 try:
-                    await tab.goto(
-                        href + ("&" if "?" in href else "?") + f"hl={language}"
-                    )
+                    await tab.goto(href + ("&" if "?" in href else "?") + f"hl={language}")
                     await tab.wait_for_selector('div[role="main"] [data-item-id]')
                     extra.update(await tab.evaluate(_DETAILS_JS))
-                except Exception:  # noqa: BLE001 - keep the list data for this place
+                except Exception:
                     extra["details_error"] = True
                 finally:
                     tabs.put_nowait(tab)
@@ -195,11 +190,7 @@ async def find_places_browser(
             for place, href, extra in places:
                 found[place.cid] = replace(
                     place,
-                    **{
-                        k: v
-                        for k, v in extra.items()
-                        if v and k in Place.__dataclass_fields__
-                    },
+                    **{k: v for k, v in extra.items() if v and k in Place.__dataclass_fields__},
                     raw={"href": href, **extra},
                 )
         finally:

@@ -9,6 +9,7 @@ One-click registration into a client: ``scrapefold install claude`` (see
 ``scrapefold install --help`` for other clients).
 
 Tools:
+    - search / ask — merged search results or an answer with citations
     - scrape_url    — single URL → markdown (auto engine escalation)
     - crawl_site    — whole site → stitched markdown
     - list_engines  — registered engine names
@@ -29,11 +30,8 @@ _INSTALL_HINT = (
 )
 
 _INSTRUCTIONS = (
-    "scrapefold turns URLs into clean, LLM-ready markdown. "
-    "Use scrape_url for a single page (the router auto-escalates from free "
-    "local engines to stealth/paid ones only as far as the site forces it), "
-    "crawl_site for a whole site, list_engines to see what is available, and "
-    "classify_url to preview how the router would treat a URL."
+    "Use search for web results, ask for a cited answer, scrape_url for page Markdown, "
+    "crawl_site for a site, list_engines for fetch engines and classify_url for routing."
 )
 
 _MAX_HTML_CHARS = 200_000
@@ -144,6 +142,9 @@ def build_server() -> MCPServer:
         """Return the SiteClass scrapefold's router would assign to a URL."""
         return {"url": url, "site_class": _classify(url)}
 
+    from enrichfold.mcp_server import register_search_tools
+
+    register_search_tools(server, answer_name="ask")
     return server
 
 

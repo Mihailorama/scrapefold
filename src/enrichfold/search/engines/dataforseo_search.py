@@ -69,9 +69,7 @@ class DataForSEOSearchEngine(SearchEngine):
     REQUIRES_API_KEY = True
 
     def __init__(self, login: str | None = None, password: str | None = None) -> None:
-        self.login = (
-            login or os.getenv("DATAFORSEO_LOGIN") or os.getenv("DATAFORSEO_USERNAME")
-        )
+        self.login = login or os.getenv("DATAFORSEO_LOGIN") or os.getenv("DATAFORSEO_USERNAME")
         super().__init__(password or os.getenv("DATAFORSEO_PASSWORD"))
 
     def is_available(self) -> bool:
@@ -85,9 +83,7 @@ class DataForSEOSearchEngine(SearchEngine):
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         async with self._client(opts) as client:
-            response = await client.post(
-                f"{_BASE}/live/regular", json=[build_task(query, opts)]
-            )
+            response = await client.post(f"{_BASE}/live/regular", json=[build_task(query, opts)])
         check_response(response)
         return _hits(response.json(), opts.count)
 
@@ -99,9 +95,7 @@ class DataForSEOStandardSearchEngine(DataForSEOSearchEngine):
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         async with self._client(opts) as client:
-            response = await client.post(
-                f"{_BASE}/task_post", json=[build_task(query, opts)]
-            )
+            response = await client.post(f"{_BASE}/task_post", json=[build_task(query, opts)])
             check_response(response)
             task = (response.json().get("tasks") or [{}])[0]
             if task.get("status_code") != 20100:  # "Task Created."
@@ -118,9 +112,7 @@ class DataForSEOStandardSearchEngine(DataForSEOSearchEngine):
                 status = ((data.get("tasks") or [{}])[0]).get("status_code")
                 if status not in (40601, 40602):  # task handed / in queue
                     return _hits(data, opts.count)
-        raise SearchEngineError(
-            self.NAME, f"task {task['id']} not ready after {self.WAIT_S:.0f}s"
-        )
+        raise SearchEngineError(self.NAME, f"task {task['id']} not ready after {self.WAIT_S:.0f}s")
 
 
 __all__ = ["DataForSEOSearchEngine", "DataForSEOStandardSearchEngine", "build_task"]

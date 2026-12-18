@@ -8,15 +8,13 @@ import json
 import sys
 from dataclasses import asdict
 from importlib.metadata import version
+from typing import Any
 
 from enrichfold.config import load_env_file
+from enrichfold.search.answer import ANSWER_ENGINES
+from enrichfold.search.answer import ASK_MODELS as ASK_MODELS
 
-# CLI defaults only; the library still requires an explicit model.
-ASK_MODELS = {
-    "perplexity": "sonar",
-    "gemini": "gemini-4-neon",
-}
-ASK_ENGINES = ("perplexity", "gemini", "openai", "openrouter", "grok")
+ASK_ENGINES = tuple(ANSWER_ENGINES)
 
 EPILOG = """examples for agents:
   enrichfold search "acme corp pricing" --json
@@ -31,8 +29,8 @@ search --json: {"query", "results": [{"engine", "engines", "title", "url", "snip
 ask --json:    {"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}
 errors (--json): {"error": "..."} on stdout, exit code 1
 
-keys: environment variables, or KEY=VALUE lines in ~/.config/enrichfold/env
-(chmod 600; another path via ENRICHFOLD_ENV_FILE). Environment wins."""
+keys: environment variables, then ~/.config/scrapefold/env, then ~/.config/enrichfold/env
+(chmod 600, overrides SCRAPEFOLD_ENV_FILE and ENRICHFOLD_ENV_FILE)."""
 
 
 def _version() -> str:
@@ -60,11 +58,7 @@ def _search(args: argparse.Namespace) -> int:
             }
             for r in results
         ]
-        print(
-            json.dumps(
-                {"query": args.query, "results": rows}, ensure_ascii=False, indent=2
-            )
-        )
+        print(json.dumps({"query": args.query, "results": rows}, ensure_ascii=False, indent=2))
     else:
         for r in results:
             print(f"{r.score:.4f}  {r.url}  [{', '.join(r.engines)}]")
@@ -80,20 +74,12 @@ def _fail(args: argparse.Namespace, message: str) -> int:
 
 
 def _ask(args: argparse.Namespace) -> int:
-    from enrichfold.mcp_server import _answer_engines
-    from enrichfold.search import SearchEngineError
+    from enrichfold.search import SearchEngineError, ask
 
-    engine_cls = _answer_engines()[args.engine]
-    model = args.model or ASK_MODELS.get(args.engine, "")
-    if not model:
-        return _fail(args, f"{args.engine}: pass --model")
-    engine = engine_cls(model, timeout_s=args.timeout)
-    if not engine.is_available():
-        return _fail(
-            args, f"{args.engine}: no API key ({', '.join(engine_cls.KEY_ENV)})"
-        )
     try:
-        result = asyncio.run(engine.answer(args.query))
+        result = asyncio.run(
+            ask(args.query, engine=args.engine, model=args.model, timeout_s=args.timeout)
+        )
     except (SearchEngineError, ValueError) as exc:
         return _fail(args, str(exc))
     citations = [asdict(c) for c in result.citations]
@@ -114,14 +100,11 @@ def _ask(args: argparse.Namespace) -> int:
     return 0
 
 
-def _google_order() -> list[dict[str, object]]:
+def _google_order() -> list[dict[str, Any]]:
     from enrichfold.search import get_search_engine
     from enrichfold.search.engines.google_search import GOOGLE_ORDER
 
-    return [
-        {"name": n, "ready": get_search_engine(n)().is_available()}
-        for n in GOOGLE_ORDER
-    ]
+    return [{"name": n, "ready": get_search_engine(n)().is_available()} for n in GOOGLE_ORDER]
 
 
 def _list_engines(args: argparse.Namespace) -> int:
@@ -148,17 +131,16 @@ def _doctor(args: argparse.Namespace) -> int:
         has_mcp = True
     except ImportError:
         has_mcp = False
-    from enrichfold.mcp_server import _answer_engines
 
     rows = engine_status()
     env = args.env_status
-    report = {
+    report: dict[str, Any] = {
         "version": _version(),
         "env_file": {"path": env.path, "state": env.state, "keys": list(env.keys)},
         "mcp_extra": has_mcp,
         "google_order": _google_order(),
         "answer_engines_ready": [
-            name for name, cls in _answer_engines().items() if cls("x").is_available()
+            name for name, cls in ANSWER_ENGINES.items() if cls("x").is_available()
         ],
         "engines_ready": [r["name"] for r in rows if r["available"]],
         "engines_without_key": [r["name"] for r in rows if not r["available"]],
@@ -173,19 +155,12 @@ def _doctor(args: argparse.Namespace) -> int:
         missing = 'missing, run: pip install "enrichfold[mcp]"'
         print(f"MCP extra: {'installed' if has_mcp else missing}")
         print(f"Engines ready: {', '.join(report['engines_ready']) or 'none'}")
-        print(
-            f"Engines without key: {', '.join(report['engines_without_key']) or 'none'}"
-        )
-        print(
-            f"Answer engines ready: {', '.join(report['answer_engines_ready']) or 'none'}"
-        )
+        print(f"Engines without key: {', '.join(report['engines_without_key']) or 'none'}")
+        print(f"Answer engines ready: {', '.join(report['answer_engines_ready']) or 'none'}")
         order = " > ".join(
-            g["name"] + ("" if g["ready"] else " (no key)")
-            for g in report["google_order"]
+            g["name"] + ("" if g["ready"] else " (no key)") for g in report["google_order"]
         )
-        print(
-            f"Google order (cheapest first, engine 'google' uses the first ready): {order}"
-        )
+        print(f"Google order (cheapest first, engine 'google' uses the first ready): {order}")
     return 0
 
 
@@ -212,9 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument(
-        "--version", action="version", version=f"enrichfold {_version()}"
-    )
+    parser.add_argument("--version", action="version", version=f"enrichfold {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("search", help="search the web across engines")
@@ -253,17 +226,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("install", help="register the MCP server in a client")
     p.add_argument("client", choices=CLIENTS)
-    p.add_argument(
-        "--print", dest="print_only", action="store_true", help="show, do not change"
-    )
+    p.add_argument("--print", dest="print_only", action="store_true", help="show, do not change")
     p.set_defaults(func=_install)
     return parser
 
 
 def main(argv: list[str] | None = None) -> None:
     env = load_env_file()
-    if env.state == "refused":
-        print(f"enrichfold: not reading {env.path}: {env.reason}", file=sys.stderr)
     args = build_parser().parse_args(argv)
     args.env_status = env
     sys.exit(args.func(args))

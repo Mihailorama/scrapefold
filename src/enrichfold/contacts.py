@@ -27,7 +27,7 @@ Fetch = Callable[[str], Awaitable[str]]
 _PAGE_HINTS = re.compile(
     r"contact|kontakt|contatt|contato|aviso[-_ ]?legal|legal|impressum|imprint|"
     r"mentions[-_ ]?l[eé]gales|privac|privacidad|about|nosotros|quienes|qui[eé]nes|"
-    r"empresa|контакт|реквизит|о[-_ ]компании",
+    r"empresa|контакт|реквизит|\u043e[-_ ]компании",
     re.IGNORECASE,
 )
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}")
@@ -55,11 +55,11 @@ _TAX_ID = re.compile(
 )
 _LEGAL_NAME = re.compile(
     r"(?im)^\s*(?:raz[oó]n social|denominaci[oó]n(?: social)?|titular|company name|"
-    r"firmenname|firma|наименование)\s*[:：]\s*(.{3,100}?)\s*$"
+    r"firmenname|firma|наименование)\s*[:\uff1a]\s*(.{3,100}?)\s*$"
 )
 _LEGAL_ADDRESS = re.compile(
     r"(?im)^\s*(?:domicilio(?: social| fiscal)?|direcci[oó]n(?: postal)?|registered "
-    r"(?:office|address)|sitz|anschrift|юридический адрес)\s*[:：]\s*(.{6,160}?)\s*$"
+    r"(?:office|address)|sitz|anschrift|юридический адрес)\s*[:\uff1a]\s*(.{6,160}?)\s*$"
 )
 
 
@@ -76,25 +76,27 @@ class Contact:
 class _Page(HTMLParser):
     """Visible text (one line per block) plus every link's href and text."""
 
-    _BLOCK = frozenset({
-        "p",
-        "div",
-        "br",
-        "li",
-        "tr",
-        "td",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "section",
-        "footer",
-        "header",
-        "address",
-        "span",
-    })
+    _BLOCK = frozenset(
+        {
+            "p",
+            "div",
+            "br",
+            "li",
+            "tr",
+            "td",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "section",
+            "footer",
+            "header",
+            "address",
+            "span",
+        }
+    )
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -137,9 +139,7 @@ def _cf_decode(hexed: str) -> str:
     """Cloudflare email obfuscation: first byte is the XOR key."""
     try:
         key = int(hexed[:2], 16)
-        return "".join(
-            chr(int(hexed[i : i + 2], 16) ^ key) for i in range(2, len(hexed), 2)
-        )
+        return "".join(chr(int(hexed[i : i + 2], 16) ^ key) for i in range(2, len(hexed), 2))
     except ValueError:
         return ""
 
@@ -226,7 +226,8 @@ async def site_contacts(
         url = "https://" + url
     get = fetch or (lambda u: _http_fetch(u, timeout_s))
     host = urlparse(url).netloc.lower().removeprefix("www.")
-    queue, seen = [url], set()
+    queue = [url]
+    seen: set[str] = set()
     contacts: dict[tuple[str, str], Contact] = {}
     while queue and len(seen) < max_pages:
         page = queue.pop(0).split("#")[0]
@@ -235,16 +236,14 @@ async def site_contacts(
         seen.add(page)
         try:
             body = await get(page)
-        except Exception:  # noqa: BLE001, S112 - a dead page is a normal outcome
+        except Exception:
             continue
         found, links = extract_contacts(body, page)
         for contact in found:
             contacts.setdefault((contact.kind, contact.value), contact)
         if page == url.split("#")[0]:
             queue += [
-                link
-                for link in links
-                if urlparse(link).netloc.lower().removeprefix("www.") == host
+                link for link in links if urlparse(link).netloc.lower().removeprefix("www.") == host
             ]
     return tuple(contacts.values())
 
@@ -263,12 +262,10 @@ async def contacts_for(
 
     async def one(site: str) -> tuple[Contact, ...]:
         async with sem:
-            return await site_contacts(
-                site, fetch=fetch, max_pages=max_pages, timeout_s=timeout_s
-            )
+            return await site_contacts(site, fetch=fetch, max_pages=max_pages, timeout_s=timeout_s)
 
     results = await asyncio.gather(*(one(s) for s in unique))
-    return dict(zip(unique, results))
+    return dict(zip(unique, results, strict=True))
 
 
 __all__ = ["Contact", "contacts_for", "extract_contacts", "site_contacts"]

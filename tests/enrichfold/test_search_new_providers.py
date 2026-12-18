@@ -57,22 +57,14 @@ from enrichfold.search.options import SearchOptions
             "tavily",
             "POST",
             "https://api.tavily.com/search",
-            {
-                "results": [
-                    {"url": "https://a.test", "title": "A", "content": "Tavily excerpt"}
-                ]
-            },
+            {"results": [{"url": "https://a.test", "title": "A", "content": "Tavily excerpt"}]},
             "Tavily excerpt",
         ),
         (
             "linkup",
             "POST",
             "https://api.linkup.so/v1/search",
-            {
-                "results": [
-                    {"url": "https://a.test", "name": "A", "content": "Linkup excerpt"}
-                ]
-            },
+            {"results": [{"url": "https://a.test", "name": "A", "content": "Linkup excerpt"}]},
             "Linkup excerpt",
         ),
         (
@@ -123,9 +115,7 @@ async def test_search_adapter(
     expected_snippet: str,
 ) -> None:
     httpx_mock.add_response(method=method, url=url, json=payload)
-    hits = await get_search_engine(name)(api_key="test-key").search(
-        "test", SearchOptions(count=1)
-    )
+    hits = await get_search_engine(name)(api_key="test-key").search("test", SearchOptions(count=1))
     assert [(hit.url, hit.snippet, hit.engine, hit.rank) for hit in hits] == [
         ("https://a.test", expected_snippet, name, 0)
     ]

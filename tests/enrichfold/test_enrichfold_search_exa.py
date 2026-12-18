@@ -67,11 +67,18 @@ async def test_extra_forwarded_into_body(httpx_mock: HTTPXMock) -> None:
 
 async def test_empty_people_search_preserves_actual_cost(httpx_mock: HTTPXMock) -> None:
     engine = _engine()
-    httpx_mock.add_response(method="POST", url=_ENDPOINT, json={
-        "results": [], "costDollars": {"total": 0.006},
-    })
+    httpx_mock.add_response(
+        method="POST",
+        url=_ENDPOINT,
+        json={
+            "results": [],
+            "costDollars": {"total": 0.006},
+        },
+    )
 
-    result = await engine.search_with_receipt("partnership director", SearchOptions(extra={"exa_category": "people"}))
+    result = await engine.search_with_receipt(
+        "partnership director", SearchOptions(extra={"exa_category": "people"})
+    )
 
     assert result.hits == []
     assert result.cost_usd_micros == 6000
@@ -107,3 +114,24 @@ def test_engine_registered() -> None:
 
     assert "exa" in list_search_engine_names()
     assert get_search_engine("exa").__name__ == "ExaSearchEngine"
+
+
+@pytest.mark.parametrize(
+    ("charge", "expected"), [({}, None), ({"total": 0}, 0), ({"total": 0.001}, 1000)]
+)
+async def test_receipt_preserves_unknown_cost_and_reindexes_hits(
+    httpx_mock: HTTPXMock, charge: dict, expected: int | None
+) -> None:
+    from enrichfold.search.engines.exa_search import ExaSearchEngine, ExaSearchReceipt
+
+    body = _ok_payload()
+    body["results"].insert(0, {"title": "missing URL"})
+    body["costDollars"] = charge
+    httpx_mock.add_response(method="POST", url=_ENDPOINT, json=body)
+    receipt = await _engine().search_with_receipt("q", SearchOptions())
+    assert isinstance(receipt, ExaSearchReceipt)
+    assert receipt.cost_usd_micros == expected
+    assert [(hit.rank, hit.engine) for hit in receipt.hits] == [
+        (0, ExaSearchEngine.NAME),
+        (1, ExaSearchEngine.NAME),
+    ]

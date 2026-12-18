@@ -14,7 +14,7 @@ and maps the reply to an ``AnswerResult``:
 - ``OpenRouterAnswerEngine``: an OpenRouter ``:online`` model (OpenRouter's
   web plugin); citations from the message's ``url_citation`` annotations.
 - ``GrokAnswerEngine``: the signed-in ``grok`` CLI (Grok subscription, no API
-  key) with its web and X search; citations from a ``--json-schema`` answer.
+  key) with citations from streamed ``web_search_result`` blocks.
   ``AnswerEngineUnavailable`` when the subscription quota is spent (HTTP 402).
 
 The model is a required argument; nothing is defaulted. ``call(url, body)``
@@ -39,7 +39,7 @@ from enrichfold.search.engines.base import SearchEngineError, check_response
 Call = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
-class AnswerEngineUnavailable(SearchEngineError):
+class AnswerEngineUnavailable(SearchEngineError):  # noqa: N818
     """The engine can't answer now (quota spent); try another engine."""
 
 
@@ -123,9 +123,7 @@ class AnswerEngine:
             raise ValueError(f"{self.NAME}: model is required")
         self.model = model
         self.call = call
-        self.api_key = api_key or next(
-            (os.environ[k] for k in self.KEY_ENV if os.getenv(k)), None
-        )
+        self.api_key = api_key or next((os.environ[k] for k in self.KEY_ENV if os.getenv(k)), None)
         self.timeout_s = timeout_s
 
     def is_available(self) -> bool:
@@ -187,9 +185,7 @@ class PerplexityAnswerEngine(AnswerEngine):
         results = raw.get("search_results") or []
         citations = (
             [
-                Citation(
-                    r.get("url") or "", r.get("title") or "", r.get("snippet") or ""
-                )
+                Citation(r.get("url") or "", r.get("title") or "", r.get("snippet") or "")
                 for r in results
             ]
             if results
@@ -212,9 +208,7 @@ class OpenRouterAnswerEngine(AnswerEngine):
     def request(self, query: str) -> tuple[str, dict[str, Any]]:
         return "https://openrouter.ai/api/v1/chat/completions", {
             "model": self.model,
-            "messages": [
-                {"role": "user", "content": OPENROUTER_PROMPT.replace("{query}", query)}
-            ],
+            "messages": [{"role": "user", "content": OPENROUTER_PROMPT.replace("{query}", query)}],
             "max_tokens": 4000,
             "temperature": 0.0,
         }
@@ -280,8 +274,7 @@ class GeminiAnswerEngine(AnswerEngine):
 
     def request(self, query: str) -> tuple[str, dict[str, Any]]:
         url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
+            f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         )
         return url, {
             "contents": [
@@ -310,34 +303,7 @@ class GeminiAnswerEngine(AnswerEngine):
         return text, citations
 
 
-GROK_PROMPT = (
-    "Research this and answer with facts you found: {query}\n"
-    "\n"
-    "Search the web and X (Twitter) posts. Cover key facts and figures, the people "
-    "and organizations involved, and recent developments. Say clearly when something "
-    "is uncertain. In sources, list every page and X post you relied on, with its "
-    "full URL (x.com/<user>/status/<id> for posts)."
-)
-
-GROK_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "answer": {"type": "string"},
-        "sources": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "url": {"type": "string"},
-                    "title": {"type": "string"},
-                    "snippet": {"type": "string"},
-                },
-                "required": ["url"],
-            },
-        },
-    },
-    "required": ["answer", "sources"],
-}
+GROK_PROMPT = "Search the web and answer using the sources you found. State uncertainties.\n{query}"
 
 
 class GrokAnswerEngine(AnswerEngine):
@@ -347,7 +313,7 @@ class GrokAnswerEngine(AnswerEngine):
     It uses the Grok subscription, so there is no key and no per-call charge,
     but the weekly quota is shared with interactive use: a 402 raises
     ``AnswerEngineUnavailable``. ``call`` receives ``("grok", {"argv": [...]})``
-    and returns ``{"result": <the stream's result line>}``.
+    and returns the final ``result`` event and streamed ``sources``.
     """
 
     NAME = "grok"
@@ -369,8 +335,6 @@ class GrokAnswerEngine(AnswerEngine):
                 self.model,
                 "--output-format",
                 "streaming-messages-json",
-                "--json-schema",
-                json.dumps(GROK_SCHEMA),
                 "--tools",
                 self.TOOLS,
                 "--no-memory",
@@ -396,29 +360,76 @@ class GrokAnswerEngine(AnswerEngine):
                 await proc.wait()
                 raise
         result: dict[str, Any] = {}
+        sources: list[dict[str, Any]] = []
         for line in out.decode(errors="replace").splitlines():
-            if line.startswith("{") and '"type":"result"' in line.replace(" ", ""):
-                result = json.loads(line)
-        if not result:
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "result":
+                result = event
+            else:
+                sources.extend(_web_results(event))
+        if not result or (proc.returncode and not result.get("is_error")):
             result = {"is_error": True, "errors": [err.decode(errors="replace")[-500:]]}
-        return {"result": result}
+        return {"result": result, "sources": sources}
 
     def parse(self, raw: dict[str, Any]) -> tuple[str, list[Citation]]:
         result = raw.get("result") or {}
         if result.get("is_error"):
             message = "; ".join(str(e) for e in result.get("errors") or []) or "failed"
             if "402" in message or "usage balance exhausted" in message:
-                raise AnswerEngineUnavailable(
-                    self.NAME, "Grok subscription quota spent"
-                )
+                raise AnswerEngineUnavailable(self.NAME, "Grok subscription quota spent")
             raise SearchEngineError(self.NAME, message)
-        out = result.get("structured_output") or {}
         citations = [
-            Citation(s.get("url") or "", s.get("title") or "", s.get("snippet") or "")
-            for s in out.get("sources") or []
-            if isinstance(s, dict)
+            Citation(s["url"], s.get("title") or "", s.get("snippet") or "")
+            for s in raw.get("sources", [])
+            if isinstance(s.get("url"), str) and s["url"].startswith(("http://", "https://"))
         ]
-        return out.get("answer") or result.get("result") or "", citations
+        return result.get("result") or "", citations
+
+
+def _web_results(block: Any) -> list[dict[str, Any]]:
+    """Only trust search result blocks, never URLs in generated answer text."""
+    if isinstance(block, list):
+        return [source for child in block for source in _web_results(child)]
+    if not isinstance(block, dict):
+        return []
+    if block.get("type") == "web_search_result":
+        return [block]
+    return [source for child in block.values() for source in _web_results(child)]
+
+
+ANSWER_ENGINES = {
+    cls.NAME: cls
+    for cls in (
+        PerplexityAnswerEngine,
+        GeminiAnswerEngine,
+        OpenAIAnswerEngine,
+        OpenRouterAnswerEngine,
+        GrokAnswerEngine,
+    )
+}
+ASK_MODELS = {"perplexity": "sonar", "gemini": "gemini-4-neon"}
+
+
+async def ask(
+    query: str, *, engine: str = "perplexity", model: str | None = None, timeout_s: float = 240.0
+) -> AnswerResult:
+    """Get an answer and its citations from one configured engine."""
+    if engine not in ANSWER_ENGINES:
+        raise ValueError(f"unknown engine {engine!r}; expected one of {sorted(ANSWER_ENGINES)}")
+    selected = model or ASK_MODELS.get(engine)
+    if not selected:
+        raise ValueError(f"{engine}: pass --model")
+    provider = ANSWER_ENGINES[engine](selected, timeout_s=timeout_s)
+    if not provider.is_available():
+        if not provider.KEY_ENV:
+            raise ValueError(f"{engine}: CLI unavailable")
+        raise ValueError(f"{engine}: no API key ({', '.join(provider.KEY_ENV)})")
+    return await provider.answer(query)
 
 
 __all__ = [
@@ -432,4 +443,5 @@ __all__ = [
     "OpenAIAnswerEngine",
     "OpenRouterAnswerEngine",
     "PerplexityAnswerEngine",
+    "ask",
 ]

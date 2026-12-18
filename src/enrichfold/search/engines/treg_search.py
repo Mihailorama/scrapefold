@@ -30,9 +30,7 @@ class TregSearchEngine(SearchEngine):
         output = data.get("output") if isinstance(data, Mapping) else None
         results = output.get("results") if isinstance(output, Mapping) else None
         if not isinstance(results, list):
-            raise TypeError(
-                "invalid Treg web.search response: output.results must be a list"
-            )
+            raise TypeError("invalid Treg web.search response: output.results must be a list")
         hits: list[SearchHit] = []
         for item in results[: opts.count]:
             if not isinstance(item, dict):
@@ -50,10 +48,7 @@ class TregSearchEngine(SearchEngine):
                     url=url,
                     title=str(item.get("title") or item.get("name") or ""),
                     snippet=str(
-                        item.get("snippet")
-                        or item.get("description")
-                        or item.get("content")
-                        or ""
+                        item.get("snippet") or item.get("description") or item.get("content") or ""
                     ),
                     raw=raw,
                 )

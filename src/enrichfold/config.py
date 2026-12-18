@@ -1,15 +1,10 @@
-"""Provider keys from an env file, so agents never call a vault per query (ENRICHFOLD-34).
-
-``load_env_file()`` reads ``KEY=VALUE`` lines from ``$ENRICHFOLD_ENV_FILE`` or
-``~/.config/enrichfold/env`` into ``os.environ``. Variables already set in the
-environment win. The file is refused (not read) when its group or others have
-any permission bit, so a key file never leaks through a loose ``chmod``.
-"""
+"""Load private Scrapefold settings with legacy Enrichfold fallback (SCRAPEFOLD-67)."""
 
 from __future__ import annotations
 
 import os
 import stat
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,12 +25,14 @@ def env_file_path() -> Path:
     return Path(os.environ.get("ENRICHFOLD_ENV_FILE") or DEFAULT_ENV_FILE).expanduser()
 
 
-def load_env_file(path: str | os.PathLike[str] | None = None) -> EnvFileStatus:
-    file = Path(path).expanduser() if path else env_file_path()
+def _read_file(path: str | os.PathLike[str]) -> EnvFileStatus:
+    file = Path(path).expanduser()
     try:
         mode = file.stat().st_mode
     except FileNotFoundError:
         return EnvFileStatus(str(file), "missing")
+    if not stat.S_ISREG(mode):
+        return EnvFileStatus(str(file), "refused", reason="not a regular file")
     if mode & (stat.S_IRWXG | stat.S_IRWXO):
         return EnvFileStatus(
             str(file),
@@ -55,6 +52,22 @@ def load_env_file(path: str | os.PathLike[str] | None = None) -> EnvFileStatus:
             os.environ[name] = value
             keys.append(name)
     return EnvFileStatus(str(file), "loaded", tuple(keys))
+
+
+def load_env_files(path: str | os.PathLike[str] | None = None) -> list[EnvFileStatus]:
+    """Resolve paths before reading either file. First value wins for each key."""
+    primary = os.environ.get("SCRAPEFOLD_ENV_FILE") or "~/.config/scrapefold/env"
+    paths = [Path(path)] if path is not None else [Path(primary).expanduser(), env_file_path()]
+    statuses = [_read_file(file) for file in dict.fromkeys(paths)]
+    for status in statuses:
+        if status.state == "refused":
+            print(f"ignoring {status.path}: {status.reason}", file=sys.stderr)
+    return statuses
+
+
+def load_env_file(path: str | os.PathLike[str] | None = None) -> EnvFileStatus:
+    """Load both defaults and preserve the legacy status for Enrichfold callers."""
+    return load_env_files(path)[-1]
 
 
 __all__ = ["DEFAULT_ENV_FILE", "EnvFileStatus", "env_file_path", "load_env_file"]

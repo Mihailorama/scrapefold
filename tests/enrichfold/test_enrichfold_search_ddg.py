@@ -71,9 +71,7 @@ async def test_count_truncates_results(httpx_mock: HTTPXMock) -> None:
 
 async def test_unparseable_html_returns_empty_list(httpx_mock: HTTPXMock) -> None:
     engine = _engine()
-    httpx_mock.add_response(
-        method="GET", text="<html><body>no results here</body></html>"
-    )
+    httpx_mock.add_response(method="GET", text="<html><body>no results here</body></html>")
 
     assert await engine.search("q") == []
 

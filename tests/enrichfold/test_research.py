@@ -98,7 +98,9 @@ def test_validator_can_gate_otherwise_observed_evidence_without_discarding_prove
     assert result.status == "needs_review"
     assert result.attributes["industry"].value == "software"
     assert result.evidence_assessments[0].verdict.status == "needs_review"
-    assert result.evidence_assessments[0].claim.evidence.source_url == "https://directory.example/acme"
+    assert (
+        result.evidence_assessments[0].claim.evidence.source_url == "https://directory.example/acme"
+    )
 
 
 def test_provider_failure_yields_partial_result_and_keeps_successful_evidence() -> None:
@@ -124,9 +126,9 @@ def test_provider_failure_yields_partial_result_and_keeps_successful_evidence() 
 
 
 def test_missing_required_field_never_reports_completed() -> None:
-    result = ResearchEngine(
-        [ProviderSpec("official", lambda _: ProviderOutput(claims=()))]
-    ).run(Entity.company(domain="acme.example"), requested_fields=("industry",))
+    result = ResearchEngine([ProviderSpec("official", lambda _: ProviderOutput(claims=()))]).run(
+        Entity.company(domain="acme.example"), requested_fields=("industry",)
+    )
 
     assert result.status == "needs_review"
     assert result.missing == ("industry",)

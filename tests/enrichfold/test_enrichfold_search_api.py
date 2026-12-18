@@ -70,9 +70,7 @@ async def test_count_truncates_fused_output(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_one_engine_failing_still_yields_results(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _patch_registry(
-        monkeypatch, {"fake_a": lambda: _FakeA, "fake_boom": lambda: _FakeBoom}
-    )
+    _patch_registry(monkeypatch, {"fake_a": lambda: _FakeA, "fake_boom": lambda: _FakeBoom})
 
     results = await search("q")
 

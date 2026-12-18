@@ -51,9 +51,7 @@ class FakeMaps:
             p
             for p in self.places
             if abs(p["gps_coordinates"]["latitude"] - lat) * 111_320 <= half + 1
-            and abs(p["gps_coordinates"]["longitude"] - lng)
-            * 111_320
-            * math.cos(math.radians(lat))
+            and abs(p["gps_coordinates"]["longitude"] - lng) * 111_320 * math.cos(math.radians(lat))
             <= half + 1  # a metre of overlap, as real map squares have
         ][:120]
         start = params["start"]
@@ -95,17 +93,13 @@ async def test_dense_area_splits_tiles_and_finds_everything_in_the_circle() -> N
 
 async def test_sparse_area_is_one_request() -> None:
     maps = FakeMaps(grid(3, 50))
-    result = await find_places(
-        "cafe", *CENTRE, 400, provider="serpapi", max_requests=10, call=maps
-    )
+    result = await find_places("cafe", *CENTRE, 400, provider="serpapi", max_requests=10, call=maps)
     assert len(maps.calls) == 1 and len(result.places) == 9
 
 
 async def test_budget_stops_and_marks_truncated() -> None:
     maps = FakeMaps(grid(21, 50))
-    result = await find_places(
-        "cafe", *CENTRE, 400, provider="serpapi", max_requests=3, call=maps
-    )
+    result = await find_places("cafe", *CENTRE, 400, provider="serpapi", max_requests=3, call=maps)
     assert result.requests == 3 and len(maps.calls) == 3
     assert result.truncated is True
 
@@ -115,16 +109,12 @@ async def test_serpapi_error_raises_no_results_is_empty() -> None:
         return {"error": "Invalid API key"}
 
     with pytest.raises(SearchEngineError, match="Invalid API key"):
-        await find_places(
-            "cafe", *CENTRE, 400, provider="serpapi", max_requests=5, call=error
-        )
+        await find_places("cafe", *CENTRE, 400, provider="serpapi", max_requests=5, call=error)
 
     async def empty(params: dict[str, Any]) -> dict[str, Any]:
         return {"error": "Google hasn't returned any results for this query."}
 
-    result = await find_places(
-        "cafe", *CENTRE, 400, provider="serpapi", max_requests=5, call=empty
-    )
+    result = await find_places("cafe", *CENTRE, 400, provider="serpapi", max_requests=5, call=empty)
     assert result.places == () and result.requests == 1
 
 
@@ -161,10 +151,7 @@ async def test_scrapingdog_params_and_signed_cid() -> None:
             "language": "es",
         }
     ]
-    assert (
-        result.places[0].source_url
-        == "https://maps.google.com/?cid=13887836097587514420"
-    )
+    assert result.places[0].source_url == "https://maps.google.com/?cid=13887836097587514420"
 
 
 async def test_page_spilling_outside_the_tile_stops_paging() -> None:

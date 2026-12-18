@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal, Mapping
-
+from typing import Any, Literal
 
 EntityKind = Literal["person", "company"]
 ClaimKind = Literal["observed", "inferred"]

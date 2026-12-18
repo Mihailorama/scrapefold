@@ -65,7 +65,9 @@ class KeenableProvider:
             raise RuntimeError(f"Keenable HTTP {error.code}: {detail or error.reason}") from None
 
         results = data.get("results") if isinstance(data, Mapping) else None
-        if not isinstance(results, list) or any(not isinstance(result, Mapping) for result in results):
+        if not isinstance(results, list) or any(
+            not isinstance(result, Mapping) for result in results
+        ):
             raise ValueError("invalid Keenable response: results must be a list of objects")
         mapped_results = tuple(results)
         return ProviderOutput(

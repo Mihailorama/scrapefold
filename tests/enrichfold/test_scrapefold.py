@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 from enrichfold import (
     Claim,
@@ -53,9 +53,9 @@ def test_scrapefold_sources_keep_provenance(monkeypatch) -> None:
         engines=("parallel", "tavily"),
         usage_units=2,
     )
-    result = ResearchEngine(
-        [ProviderSpec("scrapefold", provider, reserved_units=2)]
-    ).run(Entity.company(domain="example.com"), requested_fields=("summary",))
+    result = ResearchEngine([ProviderSpec("scrapefold", provider, reserved_units=2)]).run(
+        Entity.company(domain="example.com"), requested_fields=("summary",)
+    )
     assert result.attributes["summary"].value == "Acme builds software."
     assert result.attributes["summary"].source_url == "https://example.com/about"
     assert result.provider_runs[0].used_units == 2
@@ -74,9 +74,7 @@ def test_scrapefold_scrape_can_supply_source_claim(monkeypatch) -> None:
             engine="firecrawl",
         )
 
-    fake = ModuleType("scrapefold")
-    fake.scrape = scrape
-    fake.ScrapeOptions = lambda **kwargs: SimpleNamespace(**kwargs)
+    fake = SimpleNamespace(scrape=scrape, ScrapeOptions=SimpleNamespace)
     monkeypatch.setitem(sys.modules, "scrapefold", fake)
 
     def map_result(entity, source):
@@ -98,7 +96,7 @@ def test_scrapefold_scrape_can_supply_source_claim(monkeypatch) -> None:
     provider = ScrapefoldScrapeProvider(
         "https://example.com/about", map_result, engines=("firecrawl",), usage_units=1
     )
-    result = ResearchEngine(
-        [ProviderSpec("scrapefold", provider, reserved_units=1)]
-    ).run(Entity.company(domain="example.com"), requested_fields=("summary",))
+    result = ResearchEngine([ProviderSpec("scrapefold", provider, reserved_units=1)]).run(
+        Entity.company(domain="example.com"), requested_fields=("summary",)
+    )
     assert result.attributes["summary"].source_url == "https://example.com/about"

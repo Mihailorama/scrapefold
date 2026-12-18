@@ -48,12 +48,8 @@ class KeenableSearchEngine(SearchEngine):
             path, headers = "/v1/search", {"X-API-Key": self.api_key}
         else:
             path, headers = "/v1/search/public", {"X-Keenable-Title": _APP_TITLE}
-        async with httpx.AsyncClient(
-            timeout=float(opts.timeout_s), base_url=_BASE_URL
-        ) as client:
-            response = await client.post(
-                path, json=_build_body(query, opts), headers=headers
-            )
+        async with httpx.AsyncClient(timeout=float(opts.timeout_s), base_url=_BASE_URL) as client:
+            response = await client.post(path, json=_build_body(query, opts), headers=headers)
             response.raise_for_status()
             data = response.json()
         return [

@@ -76,9 +76,7 @@ def reciprocal_rank_fusion(
                 }
                 agg[key] = entry
             entry["score"] += contribution
-            entry["breakdown"][engine] = (
-                entry["breakdown"].get(engine, 0.0) + contribution
-            )
+            entry["breakdown"][engine] = entry["breakdown"].get(engine, 0.0) + contribution
             entry["engines"].add(engine)
             entry["raw_by_engine"][engine] = dict(hit.raw)
             # Canonical url is the one from the engine that ranked it highest
@@ -111,9 +109,7 @@ def reciprocal_rank_fusion(
 
     # Sort by score desc; break ties by higher consensus, then normalized url
     # (ascending) for full determinism.
-    ordered = sorted(
-        pairs, key=lambda pair: (-pair[1].score, -pair[1].consensus, pair[0])
-    )
+    ordered = sorted(pairs, key=lambda pair: (-pair[1].score, -pair[1].consensus, pair[0]))
     return [replace(result, rank=index) for index, (_, result) in enumerate(ordered)]
 
 

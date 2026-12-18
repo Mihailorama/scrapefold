@@ -40,9 +40,7 @@ class JinaSearchEngine(SearchEngine):
     REQUIRES_API_KEY = True
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__(
-            api_key or os.getenv("JINA_API_KEY") or os.getenv("JINAAI_API_KEY")
-        )
+        super().__init__(api_key or os.getenv("JINA_API_KEY") or os.getenv("JINAAI_API_KEY"))
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         headers = {
@@ -51,9 +49,7 @@ class JinaSearchEngine(SearchEngine):
             "Accept": "application/json",
         }
         async with httpx.AsyncClient(timeout=float(opts.timeout_s)) as client:
-            response = await client.post(
-                _ENDPOINT, json=_build_body(query, opts), headers=headers
-            )
+            response = await client.post(_ENDPOINT, json=_build_body(query, opts), headers=headers)
             check_response(response)
             data = response.json()
         return [

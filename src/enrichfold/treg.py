@@ -50,9 +50,7 @@ class TregClient:
         method = method.upper()
         if method not in _METHODS:
             raise ValueError("unsupported Treg method")
-        if max_cost_usd is not None and (
-            not math.isfinite(max_cost_usd) or max_cost_usd < 0
-        ):
+        if max_cost_usd is not None and (not math.isfinite(max_cost_usd) or max_cost_usd < 0):
             raise ValueError("max_cost_usd must be finite and non-negative")
         if not math.isfinite(timeout_s) or timeout_s <= 0:
             raise ValueError("timeout_s must be positive")
@@ -69,15 +67,11 @@ class TregClient:
                 method,
                 f"https://treg.to/call/{endpoint_id}",
                 headers=headers,
-                params={**(request or {}), **(params or {})}
-                if method == "GET"
-                else params,
+                params={**(request or {}), **(params or {})} if method == "GET" else params,
                 json=request if method != "GET" else None,
             )
         if response.is_error:
-            raise RuntimeError(
-                f"Treg {endpoint_id} returned HTTP {response.status_code}"
-            )
+            raise RuntimeError(f"Treg {endpoint_id} returned HTTP {response.status_code}")
         if response.status_code == 202:
             call_id = response.headers.get("X-Treg-Call-Id", "unknown")
             raise RuntimeError(

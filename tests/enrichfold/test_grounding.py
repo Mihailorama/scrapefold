@@ -89,9 +89,7 @@ def test_accepts_when_value_is_found_in_source() -> None:
 
 
 def test_grounds_attribute_values_and_reviews_when_partial() -> None:
-    validator = GroundingValidator(
-        lambda url: "Acme builds software for teams."
-    )
+    validator = GroundingValidator(lambda url: "Acme builds software for teams.")
     verdict = validator.validate(
         claim("industry", "software", attributes={"company_size": "51-200"})
     )
@@ -131,9 +129,7 @@ def test_empty_groundable_value_is_review() -> None:
 
 
 def test_min_accept_coverage_allows_partial_acceptance() -> None:
-    validator = GroundingValidator(
-        lambda url: "Acme builds software.", min_accept_coverage=0.5
-    )
+    validator = GroundingValidator(lambda url: "Acme builds software.", min_accept_coverage=0.5)
     verdict = validator.validate(
         claim("industry", "software", attributes={"company_size": "51-200"})
     )

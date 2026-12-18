@@ -80,9 +80,7 @@ def urls_in(value: Any) -> list[str]:
     if isinstance(value, dict) and "organic_results" in value:
         found = [r.get("link", "") for r in value["organic_results"]]
     else:
-        text = (
-            value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        )
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
         for pattern in (r"URL Source: (\S+)", r"^URL: (\S+)", r"'link': '([^']+)'"):
             found = re.findall(pattern, text, flags=re.MULTILINE)
             if found:
@@ -131,12 +129,12 @@ async def run(args: argparse.Namespace) -> int:
         if name not in saved or not model:
             print(f"{name}: skipped (no saved output or no --{name}-model)")
             continue
-        engine = cls(model)
-        if not engine.api_key:
+        answer_engine = cls(model)
+        if not answer_engine.api_key:
             print(f"{name}: skipped (no key)")
             continue
         try:
-            result = await engine.answer(query)
+            result = await answer_engine.answer(query)
         except SearchEngineError as exc:
             print(f"{name}: FAIL {exc}")
             failed += 1

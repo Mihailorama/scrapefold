@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .models import Claim, Entity
@@ -45,7 +45,7 @@ class ScrapefoldScrapeProvider:
             "html": result.html,
             "json": result.json,
             "engine": result.engine,
-            "acquired_at": datetime.now(timezone.utc).isoformat(),
+            "acquired_at": datetime.now(UTC).isoformat(),
         }
         return ProviderOutput(
             claims=self._map_result(entity, source),

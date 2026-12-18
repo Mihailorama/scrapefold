@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scrapefold — turn any URL into clean markdown</title>
-<meta name="description" content="One async Python interface over 49 URL engines, with automatic anti-bot escalation and LLM-ready markdown output. Search delegates to Enrichfold. Open source, MIT.">
+<meta name="description" content="One async Python interface over 49 URL engines, with automatic anti-bot escalation and LLM-ready markdown output. Includes 24 search engines. Open source, MIT.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="canonical" href="https://scrapefold.com/">
 
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Scrapefold — turn any URL into clean markdown">
-<meta property="og:description" content="49 URL engines plus Enrichfold-backed search, with automatic anti-bot escalation and LLM-ready output.">
+<meta property="og:description" content="49 URL engines plus 24 search engines, with automatic anti-bot escalation and LLM-ready output.">
 <meta property="og:url" content="https://scrapefold.com/">
 <meta property="og:image" content="https://scrapefold.com/assets/social-card.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Scrapefold — turn any URL into clean markdown">
-<meta name="twitter:description" content="49 URL engines plus Enrichfold-backed search, with automatic anti-bot escalation and LLM-ready output.">
+<meta name="twitter:description" content="49 URL engines plus 24 search engines, with automatic anti-bot escalation and LLM-ready output.">
 <meta name="twitter:image" content="https://scrapefold.com/assets/social-card.png">
 
 <style>
@@ -225,7 +225,7 @@
 <header class="hero" id="top">
   <img class="logo" src="assets/logo-dark.svg" alt="Scrapefold">
   <h1>Turn any URL into clean markdown.</h1>
-  <p class="tag">One async Python interface over <strong>49 URL engines</strong> — with automatic anti-bot escalation and LLM-ready output. Search powered by Enrichfold. Open source, MIT.</p>
+  <p class="tag">One async Python interface over <strong>49 URL engines</strong> — with automatic anti-bot escalation and LLM-ready output. Search the web, get cited answers and find places. Open source, MIT.</p>
 
   <div class="agent-cta">
     <button class="btn btn-primary btn-lg" id="agentPrompt" title="Click to copy"
@@ -241,7 +241,7 @@
     </button>
   </div>
 
-  <p class="stats"><strong>v0.19.0</strong> · <strong>49 URL engines</strong> · <strong>18 search engines via Enrichfold</strong> · <strong>MIT</strong></p>
+  <p class="stats"><strong>v0.19.0</strong> · <strong>49 URL engines</strong> · <strong>24 search engines</strong> · <strong>MIT</strong></p>
   <p class="hero-links"><a href="https://github.com/mihailorama/scrapefold">⭐ Star on GitHub</a> · <a href="https://pypi.org/project/scrapefold/">PyPI</a></p>
 
   <div class="hero-demo">
@@ -254,7 +254,7 @@
 <section id="agents">
   <div class="wrap">
     <h2>One-click install for AI agents</h2>
-    <p class="lead">scrapefold ships a CLI (<code>scrapefold</code>) and an MCP server (<code>scrapefold-mcp</code>) with four tools — <code>scrape_url</code>, <code>crawl_site</code>, <code>list_engines</code>, <code>classify_url</code>. All four definitions cost your agent <strong>≈750 tokens</strong> (budget-tested). Need one fact from a long page? <code>scrape_url(focus="query")</code> returns only the relevant blocks. Failures come back structured — never error-page HTML posing as content. One command registers it in your client:</p>
+    <p class="lead">scrapefold ships a CLI (<code>scrapefold</code>) and an MCP server (<code>scrapefold-mcp</code>) with six tools — <code>scrape_url</code>, <code>crawl_site</code>, <code>list_engines</code>, <code>classify_url</code>, <code>search</code> and <code>ask</code>. Need one fact from a long page? <code>scrape_url(focus="query")</code> returns only the relevant blocks. Failures come back structured — never error-page HTML posing as content. One command registers it in your client:</p>
 <pre><span class="k">$</span> pip install <span class="s">"scrapefold[mcp]"</span>
 <span class="k">$</span> scrapefold install claude   <span class="c"># Claude Code</span>
 <span class="k">$</span> scrapefold install codex    <span class="c"># Codex CLI</span>
@@ -302,13 +302,14 @@
 
 <section id="search">
   <div class="wrap">
-    <h2>Search with Enrichfold. Fetch with Scrapefold.</h2>
-    <p class="lead"><code>scrapefold.search(query)</code> calls <a href="https://mihailorama.github.io/enrichfold/">Enrichfold</a>, which merges ranked results from Exa, Parallel, You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, and DuckDuckGo. Then <code>scrapefold.scrape(url)</code> retrieves a page through the URL engine you choose.</p>
+    <h2>Search and fetch with Scrapefold</h2>
+    <p class="lead"><code>scrapefold.search(query)</code> merges ranked results from Exa, Parallel, You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, and DuckDuckGo. Then <code>scrapefold.scrape(url)</code> retrieves a page through the URL engine you choose.</p>
+    <p class="lead">Use <code>scrapefold search</code> for ranked links, <code>scrapefold ask</code> for answers with citations and <code>scrapefold places</code> for nearby businesses. <a href="/tools/">Compare engines by task</a>.</p>
     <pre><span class="k">from</span> scrapefold <span class="k">import</span> SearchOptions, ScrapeOptions, search, scrape
 
 hits = <span class="k">await</span> search("example.com company", SearchOptions(engines=("parallel", "tavily")))
 page = <span class="k">await</span> scrape(hits[0].url, ScrapeOptions(engines=("firecrawl",)))</pre>
-    <p class="lead"><a href="https://treg.to/">Treg</a> is available with <code>TREG_TOKEN</code>: select <code>engines=("treg",)</code> for web search or URL extraction. Page calls default to a $0.01 ceiling and retain the serving provider, call ID, and actual cost. People search and other catalog sources use <a href="https://mihailorama.github.io/enrichfold/#treg">Enrichfold's Treg adapter</a>.</p>
+    <p class="lead"><a href="https://treg.to/">Treg</a> is available with <code>TREG_TOKEN</code>: select <code>engines=("treg",)</code> for web search or URL extraction. Page calls default to a $0.01 ceiling and retain the serving provider, call ID, and actual cost. People search and other catalog sources use the bundled <code>enrichfold.TregClient</code>.</p>
   </div>
 </section>
 

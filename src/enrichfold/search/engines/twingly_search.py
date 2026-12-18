@@ -43,9 +43,7 @@ class TwinglySearchEngine(SearchEngine):
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         headers = {"Authorization": f"apikey {self.api_key or ''}"}
         async with httpx.AsyncClient(timeout=float(opts.timeout_s)) as client:
-            response = await client.post(
-                _ENDPOINT, json=_build_body(query, opts), headers=headers
-            )
+            response = await client.post(_ENDPOINT, json=_build_body(query, opts), headers=headers)
             check_response(response)
             data = response.json()
         return [

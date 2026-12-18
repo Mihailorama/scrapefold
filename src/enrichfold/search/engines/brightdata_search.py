@@ -56,9 +56,7 @@ class BrightDataSearchEngine(SearchEngine):
         headers = {"Authorization": f"Bearer {self.api_key or ''}"}
         data = None
         async with httpx.AsyncClient(timeout=float(opts.timeout_s)) as client:
-            for _ in range(
-                2
-            ):  # the SERP zone now and then replies with a non-JSON page
+            for _ in range(2):  # the SERP zone now and then replies with a non-JSON page
                 response = await client.post(_ENDPOINT, json=body, headers=headers)
                 check_response(response)
                 try:
@@ -67,18 +65,12 @@ class BrightDataSearchEngine(SearchEngine):
                 except ValueError:
                     continue
         if data is None:
-            raise SearchEngineError(
-                self.NAME, f"non-JSON reply: {response.text[:120]!r}"
-            )
-        items = [
-            i
-            for i in data.get("organic") or []
-            if isinstance(i, dict) and i.get("link")
-        ][: opts.count]
+            raise SearchEngineError(self.NAME, f"non-JSON reply: {response.text[:120]!r}")
+        items = [i for i in data.get("organic") or [] if isinstance(i, dict) and i.get("link")][
+            : opts.count
+        ]
         async with httpx.AsyncClient(timeout=10.0) as client:
-            urls = await asyncio.gather(
-                *(resolve_google_link(client, i["link"]) for i in items)
-            )
+            urls = await asyncio.gather(*(resolve_google_link(client, i["link"]) for i in items))
         return [
             SearchHit(
                 url=url,

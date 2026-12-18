@@ -46,7 +46,5 @@ __all__ = ["SearchOptions"]
 def strip_extra_prefix(extra: Mapping[str, Any] | None, prefix: str) -> dict[str, Any]:
     """Return engine-specific overrides without their prefix."""
     return {
-        key[len(prefix) :]: value
-        for key, value in (extra or {}).items()
-        if key.startswith(prefix)
+        key[len(prefix) :]: value for key, value in (extra or {}).items() if key.startswith(prefix)
     }

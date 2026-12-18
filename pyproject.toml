@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "scrapefold"
 dynamic = ["version"]
-description = "Unified interface for web scraping engines — site to markdown with stealth, JS rendering, and LLM-ready output."
+description = "Web scraping, multi-engine search, cited answers, maps and entity enrichment in one async Python library."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

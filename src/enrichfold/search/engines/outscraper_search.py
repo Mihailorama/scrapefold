@@ -64,11 +64,7 @@ class OutscraperSearchEngine(SearchEngine):
             )
         check_response(response)
         data = response.json()
-        if (
-            response.status_code == 202
-            or data.get("status") == "Pending"
-            or data.get("error")
-        ):
+        if response.status_code == 202 or data.get("status") == "Pending" or data.get("error"):
             message = data.get("errorMessage") or data.get("status") or "error"
             raise RuntimeError(f"Outscraper HTTP {response.status_code}: {message}")
         return [

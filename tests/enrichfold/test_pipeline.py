@@ -1,7 +1,7 @@
 from enrichfold import (
     Claim,
-    Entity,
     EnrichmentPipeline,
+    Entity,
     Evidence,
     derive_company_identity,
     reconcile_claims,
@@ -44,7 +44,9 @@ def test_uses_stronger_evidence_for_a_conflicting_value() -> None:
         attributes={"industry": "software"},
     )
 
-    result = EnrichmentPipeline([lambda entity: [weak, strong]]).enrich(Entity.company(domain="acme.example"))
+    result = EnrichmentPipeline([lambda entity: [weak, strong]]).enrich(
+        Entity.company(domain="acme.example")
+    )
 
     assert result.attributes["industry"].value == "software"
     assert result.attributes["industry"].source_url == "https://acme.example/about"
@@ -165,7 +167,9 @@ def test_pipeline_exposes_conflicts_without_dropping_deterministic_value() -> No
         attributes={"industry": "retail"},
     )
 
-    result = EnrichmentPipeline([lambda entity: [first, second]]).enrich(Entity.company(domain="acme.example"))
+    result = EnrichmentPipeline([lambda entity: [first, second]]).enrich(
+        Entity.company(domain="acme.example")
+    )
 
     assert result.attributes["industry"].value == "software"
     assert result.review_fields == ("industry",)

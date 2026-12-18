@@ -11,6 +11,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from enrichfold.search import (
+    AnswerEngine,
     AnswerResult,
     Citation,
     GeminiAnswerEngine,
@@ -77,9 +78,7 @@ async def test_perplexity_request_and_citations() -> None:
 
 
 async def test_perplexity_falls_back_to_bare_citations() -> None:
-    call = Recorder(
-        {"choices": [{"message": {"content": "x"}}], "citations": ["https://a.test/"]}
-    )
+    call = Recorder({"choices": [{"message": {"content": "x"}}], "citations": ["https://a.test/"]})
     result = await PerplexityAnswerEngine("sonar", call=call).answer("q")
     assert result.citations == (Citation("https://a.test/"),)
 
@@ -117,13 +116,9 @@ async def test_openrouter_appends_online_and_reads_annotations() -> None:
     assert body["model"] == "google/gemini-3.8-flash:online"
     assert (body["max_tokens"], body["temperature"]) == (4000, 0.0)
     prompt = body["messages"][0]["content"]
-    assert prompt.startswith(
-        "Please provide comprehensive information about the following:"
-    )
+    assert prompt.startswith("Please provide comprehensive information about the following:")
     assert "\nAcme\n\n" in prompt
-    assert result.citations == (
-        Citation("https://acme.test/", "Acme", "We make anvils"),
-    )
+    assert result.citations == (Citation("https://acme.test/", "Acme", "We make anvils"),)
     assert OpenRouterAnswerEngine("x/y:online", call=call).model == "x/y:online"
 
 
@@ -175,9 +170,7 @@ async def test_openai_responses_web_search() -> None:
         "max_output_tokens": 10000,
     }
     assert result.text == "Acme makes anvils (acme.test)."
-    assert result.citations == (
-        Citation("https://acme.test/?utm_source=openai", "Acme"),
-    )
+    assert result.citations == (Citation("https://acme.test/?utm_source=openai", "Acme"),)
 
 
 async def test_gemini_grounding() -> None:
@@ -223,9 +216,7 @@ async def test_gemini_grounding() -> None:
 
     url, body = call.calls[0]
     assert url.endswith("/v1beta/models/gemini-3.8-flash:generateContent")
-    assert body["contents"][0]["parts"][0]["text"] == GEMINI_PROMPT.replace(
-        "{query}", "Acme"
-    )
+    assert body["contents"][0]["parts"][0]["text"] == GEMINI_PROMPT.replace("{query}", "Acme")
     assert body["tools"] == [{"googleSearch": {}}]
     assert body["generationConfig"] == {
         "responseMimeType": "text/plain",
@@ -318,32 +309,24 @@ async def test_default_transport_error_keeps_vendor_body(
         OpenRouterAnswerEngine,
     ],
 )
-def test_is_available_needs_a_key(cls: type, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_is_available_needs_a_key(cls: type[AnswerEngine], monkeypatch: pytest.MonkeyPatch) -> None:
     for env in cls.KEY_ENV:
         monkeypatch.delenv(env, raising=False)
     assert cls("m").is_available() is False
     assert cls("m", api_key="k").is_available() is True
 
 
-async def test_grok_request_and_structured_citations() -> None:
+async def test_grok_request_and_stream_citations() -> None:
     from enrichfold.search import GrokAnswerEngine
 
     call = Recorder(
         {
-            "result": {
-                "type": "result",
-                "subtype": "success",
-                "is_error": False,
-                "result": "{...}",
-                "structured_output": {
-                    "answer": " Acme shipped v2 [1]. ",
-                    "sources": [
-                        {"url": "https://x.com/acme/status/1", "title": "Acme on X"},
-                        {"url": "https://acme.test/blog", "snippet": "v2 is out"},
-                        {"url": "https://x.com/acme/status/1"},
-                    ],
-                },
-            }
+            "result": {"type": "result", "result": " Acme shipped v2 [1]. "},
+            "sources": [
+                {"url": "https://x.com/acme/status/1", "title": "Acme on X"},
+                {"url": "https://acme.test/blog", "snippet": "v2 is out"},
+                {"url": "https://x.com/acme/status/1"},
+            ],
         }
     )
 
@@ -355,10 +338,7 @@ async def test_grok_request_and_structured_citations() -> None:
     assert argv[argv.index("-m") + 1] == "grok-4.7"
     assert argv[argv.index("--tools") + 1] == "web_search"
     assert "Acme v2" in argv[argv.index("-p") + 1]
-    assert json.loads(argv[argv.index("--json-schema") + 1])["required"] == [
-        "answer",
-        "sources",
-    ]
+    assert "--json-schema" not in argv
     assert result.text == "Acme shipped v2 [1]."
     assert result.citations == (
         Citation("https://x.com/acme/status/1", "Acme on X"),
@@ -400,12 +380,26 @@ async def test_grok_cli_transport_reads_result_line(
     from enrichfold.search import GrokAnswerEngine
 
     stub = tmp_path / "grok"
-    stub.write_text(
-        "#!/bin/sh\n"
-        'echo \'{"type":"system","subtype":"init"}\'\n'
-        'echo \'{"type":"result","is_error":false,"structured_output":'
-        '{"answer":"ok","sources":[{"url":"https://a.test"}]}}\'\n'
-    )
+    records = [
+        {"type": "system", "subtype": "init"},
+        {
+            "type": "user",
+            "message": {
+                "content": [
+                    {
+                        "type": "web_search_tool_result",
+                        "content": [
+                            {"type": "web_search_result", "url": "https://a.test", "title": "A"},
+                            {"type": "text", "url": "https://ignore.test"},
+                        ],
+                    }
+                ]
+            },
+        },
+        {"type": "web_search_result", "url": "https://b.test", "snippet": "B"},
+        {"type": "result", "is_error": False, "result": "ok"},
+    ]
+    stub.write_text("#!/bin/sh\ncat <<'EOF'\n" + "\n".join(map(json.dumps, records)) + "\nEOF\n")
     stub.chmod(0o755)
     monkeypatch.setattr(GrokAnswerEngine, "BINARY", str(stub))
 
@@ -414,4 +408,7 @@ async def test_grok_cli_transport_reads_result_line(
     result = await engine.answer("q")
 
     assert result.text == "ok"
-    assert result.citations == (Citation("https://a.test"),)
+    assert result.citations == (
+        Citation("https://a.test", "A"),
+        Citation("https://b.test", "", "B"),
+    )

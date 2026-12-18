@@ -167,6 +167,10 @@ def test_published_engine_counts_match_registry() -> None:
     for rel in ("README.md", "docs/README.md", "docs/index.html", "docs/llms.txt"):
         counts = {int(n) for n in re.findall(r"(\d+) URL engines", (root / rel).read_text())}
         assert counts == {expected}, f"{rel}: {counts} != registry {expected}"
+        search_counts = {
+            int(n) for n in re.findall(r"(\d+) search engines", (root / rel).read_text())
+        }
+        assert search_counts == {len(scrapefold.list_search_engine_names())}, rel
     page = (root / "docs/index.html").read_text()
     grid = page[page.index('id="engines"') : page.index("</section>", page.index('id="engines"'))]
     assert grid.count('class="engine"') == expected, "landing engine grid out of sync"

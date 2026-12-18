@@ -8,9 +8,7 @@ from enrichfold.search.fusion import _normalize_url, fuse, reciprocal_rank_fusio
 from enrichfold.search.types import SearchHit
 
 
-def _hit(
-    url: str, title: str = "", snippet: str = "", raw: dict | None = None
-) -> SearchHit:
+def _hit(url: str, title: str = "", snippet: str = "", raw: dict | None = None) -> SearchHit:
     return SearchHit(url=url, title=title, snippet=snippet, raw=raw or {})
 
 
@@ -67,10 +65,7 @@ def test_dedup_normalizes_trailing_slash_casing_and_tracking_params() -> None:
 
 def test_normalize_url_helper() -> None:
     assert _normalize_url("https://Example.com/p/") == "https://example.com/p"
-    assert (
-        _normalize_url("http://Host.COM/a?utm_medium=x&q=1&gclid=z")
-        == "http://host.com/a?q=1"
-    )
+    assert _normalize_url("http://Host.COM/a?utm_medium=x&q=1&gclid=z") == "http://host.com/a?q=1"
     assert _normalize_url("https://x.com/") == "https://x.com"
     assert _normalize_url("example.com/y") == "https://example.com/y"
 

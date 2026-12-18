@@ -81,9 +81,7 @@ class SearchEngine(ABC):
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
-    async def search(
-        self, query: str, opts: SearchOptions | None = None
-    ) -> list[SearchHit]:
+    async def search(self, query: str, opts: SearchOptions | None = None) -> list[SearchHit]:
         """Public entry. Handles timing, error wrapping, and rank/engine stamping."""
         opts = opts or SearchOptions()
         started = time.monotonic()
@@ -102,10 +100,7 @@ class SearchEngine(ABC):
             len(hits),
             elapsed_ms,
         )
-        return [
-            replace(hit, rank=position, engine=self.NAME)
-            for position, hit in enumerate(hits)
-        ]
+        return [replace(hit, rank=position, engine=self.NAME) for position, hit in enumerate(hits)]
 
     # ------------------------------------------------------------------
     # Subclass hooks

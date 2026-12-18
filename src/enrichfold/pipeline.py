@@ -13,6 +13,7 @@ from .models import (
     FieldResolution,
     ReconciliationResult,
     ResolvedAttribute,
+    ReviewStatus,
     canonical_value,
 )
 
@@ -63,7 +64,9 @@ def reconcile_claims(claims: Iterable[Claim]) -> ReconciliationResult:
             for claim in sorted(representatives, key=_rank)
             if canonical_value(claim.value) != canonical_value(chosen.value)
         )
-        status = "needs_review" if alternatives or chosen.kind == "inferred" else "accepted"
+        status: ReviewStatus = (
+            "needs_review" if alternatives or chosen.kind == "inferred" else "accepted"
+        )
         fields[name] = FieldResolution(
             value=chosen.value,
             evidence=chosen.evidence,
@@ -83,7 +86,9 @@ class EnrichmentPipeline:
     def enrich(self, entity: Entity, *, requested_fields: Iterable[str] = ()) -> EnrichmentResult:
         claims: list[Claim] = []
         for provider in self._providers:
-            discovered = provider.discover(entity) if hasattr(provider, "discover") else provider(entity)
+            discovered = (
+                provider.discover(entity) if hasattr(provider, "discover") else provider(entity)
+            )
             for evidence in discovered:
                 claims.extend(
                     Claim(field=attribute, value=value, evidence=evidence)
@@ -100,7 +105,9 @@ class EnrichmentPipeline:
             )
             for attribute, resolution in reconciled.fields.items()
         }
-        requested = tuple(dict.fromkeys(field.strip() for field in requested_fields if field.strip()))
+        requested = tuple(
+            dict.fromkeys(field.strip() for field in requested_fields if field.strip())
+        )
         missing = tuple(field for field in requested if field not in resolved)
         return EnrichmentResult(
             entity=entity,

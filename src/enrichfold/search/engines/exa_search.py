@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, replace
-from decimal import Decimal, ROUND_CEILING
+from decimal import ROUND_CEILING, Decimal
 from typing import Any
 
 import httpx
@@ -70,7 +70,9 @@ class ExaSearchEngine(SearchEngine):
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         return self._hits(await self._request(query, opts))
 
-    async def search_with_receipt(self, query: str, opts: SearchOptions | None = None) -> ExaSearchReceipt:
+    async def search_with_receipt(
+        self, query: str, opts: SearchOptions | None = None
+    ) -> ExaSearchReceipt:
         """Return the provider's cost even when the response has no hits."""
         try:
             data = await self._request(query, opts or SearchOptions())
@@ -83,16 +85,16 @@ class ExaSearchEngine(SearchEngine):
             dollars = Decimal(str(total))
             if dollars.is_finite() and dollars >= 0:
                 micros = int((dollars * 1_000_000).to_integral_value(rounding=ROUND_CEILING))
-        hits = [replace(hit, rank=rank, engine=self.NAME) for rank, hit in enumerate(self._hits(data))]
+        hits = [
+            replace(hit, rank=rank, engine=self.NAME) for rank, hit in enumerate(self._hits(data))
+        ]
         return ExaSearchReceipt(hits, micros)
 
     async def _request(self, query: str, opts: SearchOptions) -> dict[str, Any]:
         body = _build_body(query, opts)
         headers = {"x-api-key": self.api_key or "", "Content-Type": "application/json"}
 
-        async with httpx.AsyncClient(
-            timeout=float(opts.timeout_s), base_url=_BASE_URL
-        ) as client:
+        async with httpx.AsyncClient(timeout=float(opts.timeout_s), base_url=_BASE_URL) as client:
             response = await client.post("/search", json=body, headers=headers)
             response.raise_for_status()
             data = response.json()

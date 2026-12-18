@@ -63,9 +63,7 @@ async def test_treg_client_rejects_bad_endpoint_and_sanitizes_http_error(
         method="POST", url="https://treg.to/call/treg.people.search", status_code=402
     )
     with pytest.raises(RuntimeError, match="HTTP 402") as error:
-        await client.call(
-            "treg.people.search", request={"company_domain": "example.com"}
-        )
+        await client.call("treg.people.search", request={"company_domain": "example.com"})
     assert "secret-token" not in str(error.value)
 
 
@@ -88,25 +86,17 @@ async def test_catalog_get_and_pending(httpx_mock: HTTPXMock) -> None:
         headers={"X-Treg-Call-Id": "pending-123"},
         json={"_treg": {"outcome": "pending"}},
     )
-    with pytest.raises(RuntimeError, match="pending.*pending-123"):
-        await client.call(
-            "treg.people.search", request={"company_domain": "example.com"}
-        )
+    with pytest.raises(RuntimeError, match=r"pending.*pending-123"):
+        await client.call("treg.people.search", request={"company_domain": "example.com"})
 
 
 def test_treg_provider_maps_people_to_claims(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_call(
-        self: TregClient, endpoint_id: str, **kwargs: object
-    ) -> TregResponse:
+    async def fake_call(self: TregClient, endpoint_id: str, **kwargs: object) -> TregResponse:
         assert endpoint_id == "treg.people.search"
         assert kwargs["request"] == {"company_domain": "example.com", "limit": 2}
         return TregResponse(
             data={
-                "output": {
-                    "people": [
-                        {"name": "Ada", "profile_url": "https://example.com/ada"}
-                    ]
-                }
+                "output": {"people": [{"name": "Ada", "profile_url": "https://example.com/ada"}]}
             },
             call_id="call-456",
             cost_usd=0.002,
@@ -139,7 +129,7 @@ def test_treg_provider_maps_people_to_claims(monkeypatch: pytest.MonkeyPatch) ->
         usage_units=1,
     )
     result = provider.research(Entity.company(domain="example.com"))
-    assert result.claims[0].value == "Ada"
+    assert next(iter(result.claims)).value == "Ada"
     assert result.metadata == {
         "endpoint_id": "treg.people.search",
         "cost_usd": "0.002",

@@ -82,12 +82,12 @@ def test_result_payload_keeps_small_html() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. build_server registers exactly the four documented tools
+# 3. build_server registers exactly the six documented tools
 # ---------------------------------------------------------------------------
 
 
 @requires_mcp
-async def test_build_server_registers_four_tools() -> None:
+async def test_build_server_registers_six_tools() -> None:
     server = mcp_server.build_server()
     tools = await server.list_tools()
     assert {t.name for t in tools} == {
@@ -95,6 +95,8 @@ async def test_build_server_registers_four_tools() -> None:
         "crawl_site",
         "list_engines",
         "classify_url",
+        "search",
+        "ask",
     }
 
 
@@ -264,7 +266,7 @@ _TOKEN_BUDGET = 1200
 """Rough-estimate token ceiling (chars/4) for all tool defs + instructions.
 
 If this fails, a tool description got bloated — trim it rather than raising
-the budget. Advertised as "~750 tokens" in the docs; keep them honest."""
+the budget."""
 
 
 @requires_mcp
@@ -278,3 +280,30 @@ async def test_tool_definitions_within_token_budget() -> None:
     assert estimated_tokens <= _TOKEN_BUDGET, (
         f"tool definitions estimate {estimated_tokens} tokens > budget {_TOKEN_BUDGET}"
     )
+
+
+@requires_mcp
+async def test_search_and_ask_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import AsyncMock
+
+    from enrichfold.search import AnswerResult, Citation, SearchResult
+
+    monkeypatch.setattr(
+        "enrichfold.search.search",
+        AsyncMock(return_value=[SearchResult(url="https://example.com")]),
+    )
+    monkeypatch.setattr(
+        "enrichfold.search.ask",
+        AsyncMock(
+            return_value=AnswerResult(
+                "Answer", (Citation("https://example.com"),), "perplexity", "sonar"
+            )
+        ),
+    )
+    server = mcp_server.build_server()
+    assert (await _call(server, "search", {"query": "q"}))["results"][0][
+        "url"
+    ] == "https://example.com"
+    answer = await _call(server, "ask", {"query": "q"})
+    assert answer["answer"] == "Answer"
+    assert answer["citations"][0]["url"] == "https://example.com"

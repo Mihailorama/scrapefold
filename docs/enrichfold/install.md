@@ -2,7 +2,7 @@
 
 You are an AI agent setting up **enrichfold** for your user. enrichfold is an
 open-source Python library for company and people enrichment. It searches the
-web across 19 search engines and 5 answer engines and keeps the source URL,
+web across 24 search engines and 5 answer engines and keeps the source URL,
 date and confidence behind every result. Follow the steps below in order, then
 report what you installed and verified.
 
@@ -25,11 +25,11 @@ If this prints a version of 0.11.0 or later, skip to step 3.
 ## 2. Install
 
 ```bash
-pip install "enrichfold[mcp]"
+pip install "scrapefold[mcp]"
 ```
 
 Requires Python 3.10 or later. `[mcp]` adds the MCP server and live search.
-Use `pip install "enrichfold[search]"` for library and CLI use without MCP.
+Use `pip install "scrapefold"` for library and CLI use without MCP.
 
 ## 3. Verify
 
@@ -63,7 +63,7 @@ enrichfold install generic  # prints the JSON for any other client
 Without a local install, Claude Code can also run it through uv:
 
 ```bash
-claude mcp add enrichfold -- uvx --from "enrichfold[mcp]" enrichfold-mcp
+claude mcp add enrichfold -- uvx --from "scrapefold[mcp]" enrichfold-mcp
 ```
 
 The server `enrichfold-mcp` speaks stdio and exposes three tools:
@@ -88,4 +88,4 @@ The server reads keys from its environment. Set only the ones the user has:
 
 Run `enrichfold doctor` again to confirm which engines are ready.
 
-More: https://github.com/Mihailorama/enrichfold
+More: https://github.com/Mihailorama/scrapefold

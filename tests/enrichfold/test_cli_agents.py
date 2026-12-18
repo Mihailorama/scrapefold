@@ -2,10 +2,12 @@ import json
 import os
 
 import pytest
+from typer.testing import CliRunner
 
 from enrichfold import cli
 from enrichfold.config import load_env_file
 from enrichfold.search import AnswerResult, Citation, SearchEngineError, SearchResult
+from scrapefold.cli import app
 
 
 def test_env_file_loads_and_environment_wins(tmp_path, monkeypatch):
@@ -49,7 +51,10 @@ def test_search_json_schema(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exit_:
         cli.main(["search", "q", "--json"])
     assert exit_.value.code == 0
-    assert json.loads(capsys.readouterr().out) == {
+    output = capsys.readouterr().out
+    new = CliRunner().invoke(app, ["search", "q", "--json"])
+    assert new.exit_code == 0 and new.stdout == output
+    assert json.loads(output) == {
         "query": "q",
         "results": [
             {
@@ -72,7 +77,11 @@ def test_search_json_error(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exit_:
         cli.main(["search", "q", "--json"])
     assert exit_.value.code == 1
-    assert "all search engines failed" in json.loads(capsys.readouterr().out)["error"]
+    error = capsys.readouterr().out
+    assert list(json.loads(error)) == ["error"]
+    assert "all search engines failed" in json.loads(error)["error"]
+    new = CliRunner().invoke(app, ["search", "q", "--json"])
+    assert new.exit_code == 1 and new.stdout == error
 
 
 def test_ask_json_schema_and_default_model(monkeypatch, capsys):
@@ -91,7 +100,10 @@ def test_ask_json_schema_and_default_model(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         cli.main(["ask", "capital of France?", "--json"])
     assert seen["model"] == "sonar"
-    assert json.loads(capsys.readouterr().out) == {
+    output = capsys.readouterr().out
+    new = CliRunner().invoke(app, ["ask", "capital of France?", "--json"])
+    assert new.exit_code == 0 and new.stdout == output
+    assert json.loads(output) == {
         "engine": "perplexity",
         "model": "sonar",
         "answer": "Paris.",

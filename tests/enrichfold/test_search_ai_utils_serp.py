@@ -97,9 +97,7 @@ async def test_serpapi_yandex_uses_ai_utils_params(httpx_mock: HTTPXMock) -> Non
 
 async def test_serpapi_google_params_and_extras(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="GET", json=_SERPAPI_ORGANIC)
-    opts = SearchOptions(
-        count=5, country="de", language="en", extra={"serpapi_location": "Berlin"}
-    )
+    opts = SearchOptions(count=5, country="de", language="en", extra={"serpapi_location": "Berlin"})
 
     hits = await get_search_engine("serpapi_google")(api_key="serp_k").search("q", opts)
 
@@ -126,9 +124,7 @@ async def test_serpapi_error_raises_but_no_results_is_empty(
     )
     assert await engine.search("q") == []
 
-    httpx_mock.add_response(
-        method="GET", status_code=401, json={"error": "Invalid API key."}
-    )
+    httpx_mock.add_response(method="GET", status_code=401, json={"error": "Invalid API key."})
     with pytest.raises(SearchEngineError, match="Invalid API key"):
         await engine.search("q")
 
@@ -168,9 +164,7 @@ async def test_scrapingdog_uses_ai_utils_params(httpx_mock: HTTPXMock) -> None:
         "country": "us",
         "api_key": "dog_k",
     }
-    assert [(h.url, h.title, h.snippet) for h in hits] == [
-        ("https://acme.test/", "Acme", "anvils")
-    ]
+    assert [(h.url, h.title, h.snippet) for h in hits] == [("https://acme.test/", "Acme", "anvils")]
 
 
 async def test_outscraper_uses_ai_utils_params_and_maps_v3(

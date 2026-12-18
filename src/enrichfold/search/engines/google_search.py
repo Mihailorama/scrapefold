@@ -72,33 +72,23 @@ class GoogleSearchEngine(SearchEngine):
     def is_available(self) -> bool:
         return bool(ready_google_engines())
 
-    async def search(
-        self, query: str, opts: SearchOptions | None = None
-    ) -> list[SearchHit]:
+    async def search(self, query: str, opts: SearchOptions | None = None) -> list[SearchHit]:
         errors = []
         for engine in ready_google_engines():
             try:
                 hits = await engine.search(query, opts)
             except SearchEngineError as exc:
-                logger.warning(
-                    "google: %s failed, trying the next provider: %s", engine.NAME, exc
-                )
+                logger.warning("google: %s failed, trying the next provider: %s", engine.NAME, exc)
                 errors.append(f"{engine.NAME}: {exc}")
                 continue
             if not any(is_google_redirect(h.url) for h in hits):
                 return hits
             async with httpx.AsyncClient(timeout=10.0) as client:
-                urls = await asyncio.gather(
-                    *(resolve_google_link(client, h.url) for h in hits)
-                )
+                urls = await asyncio.gather(*(resolve_google_link(client, h.url) for h in hits))
             return [replace(h, url=u) for h, u in zip(hits, urls, strict=True)]
-        raise SearchEngineError(
-            self.NAME, "; ".join(errors) or "no Google provider has a key"
-        )
+        raise SearchEngineError(self.NAME, "; ".join(errors) or "no Google provider has a key")
 
-    async def _search(
-        self, query: str, opts: SearchOptions
-    ) -> list[SearchHit]:  # pragma: no cover
+    async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:  # pragma: no cover
         raise NotImplementedError
 
 

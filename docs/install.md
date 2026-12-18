@@ -89,12 +89,14 @@ this entry to it — preserve all existing content**:
 }
 ```
 
-The server speaks stdio and exposes four tools:
+The server speaks stdio and exposes six tools:
 
 | Tool | Purpose |
 |---|---|
 | `scrape_url(url, engines?, render_js?, stealth?)` | Single URL → markdown (router auto-escalates engines) |
 | `crawl_site(url, max_pages?)` | Whole site → stitched markdown |
+| `search(query, engines?, count?, country?, language?)` | Merged web results |
+| `ask(query, engine?, model?)` | Answer and citations |
 | `list_engines()` | Registered engine names |
 | `classify_url(url)` | SiteClass the router would assign |
 

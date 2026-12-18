@@ -53,17 +53,11 @@ def _default_engines() -> list[SearchEngine]:
 
 def _select_engines(opts: SearchOptions) -> list[SearchEngine]:
     if opts.engines:
-        selected = [
-            engine
-            for name in opts.engines
-            if (engine := _instantiate(name)) is not None
-        ]
+        selected = [engine for name in opts.engines if (engine := _instantiate(name)) is not None]
     else:
         selected = _default_engines()
     if not selected:
-        selected = [
-            engine for name in _KEYLESS_FALLBACK if (engine := _instantiate(name))
-        ]
+        selected = [engine for name in _KEYLESS_FALLBACK if (engine := _instantiate(name))]
     return selected
 
 

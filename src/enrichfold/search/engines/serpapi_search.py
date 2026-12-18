@@ -35,9 +35,7 @@ class _SerpApiEngine(SearchEngine):
     ENGINE: ClassVar[str] = ""
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__(
-            api_key or os.getenv("SERPAPI_API_KEY") or os.getenv("SERAPI_API_KEY")
-        )
+        super().__init__(api_key or os.getenv("SERPAPI_API_KEY") or os.getenv("SERAPI_API_KEY"))
 
     def _params(self, query: str, opts: SearchOptions) -> dict[str, Any]:
         raise NotImplementedError

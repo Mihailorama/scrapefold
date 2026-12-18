@@ -31,9 +31,7 @@ Fetcher = Callable[[str], str]
 
 _WHITESPACE = re.compile(r"\s+")
 _CREDENTIALS_IN_URL = re.compile(r"(https?://)[^/@\s]+@")
-_SECRET_ASSIGNMENT = re.compile(
-    r"(?i)(token|api[_-]?key|authorization)\s*[=:]\s*[^\s,;]+"
-)
+_SECRET_ASSIGNMENT = re.compile(r"(?i)(token|api[_-]?key|authorization)\s*[=:]\s*[^\s,;]+")
 
 
 def _normalize(text: str) -> str:
@@ -133,7 +131,7 @@ class GroundingValidator:
             return EvidenceVerdict("needs_review", "claim has no groundable value")
         try:
             text = self._fetch(claim.evidence.source_url)
-        except Exception as error:  # noqa: BLE001 - a fetch failure is a normal outcome, never propagated.
+        except Exception as error:
             return EvidenceVerdict("needs_review", f"could not fetch source: {_safe_reason(error)}")
         if not isinstance(text, str):
             return EvidenceVerdict("needs_review", "fetch returned no text for source")

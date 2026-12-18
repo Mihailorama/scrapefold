@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Collection, Literal
+from typing import Literal
 from urllib.parse import urlsplit
-
 
 DEFAULT_FREE_EMAIL_DOMAINS = frozenset(
     {
@@ -64,18 +64,24 @@ def canonical_website_domain(website: str | None) -> str | None:
     if not website or not website.strip():
         return None
     value = website.strip()
-    parsed = urlsplit(value if re.match(r"^https?://", value, re.IGNORECASE) else f"https://{value}")
+    parsed = urlsplit(
+        value if re.match(r"^https?://", value, re.IGNORECASE) else f"https://{value}"
+    )
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         return None
     hostname = parsed.hostname.lower().removeprefix("www.")
     return hostname if _DOMAIN_RE.fullmatch(hostname) else None
 
 
-def is_free_email_domain(domain: str, *, free_email_domains: Collection[str] = DEFAULT_FREE_EMAIL_DOMAINS) -> bool:
+def is_free_email_domain(
+    domain: str, *, free_email_domains: Collection[str] = DEFAULT_FREE_EMAIL_DOMAINS
+) -> bool:
     return domain.lower() in {item.lower() for item in free_email_domains}
 
 
-def is_generic_company_name(name: str | None, *, generic_names: Collection[str] = DEFAULT_GENERIC_COMPANY_NAMES) -> bool:
+def is_generic_company_name(
+    name: str | None, *, generic_names: Collection[str] = DEFAULT_GENERIC_COMPANY_NAMES
+) -> bool:
     normalized = re.sub(r"\s+", " ", (name or "").strip().casefold())
     return not normalized or normalized in {item.strip().casefold() for item in generic_names}
 
@@ -83,7 +89,9 @@ def is_generic_company_name(name: str | None, *, generic_names: Collection[str] 
 def slugify(value: str) -> str:
     """Locale-safe readable slug; applications may replace it for their own URLs."""
 
-    return "-".join(part for part in re.split(r"[^\w]+", value.casefold(), flags=re.UNICODE) if part)
+    return "-".join(
+        part for part in re.split(r"[^\w]+", value.casefold(), flags=re.UNICODE) if part
+    )
 
 
 def _domains_match(left: str, right: str) -> bool:
@@ -134,7 +142,11 @@ def derive_company_identity(
     metadata. Free mailboxes and conflicts never become automatically verified.
     """
 
-    name = None if is_generic_company_name(company_name, generic_names=generic_names) else company_name.strip()
+    name = (
+        None
+        if not company_name or is_generic_company_name(company_name, generic_names=generic_names)
+        else company_name.strip()
+    )
     slug = slugify(name) if name else None
     email_domain = company_email_domain(email)
     website_domain = canonical_website_domain(website)
@@ -163,7 +175,11 @@ def derive_company_identity(
             slug=slug,
             reason="invalid_website",
         )
-    if website_domain and not is_free_email_domain(email_domain, free_email_domains=free_email_domains) and not _domains_match(email_domain, website_domain):
+    if (
+        website_domain
+        and not is_free_email_domain(email_domain, free_email_domains=free_email_domains)
+        and not _domains_match(email_domain, website_domain)
+    ):
         return _identity(
             status="needs_review",
             name=name,
@@ -183,7 +199,9 @@ def derive_company_identity(
         website_domain
         and verified_site_identity
         and verified_site_identity.name.strip() == name
-        and _domains_match(website_domain, verified_site_identity.domain.lower().removeprefix("www."))
+        and _domains_match(
+            website_domain, verified_site_identity.domain.lower().removeprefix("www.")
+        )
     ):
         return _identity(
             status="verified",

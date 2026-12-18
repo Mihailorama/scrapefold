@@ -18,6 +18,7 @@ from enrichfold.search.answer import (
     OpenAIAnswerEngine,
     OpenRouterAnswerEngine,
     PerplexityAnswerEngine,
+    ask,
 )
 from enrichfold.search.api import search
 from enrichfold.search.engines import get_search_engine, list_search_engine_names
@@ -45,6 +46,7 @@ __all__ = [
     "SearchHit",
     "SearchOptions",
     "SearchResult",
+    "ask",
     "find_places",
     "find_places_browser",
     "fuse",

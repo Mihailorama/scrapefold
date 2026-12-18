@@ -37,9 +37,7 @@ async def test_brightdata_request_and_parse(httpx_mock):
     )
     httpx_mock.add_response(url="https://www.google.com/goto?url=DEAD", status_code=404)
     engine = BrightDataSearchEngine(api_key="k", zone="serp_zone")
-    hits = await engine.search(
-        "padel club", SearchOptions(count=5, country="es", language="es")
-    )
+    hits = await engine.search("padel club", SearchOptions(count=5, country="es", language="es"))
     assert [(h.url, h.title, h.engine) for h in hits] == [
         ("https://a.es/", "A", "brightdata"),
         ("https://g.es/page", "G", "brightdata"),
@@ -50,9 +48,7 @@ async def test_brightdata_request_and_parse(httpx_mock):
     assert request.headers["Authorization"] == "Bearer k"
     body = json.loads(request.content)
     assert body["zone"] == "serp_zone" and body["format"] == "raw"
-    assert body["url"] == (
-        "https://www.google.com/search?q=padel+club&brd_json=1&gl=es&hl=es"
-    )
+    assert body["url"] == ("https://www.google.com/search?q=padel+club&brd_json=1&gl=es&hl=es")
 
 
 def test_brightdata_needs_key_and_zone(monkeypatch):

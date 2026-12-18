@@ -150,7 +150,9 @@ def _accepted(_: Claim) -> EvidenceVerdict:
 
 
 def _run_provider(spec: ProviderSpec, entity: Entity) -> ProviderOutput:
-    result = spec.runner.research(entity) if hasattr(spec.runner, "research") else spec.runner(entity)
+    result = (
+        spec.runner.research(entity) if hasattr(spec.runner, "research") else spec.runner(entity)
+    )
     if not isinstance(result, ProviderOutput):
         raise TypeError("research providers must return ProviderOutput")
     if result.usage_units > spec.reserved_units:
@@ -163,7 +165,9 @@ def _safe_error(error: BaseException) -> str:
 
     message = str(error)
     message = re.sub(r"(https?://)[^/@\s]+@", r"\1[redacted]@", message)
-    message = re.sub(r"(?i)(token|api[_-]?key|authorization)\s*[=:]\s*[^\s,;]+", r"\1=[redacted]", message)
+    message = re.sub(
+        r"(?i)(token|api[_-]?key|authorization)\s*[=:]\s*[^\s,;]+", r"\1=[redacted]", message
+    )
     return message[:500] or type(error).__name__
 
 
@@ -222,7 +226,7 @@ class ResearchEngine:
             for spec in scheduled:
                 try:
                     output = futures[spec.name].result()
-                except Exception as error:  # noqa: BLE001 - a provider failure is a normal run outcome.
+                except Exception as error:
                     runs[spec.name] = ProviderRun(
                         provider=spec.name,
                         status="failed",
@@ -250,7 +254,9 @@ class ResearchEngine:
                 verdict = validator(claim)
                 if not isinstance(verdict, EvidenceVerdict):
                     raise TypeError("evidence validators must return EvidenceVerdict")
-                assessments.append(EvidenceAssessment(claim=claim, provider=run.provider, verdict=verdict))
+                assessments.append(
+                    EvidenceAssessment(claim=claim, provider=run.provider, verdict=verdict)
+                )
                 if verdict.status != "rejected":
                     accepted_claims.append(claim)
 

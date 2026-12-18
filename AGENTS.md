@@ -6,7 +6,7 @@ This file mirrors [CLAUDE.md](CLAUDE.md) — pointers, not content. Read the doc
 
 ## What this project is
 
-`scrapefold` — unified Python library for web scraping with one async API across 49 engines and a built-in anti-bot escalation ladder.
+`scrapefold` — unified Python library for web scraping with one async API across 49 fetch engines, 24 search engines and a built-in anti-bot escalation ladder.
 
 ## Start here
 
@@ -24,7 +24,7 @@ pytest -m "not paid and not network"            # default suite
 
 ## Conventions
 
-- All code under `src/scrapefold/`. Tests under `tests/`. Docs under `docs/`. Scripts under `scripts/`.
+- Python code under `src/scrapefold/` and `src/enrichfold/`. Tests under `tests/`. Docs under `docs/`. Scripts under `scripts/`.
 - Async-everywhere. `httpx` for HTTP, `asyncio` for concurrency. No `requests` package.
 - No vendor LLM SDK imports anywhere in `src/`. LLM is an injected callable.
 - Engines are lazy-imported via `src/scrapefold/engines/__init__.py` registry.
