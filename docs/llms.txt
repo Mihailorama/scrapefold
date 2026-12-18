@@ -13,7 +13,9 @@
 
 ## Docs
 
-- Treg: `TREG_TOKEN` enables `SearchOptions(engines=("treg",))` via Enrichfold
+- [Tool picker](https://scrapefold.com/tools/) for 49 fetch and 24 search engines. Use `scrapefold search`, `scrapefold ask` or `scrapefold places`.
+
+- Treg: `TREG_TOKEN` enables `SearchOptions(engines=("treg",))` for web search
   and `ScrapeOptions(engines=("treg",))` for URL extraction. People search and
   other JSON endpoints use `enrichfold.TregClient` / `enrichfold.TregProvider`.
   Page calls default to a $0.01 ceiling (`extra['treg_max_cost_usd']` overrides).

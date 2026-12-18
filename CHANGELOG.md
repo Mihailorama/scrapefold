@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Bundle Enrichfold in the Scrapefold wheel, preserving both Python namespaces and both sets of console scripts. Add `scrapefold search`, `ask`, `places`, the `search` and `ask` MCP tools, and Python exports for answers, places and website contacts (SCRAPEFOLD-67).
+- Add web-only Grok answers with streamed citations and Exa receipts that distinguish unknown cost from zero, including on empty searches (SCRAPEFOLD-67).
+
+### Changed
+
+- Both CLIs and MCP servers load private Scrapefold settings first and fill missing keys from the legacy Enrichfold file. Environment variables take precedence (SCRAPEFOLD-67).
+
 ## [0.19.0] - 2026-12-18
 
 ### Added
@@ -998,7 +1007,16 @@ Pack 3 — sequential router shell + Cloudflare Browser Rendering engine + compr
 ### Added — release mechanics scaffolding
 
 - `scripts/check-deps-fresh.sh` — pack-opening dep-floor nag: parses `pyproject.toml` lower bounds and warns when a dependency is more than 90 days behind PyPI stable.
-- `scripts/check-changelog.sh` — PR-time gate: fails if `## [Unreleased]` is empty (no changes documented), scoped to the `[Unreleased]` section only.
+- `scripts/check-changelog.sh` — PR-time gate: fails if `## [Unreleased]
+
+### Added
+
+- Bundle Enrichfold in the Scrapefold wheel, preserving both Python namespaces and both sets of console scripts. Add `scrapefold search`, `ask`, `places`, the `search` and `ask` MCP tools, and Python exports for answers, places and website contacts (SCRAPEFOLD-67).
+- Add web-only Grok answers with streamed citations and Exa receipts that distinguish unknown cost from zero, including on empty searches (SCRAPEFOLD-67).
+
+### Changed
+
+- Both CLIs and MCP servers load private Scrapefold settings first and fill missing keys from the legacy Enrichfold file. Environment variables take precedence (SCRAPEFOLD-67).` is empty (no changes documented), scoped to the `[Unreleased]` section only.
 - `scripts/check.sh` — version-equality gate added: reads dynamic version from `pyproject.toml` (via `tomli`) and asserts it matches `__init__.__version__`; prevents version drift between the two sources.
 - `pyproject.toml` — `tomli` added as Python 3.10 compat dep for the version check; broken `obscura` and `brightdata` optional extras removed.
 

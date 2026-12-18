@@ -1,7 +1,4 @@
-"""Compatibility imports for Enrichfold-owned web search.
-
-Install Scrapefold with Enrichfold to use search; scraping remains local.
-"""
+"""Compatibility imports for the bundled search engines."""
 
 from enrichfold.search import (
     SearchEngine,

@@ -425,3 +425,33 @@ def test_fetch_help_has_agent_example(runner: CliRunner) -> None:
     result = runner.invoke(app, ["fetch", "--help"])
     assert result.exit_code == 0
     assert "scrapefold fetch https://example.com" in result.stdout
+
+
+def test_places_routes_to_public_api(runner: CliRunner, monkeypatch: pytest.MonkeyPatch) -> None:
+    from enrichfold.search import PlacesResult
+
+    places = AsyncMock(return_value=PlacesResult((), 1, True))
+    monkeypatch.setattr("scrapefold.find_places", places)
+    result = runner.invoke(
+        app,
+        [
+            "places",
+            "cafe",
+            "--lat",
+            "52.52",
+            "--lng",
+            "13.405",
+            "--radius-m",
+            "500",
+            "--provider",
+            "scrapingdog",
+            "--max-requests",
+            "1",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == {"places": [], "requests": 1, "truncated": True}
+    places.assert_awaited_once_with(
+        "cafe", 52.52, 13.405, 500, provider="scrapingdog", max_requests=1, language=None
+    )

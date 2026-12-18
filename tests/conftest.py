@@ -43,3 +43,4 @@ def _no_user_env_file(
 ) -> None:
     """Keep the developer's ~/.config/scrapefold/env out of CLI tests (SCRAPEFOLD-64)."""
     monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", str(tmp_path_factory.getbasetemp() / "no-env"))
+    monkeypatch.setenv("ENRICHFOLD_ENV_FILE", str(tmp_path_factory.getbasetemp() / "no-legacy-env"))

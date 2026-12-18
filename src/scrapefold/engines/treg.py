@@ -13,7 +13,6 @@ import os
 from collections.abc import Mapping
 
 from enrichfold.treg import TregClient
-
 from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.html_to_text import html_to_both, markdown_to_text
 from scrapefold.options import ScrapeOptions

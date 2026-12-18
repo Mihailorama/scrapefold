@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 49 URL engines — with automatic anti-bot escalation and LLM-ready output. Search delegates to Enrichfold.
+  One async Python interface over 49 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 24 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -104,8 +104,32 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 > [Full ladder, site-class routing, and budget enforcement →](docs/architecture/overview.md#anti-bot-escalation-ladder)
 
-`search()` delegates to Enrichfold, which owns search adapters and result
-fusion. Scrapefold retains the existing API for callers that also fetch pages.
+### Search, answers, maps and contacts
+
+One installation provides 49 URL engines, 24 search engines and five answer engines.
+Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
+
+```bash
+scrapefold search "Python releases" --engines duckduckgo --json
+scrapefold ask "Who created Python?" --engine perplexity --json
+scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider scrapingdog --max-requests 1 --json
+```
+
+```python
+from scrapefold import search, ask, find_places, contacts_for
+
+hits = await search("Python releases")
+answer = await ask("Who created Python?")
+places = await find_places("cafe", 52.52, 13.405, 500, provider="scrapingdog", max_requests=1)
+contacts = await contacts_for(["https://example.com"])
+```
+
+The `enrichfold` command and existing `enrichfold.*` and `scrapefold.search.*` imports
+remain available. The CLI and MCP servers read the real environment first, then
+`~/.config/scrapefold/env`, then `~/.config/enrichfold/env`. Override the paths with
+`SCRAPEFOLD_ENV_FILE` and `ENRICHFOLD_ENV_FILE`. Both files must be private
+(`chmod 600`). See the [enrichment guide](docs/enrichfold/README.md).
+
 Search adapters are enabled when their API key is present: `EXA_API_KEY`,
 `PARALLEL_API_KEY`, `YOU_API_KEY`, `TAVILY_API_KEY`, `LINKUP_API_KEY`,
 `SELTZ_API_KEY`, `TINYFISH_API_KEY`, `NIMBLE_API_KEY`, or
@@ -118,19 +142,19 @@ URL fetch uses `ScrapeOptions(engines=("nimble",))`, `("tinyfish",)`, or
 ### Treg catalog
 
 Set `TREG_TOKEN` to use `SearchOptions(engines=("treg",))` for routed web
-search through Enrichfold, or `ScrapeOptions(engines=("treg",))` for routed
+search, or `ScrapeOptions(engines=("treg",))` for routed
 URL extraction. Page results retain `cost_usd`, `meta["treg_call_id"]`, and
 `meta["treg_served_by"]`. Page calls have a server-enforced $0.01 ceiling;
 override it with `extra={"treg_max_cost_usd": 0.05}`. Identity tokens also
 need `TREG_ORG`; org-scoped tokens do not.
 
 People search, company enrichment, email lookup, and other JSON catalog
-sources use Enrichfold's [TregClient and TregProvider](https://github.com/Mihailorama/enrichfold#treg-people-companies-and-other-catalog-sources).
+sources use the bundled [TregClient and TregProvider](docs/enrichfold/README.md#treg-people-companies-and-other-catalog-sources).
 The [Treg catalog](https://treg.to/catalog) documents each endpoint's native
-inputs. Search remains in Enrichfold; URL extraction remains in Scrapefold.
+inputs.
 
 From the pictured services, Exa, Parallel, You.com, Tavily, Seltz, TinyFish,
-Nimble, Linkup, and Browserbase belong to Enrichfold search. Scrapefold fetches
+Nimble, Linkup, and Browserbase support search. Scrapefold fetches
 URLs with Exa, Oxylabs, Firecrawl, TinyFish, Nimble, Linkup, and Browserbase.
 Kernel provides browser sessions and Browser Use runs browser tasks; these need
 a separate browser workflow to be useful.
@@ -148,7 +172,7 @@ a separate browser workflow to be useful.
 | High-volume crawl behind your own proxy fleet | `ScrapeOptions(proxies=(...))` — health-scored rotation ("proxy over proxy"): retries a blocked page behind a fresh exit IP before escalating a tier |
 | Large crawl of a slow / rate-limiting origin | `ScrapeOptions(autothrottle=True)` — Scrapy-style adaptive per-host delay: eases toward observed latency, backs off hard on 429/503 |
 | Structured JSON from any page, via **your** LLM | `extract(result, schema=..., llm=my_llm)` — ScrapeGraphAI-style schema extraction over a user-provided callable; no vendor LLM SDK |
-| Web search by query (not a URL) | `await search("your query")` — delegates to Enrichfold's multi-engine search (Serper, Exa, Parallel, You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, or keyless DuckDuckGo when configured); explainable `score_breakdown` + `consensus` per result |
+| Web search by query (not a URL) | `await search("your query")` — multi-engine search (Serper, Exa, Parallel, You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, or keyless DuckDuckGo when configured); explainable `score_breakdown` + `consensus` per result |
 | Verify extracted values are grounded | `find_citations(result, result.json)` — pins each value back to a source-text span, flags anything absent from the page (`extract_into(..., cite=True)` stores coverage in `meta`) |
 | Monitor a page for changes | `check_for_changes(url, store=SnapshotStore(dir))` — diffs against the last snapshot, returns a `ContentDiff` (similarity + added/removed lines) |
 | Sync codebase (no `async`/`await`) | `scrape_sync(url)` / `crawl_site_sync(root)` — blocking wrappers that survive leaked event loops (e.g. Playwright Sync API in the same process) |
@@ -245,7 +269,7 @@ asyncio.run(main())
 | [**selenium**](https://github.com/SeleniumHQ/selenium) | Local | Apache | Classic JS rendering (deprecated) | `pip install scrapefold[selenium]` |
 | [**Jina Reader**](https://jina.ai/reader/) | SaaS | Free tier | Direct markdown, no parsing | `pip install scrapefold[jina]` |
 | [**Keenable**](https://keenable.ai/) | SaaS | Free tier | Web search + indexed/live URL-to-markdown fetch | (built-in — pure httpx) |
-| [**Treg**](https://treg.to/) | SaaS | Per call | Routed web search and URL extraction; People search and other sources via Enrichfold | `TREG_TOKEN` |
+| [**Treg**](https://treg.to/) | SaaS | Per call | Routed web search and URL extraction; People search and other sources via `enrichfold.TregClient` | `TREG_TOKEN` |
 | [**Firecrawl**](https://www.firecrawl.dev/) | SaaS | Paid | LLM-ready markdown + stealth | `pip install scrapefold[firecrawl]` |
 | [**Nimble**](https://www.nimbleway.com/) | SaaS | Paid | v2 search and rendered page extraction | `NIMBLE_API_KEY` |
 | [**TinyFish**](https://www.tinyfish.ai/) | SaaS | Free fetch tier | Search and URL fetch | `TINYFISH_API_KEY` |
@@ -362,7 +386,7 @@ Or drop into any client's MCP config manually:
 { "mcpServers": { "scrapefold": { "command": "scrapefold-mcp", "args": [] } } }
 ```
 
-Exposes `scrape_url`, `crawl_site`, `list_engines`, `classify_url` tools over stdio — all 4 tool definitions + instructions cost your agent **≈750 tokens** (budget-tested). Failures come back structured (`{"error", "failures"}`), never as error-page HTML posing as content.
+Exposes `scrape_url`, `crawl_site`, `list_engines`, `classify_url`, `search` and `ask` over stdio. Failures come back structured (`{"error", "failures"}`), never as error-page HTML posing as content.
 
 **Setting up with an AI agent?** Just tell it:
 
@@ -643,9 +667,9 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-Scrapefold's public `search()` delegates to Enrichfold's 18 search engines.
-The table below compares specialist SERP APIs that are not part of that
-registry; several URL vendors also expose separate SERP endpoints.
+The [tool picker](https://scrapefold.com/tools/) lists all 24 search engines.
+For Google results with fallback, run `scrapefold search "your query" --engines google`.
+The table compares specialist SERP APIs, including several in the registry.
 
 Prices are **approximate per-1000-search published rates** and move between plan tiers — treat them as ballpark, not quotes.
 

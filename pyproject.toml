@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "scrapefold"
 dynamic = ["version"]
-description = "Unified interface for web scraping engines — site to markdown with stealth, JS rendering, and LLM-ready output."
+description = "Web scraping, multi-engine search, cited answers, maps and entity enrichment in one async Python library."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -34,7 +34,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "enrichfold[search]>=0.7.0",
     "httpx>=0.27",
     "tldextract>=5.3",
     "urlextract>=1.8",
@@ -77,12 +76,16 @@ pydoll       = ["pydoll-python>=2.0"]
 camoufox     = ["camoufox[geoip]>=0.4"]
 trafilatura  = ["trafilatura>=2.0"]
 # --- interfaces ---
+browser      = ["playwright>=1.40"]
+search       = []
+treg         = []
 mcp          = ["mcp>=1.27", "curl_cffi>=0.11"]  # impersonate engine on by default for MCP users
 # --- meta ---
 all = [
     "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp]",
 ]
 test = [
+    "mcp>=1.27",
     "pytest>=9.0",
     "pytest-asyncio>=1.3",
     "pytest-httpx>=0.36",
@@ -99,11 +102,13 @@ Issues        = "https://github.com/mihailorama/scrapefold/issues"
 Changelog     = "https://github.com/mihailorama/scrapefold/blob/main/CHANGELOG.md"
 
 [project.scripts]
+enrichfold     = "enrichfold.cli:main"
+enrichfold-mcp = "enrichfold.mcp_server:main"
 scrapefold     = "scrapefold.cli:main"
 scrapefold-mcp = "scrapefold.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/scrapefold"]
+packages = ["src/scrapefold", "src/enrichfold"]
 
 [tool.hatch.version]
 path = "src/scrapefold/__init__.py"

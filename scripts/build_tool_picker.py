@@ -9,7 +9,6 @@ from pathlib import Path
 from enrichfold.search import PerplexityAnswerEngine
 from enrichfold.search.engines.google_search import GOOGLE_ORDER
 from enrichfold.search.places import PROVIDERS
-
 from scrapefold.engines import get_engine, list_engine_names
 from scrapefold.ladders import LADDERS, classify_url, step_engines
 from scrapefold.search import get_search_engine, list_search_engine_names
@@ -90,8 +89,8 @@ def catalog() -> dict:
         },
         "places": {"name": "scrapingdog", "env": list(PROVIDERS["scrapingdog"][-1])},
         "mcp": {
-            "command": "enrichfold mcp",
-            "extra": "enrichfold[mcp]",
+            "command": "scrapefold mcp",
+            "extra": "scrapefold[mcp]",
             "tool": "search",
             "parameter": "engines",
         },

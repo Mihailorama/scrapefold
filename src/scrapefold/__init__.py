@@ -25,6 +25,8 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, TypeVar
 
+from enrichfold.contacts import contacts_for
+from enrichfold.search import ask, find_places
 from scrapefold._log_redact import install as _install_log_redaction
 from scrapefold.citations import (
     Citation,
@@ -125,9 +127,11 @@ __all__ = [
     "TextLLMCallable",
     "WalkBudget",
     "__version__",
+    "ask",
     "check_for_changes",
     "cite_result",
     "classify_url",
+    "contacts_for",
     "crawl_site",
     "crawl_site_sync",
     "diff_results",
@@ -135,6 +139,7 @@ __all__ = [
     "extract",
     "extract_into",
     "find_citations",
+    "find_places",
     "fuse",
     "get_ladder",
     "get_search_engine",

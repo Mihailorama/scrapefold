@@ -6,7 +6,7 @@ This file mirrors [CLAUDE.md](CLAUDE.md) — pointers, not content. Read the doc
 
 ## What this project is
 
-`scrapefold` — unified Python library for web scraping with one async API across 49 engines and a built-in anti-bot escalation ladder.
+`scrapefold` — unified Python library for web scraping with one async API across 49 fetch engines, 24 search engines and a built-in anti-bot escalation ladder.
 
 ## Start here
 
@@ -24,7 +24,7 @@ pytest -m "not paid and not network"            # default suite
 
 ## Conventions
 
-- All code under `src/scrapefold/`. Tests under `tests/`. Docs under `docs/`. Scripts under `scripts/`.
+- Python code under `src/scrapefold/` and `src/enrichfold/`. Tests under `tests/`. Docs under `docs/`. Scripts under `scripts/`.
 - Async-everywhere. `httpx` for HTTP, `asyncio` for concurrency. No `requests` package.
 - No vendor LLM SDK imports anywhere in `src/`. LLM is an injected callable.
 - Engines are lazy-imported via `src/scrapefold/engines/__init__.py` registry.
@@ -63,3 +63,7 @@ Default CLI output is human-readable. Pass `--json` everywhere for machine-parse
 ## Shared instruction alignment
 
 Read this AGENTS.md and the project guidance in [CLAUDE.md](CLAUDE.md) once before working. Shared policies apply to every agent; commands, models, and tools explicitly tied to one runtime apply only to that runtime. CLAUDE.md imports AGENTS.md so both agents receive the same shared rules. When changing a shared policy, update its existing source and reconcile the counterpart in the same change. Do not recursively reload these files.
+
+## CLI contract for agent skills (2026-12-13)
+
+Since 0.12.0 the `enrichfold` CLI is the search layer for every agent on devserver and the Mac; skills (keenable-search, factcheck) call it instead of search MCPs. The command names (`search`, `ask`, `doctor`, `mcp`), their flags and the `--json` shapes (`search`: `{query, results: [{engine, engines, title, url, snippet, score}]}`, `ask`: `{engine, model, answer, citations: [{url, title, snippet}]}`, errors: `{error}` with exit code 1) are a contract. Before changing any of them, tell the `devserver-harness-config-claude` session and agree on the migration. Adding optional fields is fine.

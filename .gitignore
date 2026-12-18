@@ -53,3 +53,5 @@ Data/
 secrets.json
 
 .serena/
+
+node_modules/

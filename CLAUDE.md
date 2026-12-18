@@ -2,7 +2,7 @@
 
 # scrapefold
 
-Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, and LLM-ready output.
+Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, and LLM-ready output. Includes search, cited answers, places and enrichment.
 
 ## Quick Start
 

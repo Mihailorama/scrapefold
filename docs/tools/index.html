@@ -95,7 +95,7 @@ tr:hover { background:var(--card) }
   </section>
 </div>
 <!-- SCRAPEFOLD-67 -->
-<p class="note">Search and answers use Enrichfold today. Places uses its Python API. The next release will bring <code>scrapefold search</code>, <code>scrapefold ask</code> and <code>scrapefold places</code>.</p>
+<p class="note">Install <code>scrapefold</code> for all three commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
 <section id="catalog">
   <div class="row"><label for="filter">Filter both tables</label><input id="filter" type="search" placeholder="Engine, capability or variable"></div>
   <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials.</p>
@@ -117,7 +117,7 @@ tr:hover { background:var(--card) }
 <p>For Google results with fallback, choose google. It tries configured providers in this order: serper, scrapingdog, dataforseo, brightdata, searchapi, serpapi_google.</p>
 <h2>Web search MCP</h2>
 <h3>Is there a web search MCP server that combines several engines?</h3>
-<p>Yes. Install enrichfold[mcp] and start enrichfold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both.</p>
+<p>Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both.</p>
 <h2>Reddit</h2>
 <h3>How do I scrape Reddit?</h3>
 <p>Run scrapefold scrape https://www.reddit.com/r/python/ to fetch a subreddit. The first step races available engines from this group: lurkapi, scrapecreators, socialcrawl, apify_actor, requests, impersonate.</p>
@@ -154,7 +154,7 @@ tr:hover { background:var(--card) }
       "name": "Is there a web search MCP server that combines several engines?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Install enrichfold[mcp] and start enrichfold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both."
+        "text": "Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both."
       }
     },
     {
@@ -276,11 +276,11 @@ function picker(data) {
       $('detail').textContent = (example ? '' : 'Set URL to the target page. This route starts after detection. ') +
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
       if (task === 'Reddit') {
-        $('command').textContent += '\nenrichfold search "site:reddit.com python" --engines duckduckgo --json';
+        $('command').textContent += '\nscrapefold search "site:reddit.com python" --engines duckduckgo --json';
         $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
       }
     } else if (task === 'Web search') {
-      $('command').textContent = 'enrichfold search "python async" --engines exa,tavily --json';
+      $('command').textContent = 'scrapefold search "python async" --engines exa,tavily --json';
       $('route').textContent = 'Parallel search · merged results';
       step(['exa','tavily'], data.search);
       $('detail').textContent = 'For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: ' + data.google.join(' → ') + '.';
@@ -288,13 +288,11 @@ function picker(data) {
       const answer = task === 'Answer with citations';
       const provider = answer ? data.answer : data.places;
       $('command').textContent = answer
-        ? `enrichfold ask "Who created Python?" --engine ${provider.name} --json`
-        : `python -c 'import asyncio
-from enrichfold.search import find_places
-print(asyncio.run(find_places("cafe", 52.52, 13.405, 500, provider="${provider.name}", max_requests=1)))'`;
+        ? `scrapefold ask "Who created Python?" --engine ${provider.name} --json`
+        : `scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider ${provider.name} --max-requests 1 --json`;
       $('route').textContent = 'Single provider · no fallback';
       step([provider.name], {[provider.name]: {requires_api_key:true, env:provider.env}});
-      $('detail').textContent = (answer ? '' : 'Enrichfold Python API · 500 m around central Berlin, one request maximum. ') + 'Set ' + provider.env.join(' or ') + '.';
+      $('detail').textContent = (answer ? '' : '500 m around central Berlin, one request maximum. ') + 'Set ' + provider.env.join(' or ') + '.';
     }
   }
   for (const task of Object.keys(notes)) {

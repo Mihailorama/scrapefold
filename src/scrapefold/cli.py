@@ -1,11 +1,12 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: search, ask, places, fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import hashlib
 import json
@@ -13,6 +14,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
+import httpx
 import typer
 
 import scrapefold
@@ -21,7 +23,7 @@ from scrapefold.engines import list_engine_names
 from scrapefold.result import ScrapeResult
 
 app = typer.Typer(
-    help="scrapefold — unified web scraping CLI",
+    help="Scrape pages, search the web, get cited answers and find places.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -46,6 +48,77 @@ def _root(
     from scrapefold.envfile import load_env_file
 
     load_env_file()
+
+
+@app.command()
+def search(
+    query: str,
+    engines: str | None = typer.Option(None, help="Comma-separated engine names."),
+    count: int = 10,
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Search the web and merge ranked hits."""
+    from enrichfold.cli import _search
+
+    raise typer.Exit(
+        _search(argparse.Namespace(query=query, engines=engines, count=count, json=json_out))
+    )
+
+
+@app.command()
+def ask(
+    query: str,
+    engine: str = "perplexity",
+    model: str | None = None,
+    timeout: float = 240.0,
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Answer with citations via perplexity, gemini, openai, openrouter or grok."""
+    from enrichfold.cli import _ask
+
+    raise typer.Exit(
+        _ask(
+            argparse.Namespace(
+                query=query, engine=engine, model=model, timeout=timeout, json=json_out
+            )
+        )
+    )
+
+
+@app.command()
+def places(
+    query: str,
+    latitude: float = typer.Option(..., "--latitude", "--lat", min=-90, max=90),
+    longitude: float = typer.Option(..., "--longitude", "--lng", min=-180, max=180),
+    radius_m: int = typer.Option(..., min=1),
+    provider: str = typer.Option(..., help="scrapingdog or serpapi"),
+    max_requests: int = typer.Option(1, min=1),
+    language: str | None = None,
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Find Google Maps places within a radius, with a request cap."""
+    try:
+        result = asyncio.run(
+            scrapefold.find_places(
+                query,
+                latitude,
+                longitude,
+                radius_m,
+                provider=provider,
+                max_requests=max_requests,
+                language=language,
+            )
+        )
+    except (scrapefold.SearchEngineError, ValueError, httpx.HTTPError) as exc:
+        typer.echo(json.dumps({"error": str(exc)}) if json_out else str(exc), err=not json_out)
+        raise typer.Exit(1) from exc
+    if json_out:
+        typer.echo(json.dumps(asdict(result), ensure_ascii=False))
+    else:
+        for place in result.places:
+            typer.echo(f"{place.name}  {place.address}  {place.source_url}")
+        if result.truncated:
+            typer.echo("Results may be incomplete.", err=True)
 
 
 def _engines_arg(engines: str | None) -> tuple[str, ...] | None:

@@ -298,7 +298,7 @@ the first run) — the loop a scheduled monitor runs.
 ## Two console scripts
 
 - `scrapefold` — Typer CLI (single-URL scrape, site crawl, introspection)
-- `scrapefold-mcp` — MCP stdio server (4 tools, 2 resources) — for Claude Code / Cursor / agents
+- `scrapefold-mcp` — MCP stdio server (six tools including web search and cited answers) — for Claude Code / Cursor / agents
 
 ## See also
 
