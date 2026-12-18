@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from dataclasses import dataclass, replace
 
 import tldextract
@@ -414,6 +415,15 @@ async def _attempt_engine(
         total_elapsed += float(result.elapsed_ms)
         is_empty = result.is_empty()
         is_blocked = is_empty or is_suspicious(result)
+        if opts.extra.get("classifieds_listing"):
+            from scrapefold.classifieds import parse_listing
+
+            cards, more = parse_listing(url, result.html or "")
+            if cards and (result.status_code or 200) < 400:
+                result = replace(result, json={"items": cards, "next": more})
+                is_blocked = False
+            else:
+                is_blocked = True
         if session is not None and proxy_pool is not None:
             proxy_pool.report(session, blocked=is_blocked)
         if is_blocked:
@@ -433,7 +443,8 @@ async def _attempt_engine(
                 keep_walking=True,
                 cost_delta=total_cost,
                 elapsed_delta=total_elapsed,
-                blocked=result,
+                # A listing needs card HTML even when the page looks usable.
+                blocked=None if opts.extra.get("classifieds_listing") else result,
             )
 
         # 9. Winner
@@ -484,6 +495,12 @@ async def walk(
     if pool is None:
         pool = EnginePool()
     opts = opts or ScrapeOptions()
+    if classify_url(url) == "classifieds":
+        country = opts.country or "ru"
+        proxy = opts.proxy
+        if country.lower() == "ru" and not (proxy or opts.proxies or opts.extra.get("proxy_pool")):
+            proxy = os.getenv("SCRAPEFOLD_RU_PROXY") or None
+        opts = opts.with_updates(country=country, proxy=proxy)
     try:
         return await _walk_inner(url, opts, pool)
     finally:
