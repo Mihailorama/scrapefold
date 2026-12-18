@@ -148,7 +148,19 @@ jobs:
           python -m build
           python -m build --wheel --outdir "$PWD/dist-enrichfold" packages/enrichfold
 
+      # The upload needs a token even with skip-existing, so skip it when this version is already on PyPI.
+      - name: Check whether this Enrichfold version is on PyPI
+        id: enrichfold
+        run: |
+          v=$(python -c "import tomllib;print(tomllib.load(open('packages/enrichfold/pyproject.toml','rb'))['project']['version'])")
+          if curl -fsS "https://pypi.org/pypi/enrichfold/$v/json" >/dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish Enrichfold first
+        if: steps.enrichfold.outputs.publish == 'true'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist-enrichfold/
