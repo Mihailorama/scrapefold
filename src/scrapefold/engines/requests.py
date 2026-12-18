@@ -135,6 +135,7 @@ class RequestsEngine(ScrapeEngine):
             "custom_headers",
             "cookies",
             "timeout_s",
+            "proxy",
             "extra",  # carries same_host_redirect_scope and other escape-hatch keys
         }
     )
@@ -156,7 +157,10 @@ class RequestsEngine(ScrapeEngine):
         scope = opts.extra.get("same_host_redirect_scope") if opts.extra else None
 
         async with httpx.AsyncClient(
-            timeout=float(opts.timeout_s),
+            proxy=opts.proxy,
+            timeout=httpx.Timeout(float(opts.timeout_s), connect=min(8, opts.timeout_s))
+            if opts.country
+            else float(opts.timeout_s),
             follow_redirects=scope is None,  # manual loop when scope is set
             cookies=opts.cookies or {},
         ) as client:

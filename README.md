@@ -169,6 +169,7 @@ a separate browser workflow to be useful.
 | Cloudflare / Datadome / PerimeterX | **scrapling_stealth** (free) → **Firecrawl** / **ScrapingBee** (paid) |
 | AWS WAF challenge or CAPTCHA with a 2Captcha key | **cloakbrowser** can submit the solved token and voucher; set `TWOCAPTCHA_API_KEY` or `ScrapeOptions(extra={"2captcha_api_key": key})`. Requires `scrapefold[cloakbrowser]`; a matching challenge creates a paid 2Captcha task. |
 | Article body only, no nav/ads/boilerplate | any HTML engine + `ScrapeOptions(main_content=True)` — Trafilatura-backed, `pip install scrapefold[trafilatura]` |
+| Russian sites (SCRAPEFOLD-19) | Set `SCRAPEFOLD_RU_PROXY` to an HTTP proxy URL for a Russian exit. General .ru, .рф and Yandex sites default to `country="ru"`. Specific routes such as VK and Yandex search take precedence. |
 | High-volume crawl behind your own proxy fleet | `ScrapeOptions(proxies=(...))` — health-scored rotation ("proxy over proxy"): retries a blocked page behind a fresh exit IP before escalating a tier |
 | Large crawl of a slow / rate-limiting origin | `ScrapeOptions(autothrottle=True)` — Scrapy-style adaptive per-host delay: eases toward observed latency, backs off hard on 429/503 |
 | Structured JSON from any page, via **your** LLM | `extract(result, schema=..., llm=my_llm)` — ScrapeGraphAI-style schema extraction over a user-provided callable; no vendor LLM SDK |
