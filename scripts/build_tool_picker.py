@@ -179,6 +179,11 @@ def picker(data: dict) -> str:
                 command += '\nscrapefold search "asyncio" --engine reddit --subreddit Python,learnpython --json'
             if example:
                 route = example["route"]
+                if route == "geofenced":
+                    note = "Set SCRAPEFOLD_RU_PROXY for a Russian exit. The geo route also supports configured Oxylabs and Bright Data accounts."
+                elif route == "classifieds":
+                    command = "scrapefold classifieds https://www.avito.ru/moskva/kvartiry/prodam --pages 2 --json"
+                    note = "Extract item cards from listing pages. Set SCRAPEFOLD_RU_PROXY for a Russian exit."
                 steps = (
                     "<strong>Fetch ladder · "
                     + escape(route.replace("_", " "))
@@ -200,7 +205,7 @@ def picker(data: dict) -> str:
                     )
             detail = (
                 ("Set URL to the target page. " if not example else "")
-                + "Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget."
+                + "Engines on one line belong to the same step. The router stops on a usable result and can skip steps based on access, policy or budget."
             )
         elif task == "Web search":
             command = 'scrapefold search "python async" --engines exa,tavily --json'
@@ -277,7 +282,7 @@ def render(page: str, data: dict) -> str:
         (
             "Reddit",
             "How do I scrape Reddit?",
-            f"Run scrapefold scrape {reddit['url']} to fetch a subreddit. The first step races available engines from this group: {', '.join(first)}.",
+            f"Run scrapefold scrape {reddit['url']} to fetch a subreddit. The first step can use these engines: {', '.join(first)}.",
         ),
     ]
     title = page.split("<title>")[1].split("</title>")[0]

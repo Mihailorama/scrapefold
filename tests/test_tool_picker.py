@@ -36,3 +36,15 @@ def test_static_picker() -> None:
         .split("</p>")[0]
         .lower()
     )
+
+
+def test_picker_uses_classifieds_command_when_registered() -> None:
+    root = Path(__file__).resolve().parents[1]
+    build = runpy.run_path(str(root / "scripts/build_tool_picker.py"))
+    data = build["catalog"]()
+    for task, route in (("Classifieds", "classifieds"), ("Russian sites", "geofenced")):
+        data["examples"][task]["route"] = route
+        data["ladders"][route] = [["impersonate"]]
+    picker = build["picker"](data)
+    assert "scrapefold classifieds " in picker
+    assert "route is coming" not in picker
