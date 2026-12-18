@@ -16,7 +16,7 @@ ASK_MODELS = {
     "perplexity": "sonar",
     "gemini": "gemini-4-neon",
 }
-ASK_ENGINES = ("perplexity", "gemini", "openai", "openrouter")
+ASK_ENGINES = ("perplexity", "gemini", "openai", "openrouter", "grok")
 
 EPILOG = """examples for agents:
   enrichfold search "acme corp pricing" --json

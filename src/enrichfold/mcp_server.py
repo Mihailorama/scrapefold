@@ -31,7 +31,7 @@ _INSTRUCTIONS = (
     "Enrichfold searches the web across many engines at once and keeps the source "
     "behind every result. Use search to find sources about a company, person or "
     "topic, list_engines to see which engines have keys, and answer for a cited "
-    "answer from Perplexity, Gemini, OpenAI or OpenRouter."
+    "answer from Perplexity, Gemini, OpenAI, OpenRouter or Grok."
 )
 
 
@@ -43,6 +43,7 @@ def _split(value: str | None) -> tuple[str, ...] | None:
 def _answer_engines() -> dict[str, Any]:
     from enrichfold.search import (
         GeminiAnswerEngine,
+        GrokAnswerEngine,
         OpenAIAnswerEngine,
         OpenRouterAnswerEngine,
         PerplexityAnswerEngine,
@@ -55,6 +56,7 @@ def _answer_engines() -> dict[str, Any]:
             GeminiAnswerEngine,
             OpenAIAnswerEngine,
             OpenRouterAnswerEngine,
+            GrokAnswerEngine,
         )
     }
 
@@ -139,10 +141,10 @@ def build_server() -> MCPServer:
 
         Args:
             query: The question.
-            engine: One of perplexity (default), gemini, openai, openrouter.
+            engine: One of perplexity (default), gemini, openai, openrouter, grok.
             model: The vendor model id. Defaults: perplexity "sonar", gemini
-                "gemini-4-neon" (slow, 1-2 minutes). Required for openai and
-                openrouter.
+                "gemini-4-neon" (slow, 1-2 minutes). Required for openai,
+                openrouter and grok (e.g. "grok-4.7").
         """
         from enrichfold.cli import ASK_MODELS
 
