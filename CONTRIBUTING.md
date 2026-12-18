@@ -81,9 +81,11 @@ Conventional-ish prefixes: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refacto
    `## [X.Y.Z] - YYYY-MM-DD` heading and update the compare links at the
    bottom.
 3. Run `./scripts/check.sh` (its version-equality step needs a fresh
-   `pip install -e .` so package metadata matches).
+   `python -m pip install -e ./packages/enrichfold -e ".[test]"` so package metadata matches).
 4. Merge to `main`, then tag the release commit `vX.Y.Z` and push the tag —
-   the `v*` tag build in `ci.yml` publishes to PyPI via trusted publishing.
+   the `v*` tag build in `ci.yml` publishes the Enrichfold wheel first and then
+   Scrapefold via trusted publishing. Bump `packages/enrichfold/pyproject.toml`
+   when Enrichfold changes. Already published Enrichfold versions are skipped.
    - If you cannot push tags directly, dispatch the **Tag release** workflow
      (`.github/workflows/tag-release.yml`) with `tag: vX.Y.Z`; it verifies the
      tag matches `__version__` and pushes it. A tag pushed by that workflow's

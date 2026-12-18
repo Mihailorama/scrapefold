@@ -606,7 +606,7 @@ Scrapefold is built and maintained by **[Mike Sadofyev](https://www.linkedin.com
 ```bash
 git clone https://github.com/mihailorama/scrapefold.git
 cd scrapefold
-pip install -e ".[dev]"
+python -m pip install -e ./packages/enrichfold -e ".[dev]"
 
 # Pre-commit gate (lint + type-check + offline tests)
 ./scripts/check.sh

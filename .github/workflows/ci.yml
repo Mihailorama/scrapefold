@@ -44,7 +44,13 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[test]"
+          python -m pip install -e ./packages/enrichfold -e ".[test]"
+          python - <<'PY'
+          from importlib.util import find_spec
+          from pathlib import Path
+          for name in ("enrichfold", "scrapefold"):
+              assert Path(find_spec(name).origin).samefile(Path("src", name, "__init__.py"))
+          PY
 
       - name: Changelog gate (skips on main pushes)
         if: github.event_name == 'pull_request'
@@ -95,17 +101,31 @@ jobs:
       - name: Install build + twine
         run: pip install build twine
 
-      - name: Build sdist + wheel
-        run: python -m build
+      - name: Build Scrapefold and the Enrichfold wheel
+        run: |
+          python -m build
+          python -m build --wheel --outdir "$PWD/dist" packages/enrichfold
 
       - name: twine check
         run: python -m twine check dist/*
 
-      - name: Install built wheel in a clean env
-        run: pip install dist/*.whl
-
-      - name: Smoke-import installed package
-        run: python -c "import scrapefold; print(scrapefold.__version__)"
+      - name: Check standalone Enrichfold and distribution ownership
+        run: |
+          python -m pip install dist/enrichfold-*.whl
+          enrichfold --version
+          python -c "import enrichfold.search; from importlib.util import find_spec; assert find_spec('scrapefold') is None"
+          python -m pip install dist/scrapefold-*.whl
+          python - <<'PY'
+          from importlib.metadata import distribution
+          sf, ef = (distribution(name) for name in ("scrapefold", "enrichfold"))
+          overlap = set(sf.files) & set(ef.files)
+          assert not overlap, overlap
+          assert not any(str(path).startswith("enrichfold/") for path in sf.files)
+          assert {e.name for e in ef.entry_points} == {"enrichfold", "enrichfold-mcp"}
+          assert {e.name for e in sf.entry_points} == {"scrapefold", "scrapefold-mcp"}
+          PY
+          python -c "import enrichfold.search, scrapefold.search; from enrichfold.search.engines.exa_search import ExaSearchEngine; ExaSearchEngine.search_with_receipt"
+          scrapefold search --help
 
   publish:
     name: Publish to PyPI
@@ -126,9 +146,28 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build
+          python -m build --wheel --outdir "$PWD/dist-enrichfold" packages/enrichfold
 
-      - name: Publish
-        uses: pypa/gh-action-pypi-publish@release/v1
+      # The upload needs a token even with skip-existing, so skip it when this version is already on PyPI.
+      - name: Check whether this Enrichfold version is on PyPI
+        id: enrichfold
+        run: |
+          v=$(python -c "import tomllib;print(tomllib.load(open('packages/enrichfold/pyproject.toml','rb'))['project']['version'])")
+          if curl -fsS "https://pypi.org/pypi/enrichfold/$v/json" >/dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish Enrichfold first
+        if: steps.enrichfold.outputs.publish == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist-enrichfold/
+          skip-existing: true
+
+      - name: Publish Scrapefold
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   mcp-registry:
     name: Publish to the MCP Registry

@@ -25,11 +25,11 @@ If this prints a version of 0.11.0 or later, skip to step 3.
 ## 2. Install
 
 ```bash
-pip install "scrapefold[mcp]"
+pip install "enrichfold[mcp]"
 ```
 
 Requires Python 3.10 or later. `[mcp]` adds the MCP server and live search.
-Use `pip install "scrapefold"` for library and CLI use without MCP.
+Use `pip install "enrichfold"` for library and CLI use without MCP.
 
 ## 3. Verify
 
@@ -63,7 +63,7 @@ enrichfold install generic  # prints the JSON for any other client
 Without a local install, Claude Code can also run it through uv:
 
 ```bash
-claude mcp add enrichfold -- uvx --from "scrapefold[mcp]" enrichfold-mcp
+claude mcp add enrichfold -- uvx --from "enrichfold[mcp]" enrichfold-mcp
 ```
 
 The server `enrichfold-mcp` speaks stdio and exposes three tools:
