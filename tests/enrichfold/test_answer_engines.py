@@ -166,7 +166,6 @@ async def test_openai_responses_web_search() -> None:
             {"role": "user", "content": [{"type": "input_text", "text": "Acme"}]},
         ],
         "tools": [{"type": "web_search"}],
-        "temperature": 0.1,
         "max_output_tokens": 10000,
     }
     assert result.text == "Acme makes anvils (acme.test)."

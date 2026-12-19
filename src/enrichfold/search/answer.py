@@ -239,8 +239,8 @@ class OpenAIAnswerEngine(AnswerEngine):
                 },
                 {"role": "user", "content": [{"type": "input_text", "text": query}]},
             ],
+            # Current OpenAI models reject temperature with HTTP 400.
             "tools": [{"type": "web_search"}],
-            "temperature": 0.1,
             "max_output_tokens": 10000,
         }
 
@@ -412,7 +412,13 @@ ANSWER_ENGINES = {
         GrokAnswerEngine,
     )
 }
-ASK_MODELS = {"perplexity": "sonar", "gemini": "gemini-4-neon"}
+ASK_MODELS = {
+    "perplexity": "sonar",
+    "gemini": "gemini-4-neon",
+    "openai": "gpt-6.3-astra",
+    "openrouter": "openai/gpt-6.3-astra",
+    "grok": "grok-4.7",
+}
 
 
 async def ask(

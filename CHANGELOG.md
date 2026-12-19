@@ -6,6 +6,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Fixed
+
+- `ask --engine openai` no longer sends `temperature`, which current OpenAI models reject with HTTP 400 (SCRAPEFOLD-67).
+
+### Changed
+
+- `ask` now has a default model for every engine: `gpt-6.3-astra` for OpenAI, `openai/gpt-6.3-astra` for OpenRouter and `grok-4.7` for Grok. Perplexity (`sonar`) and Gemini (`gemini-4-neon`) are unchanged (SCRAPEFOLD-67).
+
 ## [0.20.1] - 2026-12-18
 
 ### Fixed

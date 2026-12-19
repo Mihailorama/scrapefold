@@ -488,10 +488,10 @@ kept: it still opens the result in a browser.
 - `ask`: `{"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}`
 - errors: `{"error": "..."}` on stdout and exit code 1
 
-`ask` defaults to `sonar` for Perplexity and `gemini-4-neon` for Gemini (about
-1-2 minutes per answer; `--model gemini-3.8-flash` is faster). Gemini citation
-URLs are Google's grounding redirect links. OpenAI and OpenRouter need
-`--model`.
+`ask` defaults to `sonar` for Perplexity, `gemini-4-neon` for Gemini (about
+1-2 minutes per answer; `--model gemini-3.8-flash` is faster), `gpt-6.3-astra`
+for OpenAI, `openai/gpt-6.3-astra` for OpenRouter and `grok-4.7` for Grok.
+Gemini citation URLs are Google's grounding redirect links.
 
 ### MCP server
 
