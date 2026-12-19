@@ -111,9 +111,11 @@ def test_ask_json_schema_and_default_model(monkeypatch, capsys):
     }
 
 
-def test_ask_without_key_or_model(monkeypatch, capsys):
+def test_ask_openai_defaults_model_and_needs_key(monkeypatch, capsys):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", "/nonexistent")
+    monkeypatch.setenv("ENRICHFOLD_ENV_FILE", "/nonexistent")
     with pytest.raises(SystemExit) as exit_:
         cli.main(["ask", "q", "--engine", "openai", "--json"])
     assert exit_.value.code == 1
-    assert "--model" in json.loads(capsys.readouterr().out)["error"]
+    assert "OPENAI_API_KEY" in json.loads(capsys.readouterr().out)["error"]
