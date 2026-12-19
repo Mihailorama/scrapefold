@@ -202,7 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--engine", choices=ASK_ENGINES, default="perplexity")
     p.add_argument(
         "--model",
-        help="vendor model id; defaults: perplexity=sonar, gemini=gemini-4-neon",
+        help="vendor model id; defaults: perplexity=sonar, gemini=gemini-4-neon, openai=gpt-6.3-astra, openrouter=openai/gpt-6.3-astra, grok=grok-4.7",
     )
     p.add_argument(
         "--timeout",
