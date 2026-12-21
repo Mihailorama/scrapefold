@@ -42,7 +42,7 @@ class SproutsDataSearchEngine(SearchEngine):
         for row in response.json()["results"]:
             if row["category"] != category:
                 raise SearchEngineError(self.NAME, "Unexpected document category")
-            url = row.get("url") or row.get("source_url") or row.get("job_url")
+            url = row.get("url") or row.get("link") or row.get("source_url") or row.get("job_url")
             if (
                 not isinstance(url, str)
                 or urlsplit(url).scheme not in ("https", "http")

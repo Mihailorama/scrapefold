@@ -61,12 +61,13 @@ def test_lookup(entity, endpoint, by, value, found, httpx_mock: HTTPXMock):
 def test_documents(category, monkeypatch, httpx_mock: HTTPXMock):
     monkeypatch.setenv("SPROUTS_API_KEY", "test")
     assert "sproutsdata" not in {engine.NAME for engine in _default_engines()}
+    url_field = "link" if category == "news_article" else "source_url"
     rows = [
         {
             "id": "a",
             "category": category,
             "title": "Hiring",
-            "source_url": "https://example.org/jobs",
+            url_field: "https://example.org/jobs",
             "summary": "Remote",
         },
         {"id": "b", "category": category},
@@ -90,7 +91,7 @@ def test_documents(category, monkeypatch, httpx_mock: HTTPXMock):
     assert request.method == "POST" and request.headers["X-API-Key"] == "test"
     assert json.loads(request.content) == {"query": "tools", "category": category, "limit": 2}
     (row,) = json.loads(result.stdout)["results"]
-    assert row["engine"] == "sproutsdata" and row["url"] == rows[0]["source_url"]
+    assert row["engine"] == "sproutsdata" and row["url"] == rows[0][url_field]
     assert row["title"] == "Hiring" and row["snippet"] == "Remote"
 
 
