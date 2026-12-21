@@ -632,6 +632,12 @@
         "SERPER_API_KEY"
       ]
     },
+    "sproutsdata": {
+      "requires_api_key": true,
+      "env": [
+        "SPROUTS_API_KEY"
+      ]
+    },
     "tavily": {
       "requires_api_key": true,
       "env": [

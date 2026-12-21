@@ -38,6 +38,7 @@ from .research import (
 )
 from .scrapefold import ScrapefoldScrapeProvider
 from .search.provider import WebSearchProvider
+from .sproutsdata import SproutsDataProvider
 from .treg import TregClient, TregProvider, TregResponse
 
 __all__ = [
@@ -68,6 +69,7 @@ __all__ = [
     "ResolvedAttribute",
     "ScrapefoldScrapeProvider",
     "SiteIdentity",
+    "SproutsDataProvider",
     "TregClient",
     "TregProvider",
     "TregResponse",

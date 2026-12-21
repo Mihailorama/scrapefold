@@ -7,7 +7,7 @@ Provider-neutral, provenance-first entity enrichment for people and companies.
 [Website](https://scrapefold.com/) · [PyPI](https://pypi.org/project/enrichfold/) · [npm](https://www.npmjs.com/package/@mihailorama/enrichfold)
 
 `enrichfold` has an offline-first enrichment core and web search. Scrapefold installs it as a dependency. Applications supply credentials. Search engines include Exa, Parallel,
-You.com, Tavily, Linkup, Seltz, TinyFish, Nimble, Browserbase, Serper, Keenable,
+You.com, Tavily, Linkup, Seltz, SproutsData, TinyFish, Nimble, Browserbase, Serper, Keenable,
 Jina, SerpAPI (Google, Yandex), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
 Answer engines (Perplexity, Gemini grounding, OpenAI web search, OpenRouter
 `:online`, Grok web search) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
@@ -528,3 +528,31 @@ python -m build
 ## License
 
 MIT.
+
+## SproutsData
+
+Set `SPROUTS_API_KEY` for [SproutsData](https://dashboard.sproutsdata.ai/docs/for-agents).
+Every request can spend workspace credit. Only an explicit engine selection
+uses it. Each search requests one category, defaulting to news.
+
+```sh
+scrapefold search "climate tech" --engines sproutsdata --json
+scrapefold search "funding_round: climate tech" --engines sproutsdata --json
+scrapefold search "job_opening: data engineer" --engines sproutsdata --json
+```
+
+Python callers can set `SearchOptions.extra["sproutsdata_category"]` to
+`news_article`, `funding_round` or `job_opening`. Results without an HTTP(S)
+source link are omitted from URL-based search.
+
+For enrichment, pass `SproutsDataProvider(map_results)` to the research engine.
+Use `Entity.company(domain="example.org")` or supply `linkedin_url` or a
+SproutsData `id` for either a person or a company. The mapper receives the
+entity and a tuple of matching records and returns claims with evidence.
+Check for ambiguous matches before asserting a field. A miss skips mapping
+and records `found="false"` with no claims. Provider metadata retains
+`request_id`, `as_of`, and the reported `charged_usd` and `credits_charged`
+when available. One lookup counts as one usage unit.
+
+See the [OpenAPI schemas](https://dashboard.sproutsdata.ai/openapi.json)
+for request and response fields.
