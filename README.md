@@ -396,6 +396,33 @@ fetch https://scrapefold.com/install.md
 
 — a complete, agent-readable setup instruction (install → verify CLI → register MCP). It's idempotent: safe to run on a machine where scrapefold is already set up.
 
+## Calling from Node.js or TypeScript
+
+Scrapefold is a Python package. There is no HTTP service and no TypeScript
+fetch client (`@mihailorama/enrichfold` on npm is offline identity checks only).
+The supported way from Node is the CLI:
+
+```ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const { stdout } = await run("scrapefold", ["fetch", url, "--json"], { timeout: 120_000 });
+const page = JSON.parse(stdout); // url, markdown, text, html, engine, cost_usd, failures
+```
+
+Exit code 1 means every provider failed, with the reason on stderr. Search uses
+`scrapefold search "query" --json` the same way.
+
+- **Scripts on a workstation or devserver:** install once with
+  `uv tool install "scrapefold[firecrawl,apify,mcp]"`, keys in
+  `~/.config/scrapefold/env` (SCRAPEFOLD-64).
+- **Deployed web app:** run the fetch in a Python worker or job that already
+  ships with the app (Temporal activity, queue worker, cron container) and hand
+  the result to the TypeScript side. If the app has only a Node container, add
+  Python and `pip install "scrapefold[firecrawl,apify]"` to that image and call
+  the CLI as above. Pass keys as environment variables there.
+
 ## How is this different from Firecrawl / Crawl4AI / Scrapling / Jina?
 
 They're not competitors — **they're engines inside scrapefold.** Firecrawl, Crawl4AI, Scrapling, Jina Reader, ScrapingBee, and 20+ others are all wrapped behind one `ScrapeOptions`/`ScrapeResult` interface. scrapefold's job is the layer above any single vendor:
