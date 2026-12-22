@@ -25,9 +25,15 @@ Source: DataForSEO Google Ads monthly search volume through OpenSEO
 ## Changes
 
 - 2026-12-22: "Which scraping tool handles anti-bot protection automatically?"
-  was archived before its first check. Its keywords had no measurable demand
-  (anti bot scraping api 0, bypass cloudflare scraping 10). The enrichment
-  question replaced it, since enrichfold is now part of Scrapefold
-  (SCRAPEFOLD-67).
+  was archived before its first check. Its literal keywords had no demand
+  (anti bot scraping api 0, bypass cloudflare scraping 10). Anti-bot demand
+  exists under other words (web unlocker 390, cloudflare scraper 260), lower
+  than every question kept. The enrichment question replaced it, since
+  enrichfold is now part of Scrapefold (SCRAPEFOLD-67).
+- The eight questions were first written by hand on 2026-12-20. This mapping
+  matches the shared US metrics collected the same day (devserver
+  `~/.local/state/infra-131/en-metrics-2026-12-22.json`). The biggest
+  uncovered generic terms there are web scraper and web scraping tool (9900
+  each), which a future swap could target.
 - Keep eight questions. A changed text starts a new history, so edit the
   wording only with a reason and record it here.
