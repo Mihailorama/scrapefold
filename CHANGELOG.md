@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Support Reddit OAuth for posts and top comments when Monid is unset (SCRAPEFOLD-68).
 - Add Monid catalog discovery, price checks, run polling and opt-in Reddit search with comments (SCRAPEFOLD-77).
 - Add SproutsData company and person lookups with cost receipts and opt-in document search (SCRAPEFOLD-74).
 

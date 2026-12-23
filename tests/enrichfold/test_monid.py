@@ -119,6 +119,8 @@ async def test_failure(httpx_mock, data):
 @pytest.mark.asyncio
 async def test_reddit(httpx_mock, monkeypatch):
     monkeypatch.setenv("MONID_API_KEY", "test")
+    monkeypatch.setenv("REDDIT_CLIENT_ID", "test")
+    monkeypatch.setenv("REDDIT_CLIENT_SECRET", "secret")
     assert not {"reddit", "sproutsdata"} & {e.NAME for e in _default_engines()}
     url = "https://www.reddit.com/r/Python/comments/a1/topic/"
     inspect_response(httpx_mock)
