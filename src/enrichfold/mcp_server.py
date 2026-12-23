@@ -98,10 +98,15 @@ def register_search_tools(server: MCPServer, *, answer_name: str) -> None:
         count: int = 10,
         country: str | None = None,
         language: str | None = None,
+        subreddit: str | None = None,
     ) -> dict[str, Any]:
-        """Fuse web results. Pass comma-separated engines, country and language codes."""
+        """Fuse web results. Set subreddit to a,b for Reddit posts and comments."""
         opts = SearchOptions(
-            count=count, engines=_split(engines), country=country, language=language
+            count=count,
+            engines=_split(engines),
+            country=country,
+            language=language,
+            extra={"reddit_subreddit": subreddit} if subreddit else {},
         )
         try:
             results = await _search(query, opts)

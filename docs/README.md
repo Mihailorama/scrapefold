@@ -10,7 +10,7 @@ related:
 
 # scrapefold docs
 
-Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, visual screenshot capture, and LLM-ready output. Wraps 49 URL engines across vendor APIs, local stealth browsers, visual capture tools, search indexes, and a baseline `requests` engine behind one async interface. The Enrichfold dependency provides 25 search engines, answers, maps and [entity enrichment](enrichfold/README.md).
+Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, visual screenshot capture, and LLM-ready output. Wraps 49 URL engines across vendor APIs, local stealth browsers, visual capture tools, search indexes, and a baseline `requests` engine behind one async interface. The Enrichfold dependency provides 26 search engines, answers, maps and [entity enrichment](enrichfold/README.md).
 
 ## Where to look
 

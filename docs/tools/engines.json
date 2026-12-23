@@ -594,6 +594,14 @@
         "PARALLEL_API_KEY"
       ]
     },
+    "reddit": {
+      "requires_api_key": true,
+      "env": [
+        "MONID_API_KEY",
+        "REDDIT_CLIENT_ID",
+        "REDDIT_CLIENT_SECRET"
+      ]
+    },
     "scrapingdog": {
       "requires_api_key": true,
       "env": [

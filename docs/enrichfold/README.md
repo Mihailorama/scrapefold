@@ -556,3 +556,34 @@ when available. One lookup counts as one usage unit.
 
 See the [OpenAPI schemas](https://dashboard.sproutsdata.ai/openapi.json)
 for request and response fields.
+
+## Monid catalog
+
+Set `MONID_API_KEY`. Discovery and inspection read catalog metadata.
+Only an explicit run, research provider or [Reddit search](../tools/reddit.md)
+can call a paid endpoint. No default ladder uses Monid.
+
+```python
+from enrichfold import MonidClient
+
+client = MonidClient()
+catalog = await client.discover("reddit")
+details = await client.inspect("litescrape", "/reddit/search")
+# Paid when executed
+result = await client.run("litescrape", "/reddit/search", {"q": "asyncio", "limit": 1},
+                          max_cost_usd=0.00015)
+print(result.run_id, result.cost_usd)
+```
+
+Each run checks [inspect](https://monid.ai/docs/api/inspect.md) first.
+Only fixed per-call USD prices within the limit are accepted. This is a
+client-side estimate check. [Run](https://monid.ai/docs/api/run.md) has no
+server-side cap. Missing settlement data leaves cost unknown. On timeout,
+[check the existing run](https://monid.ai/docs/api/runs/get.md) by ID.
+A submission timeout can occur before an ID arrives. Avoid retrying it.
+
+Use `MonidProvider(provider, endpoint, request, map_response, max_cost_usd=...)`
+with ResearchEngine. Supply a request mapping or a function of the entity.
+The mapper receives the entity and provider output and returns claims. Run
+metadata includes the run ID and actual USD charge when reported.
+Live behavior remains unverified.
