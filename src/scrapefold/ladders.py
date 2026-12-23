@@ -451,13 +451,15 @@ def _with_general_fallbacks(first: Ladder) -> Ladder:
 
 
 LADDERS: dict[SiteClass, Ladder] = {
-    "classifieds": _with_general_fallbacks((
-        _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
-        _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
-        _seq("camoufox", max_timeout_s=_BROWSER_CAP_S),
-        _seq("oxylabs", cost=_HIGH),
-        _seq("brightdata_unlocker_sync", cost=_HIGH),
-    )),
+    "classifieds": _with_general_fallbacks(
+        (
+            _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+            _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+            _seq("camoufox", max_timeout_s=_BROWSER_CAP_S),
+            _seq("oxylabs", cost=_HIGH),
+            _seq("brightdata_unlocker_sync", cost=_HIGH),
+        )
+    ),
     # LinkedIn — keyless public JSON-LD, then Keenable, then vendor endpoints; never plain HTTP.
     "linkedin_profile": (
         # SCRAPEFOLD-32: keyless public JSON-LD first, then Keenable's page fetch

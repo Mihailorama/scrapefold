@@ -521,7 +521,7 @@ async def _walk_inner(
     # session retired by one engine stays retired for the rest of the walk.
     site_class = classify_url(url)
     proxy_pool = _resolve_session_pool(opts)
-    if site_class in ("geofenced","classifieds") or (opts.country or "").lower() == "ru":
+    if site_class in ("geofenced", "classifieds") or (opts.country or "").lower() == "ru":
         country = opts.country or "ru"
         if country.lower() == "ru" and not opts.proxy and proxy_pool is None:
             opts = opts.with_updates(proxy=os.getenv("SCRAPEFOLD_RU_PROXY") or None)

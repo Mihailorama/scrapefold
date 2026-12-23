@@ -6,8 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
-- Extract item cards from paginated Russian classifieds listings (SCRAPEFOLD-69).
+### Added
 
+- Extract item cards from paginated Russian classifieds listings (SCRAPEFOLD-69).
 - Route Russian sites through a configured RU proxy and existing geo-aware providers (SCRAPEFOLD-19).
 - Add SproutsData company and person lookups with cost receipts and opt-in document search (SCRAPEFOLD-74).
 

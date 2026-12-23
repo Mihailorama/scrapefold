@@ -2605,8 +2605,12 @@ async def test_geo_connect_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("fallback", ["firecrawl", "jina"])
-@pytest.mark.parametrize("url",["https://example.ru/", "https://avito.ru/", "https://spb.cian.ru/"])
-async def test_ru_general_fallback(monkeypatch: pytest.MonkeyPatch, fallback: str,url:str) -> None:
+@pytest.mark.parametrize(
+    "url", ["https://example.ru/", "https://avito.ru/", "https://spb.cian.ru/"]
+)
+async def test_ru_general_fallback(
+    monkeypatch: pytest.MonkeyPatch, fallback: str, url: str
+) -> None:
     from scrapefold.ladders import classify_url, flatten_ladder
 
     engines = flatten_ladder(LADDERS[classify_url(url)])
