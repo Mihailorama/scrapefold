@@ -26,7 +26,9 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
+from scrapefold._host_utils import same_host
 from scrapefold._log_redact import mask_secrets
+from scrapefold.html_to_text import page_links
 from scrapefold.options import ScrapeOptions
 from scrapefold.result import ScrapeResult
 
@@ -158,6 +160,15 @@ class ScrapeEngine(ABC):
         # Patch elapsed_ms in case the engine didn't set it
         if result.elapsed_ms == 0:
             result = replace(result, elapsed_ms=elapsed)
+        # Link metadata uses the original options, independently of vendor support.
+        links = (
+            page_links(result.html, result.markdown, base_url=result.url)
+            if opts.include_links
+            else []
+        )
+        if not opts.include_external_links:
+            links = [link for link in links if same_host(link, result.url, opts.follow_subdomains)]
+        result = replace(result, links=links)
         # Optional main-content extraction is engine-agnostic: it runs on the
         # HTML any engine returned, so it lives here rather than in each _fetch.
         # Keyed off the ORIGINAL opts because main_content is not in any

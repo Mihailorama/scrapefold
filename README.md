@@ -448,7 +448,19 @@ class ScrapeResult:
     engine: str                # which engine produced this
     elapsed_ms: int            # wall-clock time
     meta: dict                 # engine-specific metadata (status_code, headers, ...)
+    links: list[str]           # absolute HTTP(S) page links, deduplicated in source order
 ```
+
+`ScrapeOptions(include_external_links=True)` includes off-host links in `res.links`.
+The default keeps same-host links only. `include_links=False` leaves the list empty.
+Links come from HTML anchors, resolving against the final URL and any HTML `<base>`.
+Markdown-only results support inline Markdown links. Fragments, non-HTTP schemes,
+image links and malformed URLs are omitted. These options do not change page content
+or let `crawl_site()` follow external sites. Old cache entries without this field read
+as an empty list until expiry. Set `skip_cache=True` to bypass them.
+
+`from scrapefold import discover_urls` exposes the existing sitemap/robots/BFS discovery
+function. It still discovers same-host, crawlable URLs only, capped by `max_urls`.
 
 And `crawl_site()` returns:
 
