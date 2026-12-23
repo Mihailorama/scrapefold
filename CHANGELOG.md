@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Add Adyntel and Keys.so ad reports, Yandex advertiser INN extraction and company cards with field sources from EGRUL, Rusprofile and Kontur.Focus (SCRAPEFOLD-72).
 - Extract item cards from paginated Russian classifieds listings (SCRAPEFOLD-69).
 - Route Russian sites through a configured RU proxy and existing geo-aware providers (SCRAPEFOLD-19).
 - Support Reddit OAuth for posts and top comments when Monid is unset (SCRAPEFOLD-68).
