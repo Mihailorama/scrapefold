@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Best Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
 <!-- generated meta -->
-<meta name="description" content="Pick the right tool for each job from 49 fetch engines and 25 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta name="description" content="Pick the right tool for each job from 49 fetch engines and 26 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
 <meta property="og:title" content="Best Web Scraping Tools and Search APIs, by Task | Scrapefold">
-<meta property="og:description" content="Pick the right tool for each job from 49 fetch engines and 25 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta property="og:description" content="Pick the right tool for each job from 49 fetch engines and 26 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
 <!-- end meta -->
 <link rel="canonical" href="https://scrapefold.com/tools/"> <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity (canonical loads nothing) -->
 <link rel="icon" href="../assets/favicon.svg">
@@ -192,8 +192,8 @@ const notes = {
   "LinkedIn": "The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.",
   "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
   // SCRAPEFOLD-19 and SCRAPEFOLD-69
-  "Russian sites": "Fetch the known article URL directly. This example uses the general route today. A dedicated Russian route is coming.",
-  "Classifieds": "Fetch the listing URL directly to inspect its current contents. A dedicated Russian classifieds route is coming.",
+  "Russian sites": "Fetch the known article URL directly. Set SCRAPEFOLD_RU_PROXY for a Russian exit. The geo route also supports configured Oxylabs and Bright Data accounts.",
+  "Classifieds": "Extract item cards from listing pages with the classifieds command. Use SCRAPEFOLD_RU_PROXY for a Russian exit.",
   "Social stats": "Use a profile URL to try social APIs that can return structured counts. The fields depend on the provider."
 };
 const labels = {js_rendering:"JavaScript", stealth:"Stealth", screenshot:"Screenshot", crawl_native:"Native crawl", output_native_markdown:"Native Markdown", site_classified:"Site-specific"};
@@ -275,8 +275,9 @@ function picker(data) {
       for (const names of data.ladders[route]) step(names, data.fetch);
       $('detail').textContent = (example ? '' : 'Set URL to the target page. This route starts after detection. ') +
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
+      if (task === "Classifieds") $("command").textContent = "scrapefold classifieds https://www.avito.ru/moskva/kvartiry/prodam --pages 2 --json";
       if (task === 'Reddit') {
-        $('command').textContent += '\nscrapefold search "site:reddit.com python" --engines duckduckgo --json';
+        $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
         $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
       }
     } else if (task === 'Web search') {

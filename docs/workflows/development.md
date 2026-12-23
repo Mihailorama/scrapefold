@@ -125,3 +125,21 @@ See [../../CONTRIBUTING.md](../../CONTRIBUTING.md) § "Add an engine". Five-step
 | `PIXELRAG_BIN` | pixelrag |
 
 scrapefold does not call `load_dotenv()`. Set them in your shell or use your own loader.
+
+## RU routing (SCRAPEFOLD-19)
+
+Set `SCRAPEFOLD_RU_PROXY` in the environment to use your own HTTP proxy for
+Russian targets. The router respects a supplied proxy or rotation pool first.
+An explicit non-Russian country disables the RU proxy default. Without a
+proxy, local engines use their normal connection. An RU exit is not guaranteed.
+
+The geofenced ladder tries HTTP, impersonate and Scrapling Stealth before
+Oxylabs (`OXYLABS_USERNAME`, `OXYLABS_PASSWORD`) and Bright Data
+(`BRIGHTDATA_API_KEY`, optional `BRIGHTDATA_UNLOCKER_ZONE`). These last
+two use their own exits and the requested country. Remaining general engines
+follow within the same walk budget. Set
+`ScrapeOptions(extra={"max_cost_usd": 0})` to disallow paid attempts.
+
+For other domains, pass `ScrapeOptions(country="ru")` to request the same
+exit. A direct HTTP connect timeout with a requested country switches to
+the geofenced ladder within the original time and cost budget.

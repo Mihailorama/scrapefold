@@ -594,6 +594,14 @@
         "PARALLEL_API_KEY"
       ]
     },
+    "reddit": {
+      "requires_api_key": true,
+      "env": [
+        "MONID_API_KEY",
+        "REDDIT_CLIENT_ID",
+        "REDDIT_CLIENT_SECRET"
+      ]
+    },
     "scrapingdog": {
       "requires_api_key": true,
       "env": [
@@ -684,11 +692,11 @@
     },
     "Russian sites": {
       "url": "https://www.kommersant.ru/",
-      "route": "static_general"
+      "route": "geofenced"
     },
     "Classifieds": {
       "url": "https://www.avito.ru/",
-      "route": "static_general"
+      "route": "classifieds"
     },
     "Social stats": {
       "url": "https://www.instagram.com/nasa/",
@@ -696,6 +704,43 @@
     }
   },
   "ladders": {
+    "classifieds": [
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ],
+      [
+        "camoufox"
+      ],
+      [
+        "oxylabs"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "requests"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "flowda",
+        "scrapingbee",
+        "scrapingdog",
+        "cloudflare",
+        "jina"
+      ]
+    ],
     "linkedin_profile": [
       [
         "linkedin_public"
@@ -964,6 +1009,40 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ]
+    ],
+    "geofenced": [
+      [
+        "requests"
+      ],
+      [
+        "impersonate"
+      ],
+      [
+        "scrapling_stealth"
+      ],
+      [
+        "oxylabs"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "flowda",
+        "scrapingbee",
+        "scrapingdog",
+        "cloudflare",
+        "jina"
       ]
     ],
     "russian_social": [

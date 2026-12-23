@@ -19,7 +19,7 @@ from scrapefold import (
     ScrapeResult,
     SequentialStep,
 )
-from scrapefold.engines import _REGISTRY
+from scrapefold.engines import _REGISTRY, get_engine
 from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.ladders import LADDERS, RaceStep
 
@@ -2563,3 +2563,66 @@ async def test_step_cap_covers_all_race_members(
     result = await walk("https://example.com/", ScrapeOptions(timeout_s=60))
 
     assert result.engine == "rec" and calls == ["hang1"]
+
+
+@pytest.mark.parametrize(
+    ("country", "proxy", "want_country", "want_proxy"),
+    [
+        (None, None, "ru", "http://exit.test"),
+        ("de", None, "de", None),
+        ("ru", "http://custom.test", "ru", "http://custom.test"),
+    ],
+)
+async def test_ru_geo_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+    country: str | None,
+    proxy: str | None,
+    want_country: str,
+    want_proxy: str | None,
+) -> None:
+    monkeypatch.setenv("SCRAPEFOLD_RU_PROXY", "http://exit.test")
+    calls = []
+
+    async def record(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        calls.append((opts.country, opts.proxy))
+        return _make_result(self.NAME, url)
+
+    monkeypatch.setattr(get_engine("requests"), "_fetch", record)
+    await scrapefold.scrape("https://example.ru/", ScrapeOptions(country=country, proxy=proxy))
+    assert calls == [(want_country, want_proxy)]
+
+
+async def test_geo_connect_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    async def timeout(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        raise httpx.ConnectTimeout("unreachable")
+
+    monkeypatch.setattr(get_engine("requests"), "_fetch", timeout)
+    monkeypatch.setitem(_REGISTRY, "impersonate", lambda: _stub_engine("impersonate"))
+    result = await scrapefold.scrape("https://example.com/", ScrapeOptions(country="ru"))
+    assert "reclassified:static_general->geofenced" in result.failures
+
+
+@pytest.mark.parametrize("fallback", ["firecrawl", "jina"])
+@pytest.mark.parametrize(
+    "url", ["https://example.ru/", "https://avito.ru/", "https://spb.cian.ru/"]
+)
+async def test_ru_general_fallback(
+    monkeypatch: pytest.MonkeyPatch, fallback: str, url: str
+) -> None:
+    from scrapefold.ladders import classify_url, flatten_ladder
+
+    engines = flatten_ladder(LADDERS[classify_url(url)])
+    assert set(flatten_ladder(LADDERS["static_general"])) <= set(engines)
+    assert engines.index("brightdata_unlocker_sync") < engines.index(fallback)
+    assert len(engines) == len(set(engines))
+    for name in engines:
+        stub = _stub_engine(
+            name,
+            "good" if name == fallback else "empty",
+            requires_api_key=name not in ("requests", fallback),
+        )
+        monkeypatch.setitem(_REGISTRY, name, lambda stub=stub: stub)
+    result = await scrapefold.scrape(url)
+    assert result.engine == fallback

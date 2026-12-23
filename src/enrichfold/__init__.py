@@ -25,6 +25,7 @@ from .models import (
     ReconciliationResult,
     ResolvedAttribute,
 )
+from .monid import MonidClient, MonidProvider, MonidResponse
 from .pipeline import DiscoveryProvider, EnrichmentPipeline, reconcile_claims
 from .research import (
     EvidenceAssessment,
@@ -64,6 +65,9 @@ __all__ = [
     "KeenableProvider",
     "KeysSoProvider",
     "KonturFocusProvider",
+    "MonidClient",
+    "MonidProvider",
+    "MonidResponse",
     "ProviderOutput",
     "ProviderRun",
     "ProviderSpec",

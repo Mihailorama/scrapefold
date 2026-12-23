@@ -26,7 +26,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
 from scrapefold.engines.base import BillingUnit
@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 SiteClass = Literal[
     # --- LinkedIn (5) ---
+    "classifieds",
     "linkedin_profile",
     "linkedin_company",
     "linkedin_post",
@@ -58,6 +59,7 @@ SiteClass = Literal[
     "vk",
     "max",
     "russian_social",
+    "geofenced",
     # --- Search engines (3) ---
     "serp_google",
     "serp_bing",
@@ -211,6 +213,10 @@ def get_default_policy(site_class: SiteClass) -> Policy:
 # Adding a new entry: ALSO add a row to GOLDEN_CORPUS in tests so the
 # parametrized classification test enforces correctness.
 URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
+    (
+        re.compile(r"^https?://(?:[a-z0-9-]+\.)*(?:avito|cian|auto|youla)\.ru(?:[/?#]|$)", re.I),
+        "classifieds",
+    ),
     (re.compile(r"linkedin\.com/sales/"), "linkedin_sales_navigator"),
     (re.compile(r"linkedin\.com/in/"), "linkedin_profile"),
     (re.compile(r"linkedin\.com/company/"), "linkedin_company"),
@@ -220,7 +226,7 @@ URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
     # Short links (amzn.to) are not resolved and fall through to static_general.
     (re.compile(r"amazon\.[a-z.]+/(?:.*/)?(dp|gp/product)/"), "amazon_product"),
     (re.compile(r"amazon\.[a-z.]+/s\?"), "amazon_search"),
-    (re.compile(r"(twitter|x)\.com/"), "twitter"),
+    (re.compile(r"(?:^|//|\.)(twitter|x)\.com/"), "twitter"),
     (re.compile(r"instagram\.com/"), "instagram"),
     (re.compile(r"tiktok\.com/"), "tiktok"),
     (re.compile(r"(facebook|fb)\.com/"), "facebook"),
@@ -229,12 +235,21 @@ URL_PATTERNS: tuple[tuple[re.Pattern[str], SiteClass], ...] = (
     (re.compile(r"(t\.me|telegram\.me|telegram\.dog)/"), "telegram"),
     (re.compile(r"(vk\.com|vk\.ru)/"), "vk"),
     (re.compile(r"(//|\.)max\.ru/"), "max"),
-    (re.compile(r"(mail|my)\.ru/"), "russian_social"),
+    (re.compile(r"(?:^|//|\.)(mail|my)\.ru/"), "russian_social"),
     (re.compile(r"google\.[a-z.]+/search"), "serp_google"),
     (re.compile(r"bing\.com/search"), "serp_bing"),
-    (re.compile(r"yandex\.[a-z.]+/search"), "serp_yandex"),
+    (re.compile(r"yandex\.[a-z.]+/search", re.I), "serp_yandex"),
     (re.compile(r"wikipedia\.org/"), "wikipedia"),
     (re.compile(r"\.(gov|gov\.[a-z]{2}|mil)(/|$)"), "government"),
+    # Specific routes above (VK, Yandex search, etc.) keep their own ladders.
+    (
+        re.compile(
+            r"^https?://(?:[\w-]+\.)+(?:ru|рф|xn--p1ai|yandex\.com|yandex\.net)\.?(?::\d+)?(?:[/?#]|$)",
+            re.I,
+        ),
+        "geofenced",
+    ),
+    (re.compile(r"^https?://yandex\.(?:com|net)(?::\d+)?(?:[/?#]|$)", re.I), "geofenced"),
 )
 
 
@@ -254,6 +269,10 @@ def classify_url(url: str) -> SiteClass:
 
 GOLDEN_CORPUS: tuple[tuple[str, SiteClass], ...] = (
     ("https://www.linkedin.com/sales/people/foo", "linkedin_sales_navigator"),
+    ("https://www.avito.ru/moskva", "classifieds"),
+    ("https://spb.cian.ru/", "classifieds"),
+    ("https://auto.ru/moskva/cars/", "classifieds"),
+    ("https://youla.ru/", "classifieds"),
     ("https://www.linkedin.com/in/john-doe/", "linkedin_profile"),
     ("https://www.linkedin.com/company/acme/", "linkedin_company"),
     ("https://www.linkedin.com/posts/foo_activity-1", "linkedin_post"),
@@ -275,6 +294,10 @@ GOLDEN_CORPUS: tuple[tuple[str, SiteClass], ...] = (
     ("https://t.me/durov/123", "telegram"),
     ("https://telegram.me/durov", "telegram"),
     ("https://vk.com/durov", "vk"),
+    ("https://www.kommersant.ru/", "geofenced"),
+    ("https://Yandex.com/maps", "geofenced"),
+    ("https://example.com/?target=example.ru/", "static_general"),
+    ("https://example.ru.invalid/", "static_general"),
     ("https://vk.ru/durov", "vk"),
     ("https://max.ru/u/foo", "max"),
     ("https://web.max.ru/u/foo", "max"),
@@ -397,7 +420,46 @@ _GENERAL_LADDER: Ladder = (
 )
 
 
+def step_engines(step: LadderStep) -> tuple[str, ...]:
+    """Return the engine name(s) referenced by a step."""
+    if isinstance(step, SequentialStep):
+        return (step.engine,)
+    return step.engines
+
+
+def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
+    """Flatten a ladder into the ordered tuple of engine names — for docs/CLI."""
+    out: list[str] = []
+    for step in ladder:
+        out.extend(step_engines(step))
+    return tuple(out)
+
+
+def _with_general_fallbacks(first: Ladder) -> Ladder:
+    """Keep general engines after the regional ones without retrying paid providers."""
+    tried = set(flatten_ladder(first))
+    steps = list(first)
+    for step in _GENERAL_LADDER:
+        if isinstance(step, SequentialStep):
+            if step.engine not in tried:
+                steps.append(step)
+        else:
+            remaining = tuple(name for name in step.engines if name not in tried)
+            if remaining:
+                steps.append(replace(step, engines=remaining))
+    return tuple(steps)
+
+
 LADDERS: dict[SiteClass, Ladder] = {
+    "classifieds": _with_general_fallbacks(
+        (
+            _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+            _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+            _seq("camoufox", max_timeout_s=_BROWSER_CAP_S),
+            _seq("oxylabs", cost=_HIGH),
+            _seq("brightdata_unlocker_sync", cost=_HIGH),
+        )
+    ),
     # LinkedIn — keyless public JSON-LD, then Keenable, then vendor endpoints; never plain HTTP.
     "linkedin_profile": (
         # SCRAPEFOLD-32: keyless public JSON-LD first, then Keenable's page fetch
@@ -586,6 +648,15 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("firecrawl", cost=_MED),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
+    "geofenced": _with_general_fallbacks(
+        (
+            _seq("requests", max_timeout_s=_BROWSER_CAP_S),
+            _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+            _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+            _seq("oxylabs", cost=_HIGH),
+            _seq("brightdata_unlocker_sync", cost=_HIGH),
+        )
+    ),
     "russian_social": (
         # my.mail.ru and other RU social — Russian anti-bot needs a stealth
         # browser; paid options often blocked by Roskomnadzor geofences.
@@ -688,21 +759,6 @@ def get_ladder(site_class: SiteClass | str) -> Ladder:
     Falls back to the general ladder for unknown classes.
     """
     return LADDERS.get(site_class, _GENERAL_LADDER)  # type: ignore[arg-type]
-
-
-def step_engines(step: LadderStep) -> tuple[str, ...]:
-    """Return the engine name(s) referenced by a step."""
-    if isinstance(step, SequentialStep):
-        return (step.engine,)
-    return step.engines
-
-
-def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
-    """Flatten a ladder into the ordered tuple of engine names — for docs/CLI."""
-    out: list[str] = []
-    for step in ladder:
-        out.extend(step_engines(step))
-    return tuple(out)
 
 
 # ---------------------------------------------------------------------------

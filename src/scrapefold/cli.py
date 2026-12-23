@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: search, ask, places, fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: classifieds, search, ask, places, fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -53,7 +53,12 @@ def _root(
 @app.command()
 def search(
     query: str,
-    engines: str | None = typer.Option(None, help="Comma-separated engine names."),
+    engines: str | None = typer.Option(
+        None, "--engines", "--engine", help="Comma-separated engine names."
+    ),
+    subreddit: str | None = typer.Option(
+        None, "--subreddit", "--reddit", help="Limit Reddit to a,b or r/a,r/b."
+    ),
     count: int = 10,
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
@@ -61,7 +66,11 @@ def search(
     from enrichfold.cli import _search
 
     raise typer.Exit(
-        _search(argparse.Namespace(query=query, engines=engines, count=count, json=json_out))
+        _search(
+            argparse.Namespace(
+                query=query, engines=engines, count=count, json=json_out, subreddit=subreddit
+            )
+        )
     )
 
 
@@ -130,6 +139,27 @@ def _engines_arg(engines: str | None) -> tuple[str, ...] | None:
 # ---------------------------------------------------------------------------
 # scrape
 # ---------------------------------------------------------------------------
+
+
+@app.command()
+def classifieds(
+    url: str,
+    pages: int = typer.Option(1, min=1, help="Maximum number of listing pages."),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Extract listing cards from Avito, Cian, Auto.ru or Youla."""
+    from scrapefold.classifieds import classifieds as collect
+
+    try:
+        items = asyncio.run(collect(url, pages))
+    except (AllEnginesFailed, ValueError) as exc:
+        typer.echo(json.dumps({"error": str(exc)}) if json_out else str(exc), err=not json_out)
+        raise typer.Exit(1) from exc
+    if json_out:
+        typer.echo(json.dumps({"items": items}, ensure_ascii=False))
+    else:
+        for item in items:
+            typer.echo(f"{item['title']}  {item['price'] or '—'}  {item['url']}")
 
 
 @app.command()

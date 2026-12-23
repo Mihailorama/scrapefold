@@ -27,8 +27,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from dataclasses import dataclass, replace
 
+import httpx
 import tldextract
 
 from scrapefold.detection import is_suspicious, reclassify_from_response
@@ -153,6 +155,7 @@ class _AttemptResult:
     keep_walking: bool
     cost_delta: float = 0.0
     elapsed_delta: float = 0.0
+    connect_timeout: bool = False
     blocked: ScrapeResult | None = None
     """Last empty/suspicious result, kept for response-signature reclassification."""
 
@@ -405,7 +408,12 @@ async def _attempt_engine(
                 continue
             failures.append(f"{canonical}:error:{exc.message}")
             return _AttemptResult(
-                result=None, keep_walking=True, cost_delta=total_cost, elapsed_delta=total_elapsed
+                connect_timeout=canonical == "requests"
+                and isinstance(exc.__cause__ or exc.cause, httpx.ConnectTimeout),
+                result=None,
+                keep_walking=True,
+                cost_delta=total_cost,
+                elapsed_delta=total_elapsed,
             )
 
         # 8. Quality checks
@@ -414,6 +422,15 @@ async def _attempt_engine(
         total_elapsed += float(result.elapsed_ms)
         is_empty = result.is_empty()
         is_blocked = is_empty or is_suspicious(result)
+        if opts.extra.get("classifieds_listing"):
+            from scrapefold.classifieds import parse_listing
+
+            cards, more = parse_listing(url, result.html or "")
+            if cards and (result.status_code or 200) < 400:
+                result = replace(result, json={"items": cards, "next": more})
+                is_blocked = False
+            else:
+                is_blocked = True
         if session is not None and proxy_pool is not None:
             proxy_pool.report(session, blocked=is_blocked)
         if is_blocked:
@@ -433,7 +450,8 @@ async def _attempt_engine(
                 keep_walking=True,
                 cost_delta=total_cost,
                 elapsed_delta=total_elapsed,
-                blocked=result,
+                # A listing needs card HTML even when the page looks usable.
+                blocked=None if opts.extra.get("classifieds_listing") else result,
             )
 
         # 9. Winner
@@ -501,14 +519,19 @@ async def _walk_inner(
     # Proxy rotation layer ("proxy over proxy"): None unless the caller supplied
     # opts.proxies or a pre-built extra["proxy_pool"]. Shared across the walk so a
     # session retired by one engine stays retired for the rest of the walk.
+    site_class = classify_url(url)
     proxy_pool = _resolve_session_pool(opts)
+    if site_class in ("geofenced", "classifieds") or (opts.country or "").lower() == "ru":
+        country = opts.country or "ru"
+        if country.lower() == "ru" and not opts.proxy and proxy_pool is None:
+            opts = opts.with_updates(proxy=os.getenv("SCRAPEFOLD_RU_PROXY") or None)
+        opts = opts.with_updates(country=country)
 
     # -----------------------------------------------------------------------
     # opts.engines override path
     # -----------------------------------------------------------------------
     if opts.engines:
-        site_class_override = classify_url(url)
-        policy_override = _resolve_policy(opts, site_class_override)
+        policy_override = _resolve_policy(opts, site_class)
         max_cost_usd_override = float(opts.extra.get("max_cost_usd", _DEFAULT_MAX_COST_USD))
         max_engines_override = int(opts.extra.get("max_engines", _DEFAULT_MAX_ENGINES))
 
@@ -566,7 +589,6 @@ async def _walk_inner(
     # -----------------------------------------------------------------------
     # Default ladder path
     # -----------------------------------------------------------------------
-    site_class = classify_url(url)
     policy = _resolve_policy(opts, site_class)
     ladder = get_ladder(site_class)
     budget = WalkBudget(visited_site_classes={site_class})
@@ -640,7 +662,11 @@ async def _walk_inner(
             # SCRAPEFOLD-2: a block page that matches an anti-bot vendor
             # signature moves the walk onto that vendor's ladder. Engines
             # already tried stay deduped; the loop guard caps the hops.
-            new_class = _reclassify(attempt.blocked, budget)
+            new_class = _reclassify(
+                attempt.blocked,
+                budget,
+                connect_timeout=attempt.connect_timeout and bool(opts.country),
+            )
             if new_class is not None:
                 failures.append(f"reclassified:{site_class}->{new_class}")
                 logger.info("router: reclassify %s -> %s for %s", site_class, new_class, url)
@@ -670,21 +696,28 @@ def _with_remaining_timeout(
     return opts.with_updates(timeout_s=max(1, remaining))
 
 
-def _reclassify(blocked: ScrapeResult | None, budget: WalkBudget) -> SiteClass | None:
+def _reclassify(
+    blocked: ScrapeResult | None, budget: WalkBudget, *, connect_timeout: bool = False
+) -> SiteClass | None:
     """Return the vendor SiteClass a blocked response points to, or ``None``.
 
     Skips classes already visited (A→B→A ping-pong) and stops once
     ``WalkBudget.MAX_RECLASSIFICATIONS`` hops have been made.
     """
-    if blocked is None or budget.reclassifications >= WalkBudget.MAX_RECLASSIFICATIONS:
+    if budget.reclassifications >= WalkBudget.MAX_RECLASSIFICATIONS:
         return None
-    meta = blocked.meta or {}
-    target = reclassify_from_response(
-        body=blocked.html or blocked.text,
-        headers=meta.get("headers"),
-        cookies=meta.get("cookies"),
-        status_code=blocked.status_code,
-    )
+    if connect_timeout:
+        target: SiteClass | None = "geofenced"
+    elif blocked is not None:
+        meta = blocked.meta or {}
+        target = reclassify_from_response(
+            body=blocked.html or blocked.text,
+            headers=meta.get("headers"),
+            cookies=meta.get("cookies"),
+            status_code=blocked.status_code,
+        )
+    else:
+        return None
     if target is None or target in budget.visited_site_classes:
         return None
     budget.reclassifications += 1

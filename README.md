@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 49 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 25 search engines and cited answers.
+  One async Python interface over 49 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 26 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -106,9 +106,11 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 ### Search, answers, maps and contacts
 
+[Monid](docs/tools/reddit.md) supports explicit Reddit post and comment search with `MONID_API_KEY`.
+
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 49 URL engines, 25 search engines and five answer engines.
+One installation provides 49 URL engines, 26 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -171,6 +173,8 @@ a separate browser workflow to be useful.
 | Cloudflare / Datadome / PerimeterX | **scrapling_stealth** (free) → **Firecrawl** / **ScrapingBee** (paid) |
 | AWS WAF challenge or CAPTCHA with a 2Captcha key | **cloakbrowser** can submit the solved token and voucher; set `TWOCAPTCHA_API_KEY` or `ScrapeOptions(extra={"2captcha_api_key": key})`. Requires `scrapefold[cloakbrowser]`; a matching challenge creates a paid 2Captcha task. |
 | Article body only, no nav/ads/boilerplate | any HTML engine + `ScrapeOptions(main_content=True)` — Trafilatura-backed, `pip install scrapefold[trafilatura]` |
+| Russian sites (SCRAPEFOLD-19) | Set `SCRAPEFOLD_RU_PROXY` to an HTTP proxy URL for a Russian exit. General .ru, .рф and Yandex sites default to `country="ru"`. Specific routes such as VK and Yandex search take precedence. |
+| Russian classifieds | [Extract item cards](docs/tools/classifieds.md) with `scrapefold classifieds URL --pages 2 --json` |
 | High-volume crawl behind your own proxy fleet | `ScrapeOptions(proxies=(...))` — health-scored rotation ("proxy over proxy"): retries a blocked page behind a fresh exit IP before escalating a tier |
 | Large crawl of a slow / rate-limiting origin | `ScrapeOptions(autothrottle=True)` — Scrapy-style adaptive per-host delay: eases toward observed latency, backs off hard on 429/503 |
 | Structured JSON from any page, via **your** LLM | `extract(result, schema=..., llm=my_llm)` — ScrapeGraphAI-style schema extraction over a user-provided callable; no vendor LLM SDK |
@@ -715,7 +719,7 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-The [tool picker](https://scrapefold.com/tools/) lists all 25 search engines.
+The [tool picker](https://scrapefold.com/tools/) lists all 26 search engines.
 For Google results with fallback, run `scrapefold search "your query" --engines google`.
 The table compares specialist SERP APIs, including several in the registry.
 
