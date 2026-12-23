@@ -167,6 +167,7 @@ a separate browser workflow to be useful.
 
 | Your situation | Recommended engine(s) |
 |---|---|
+| Scheduled page changes and diffs | [Firecrawl monitors](docs/tools/agent-mode.md#firecrawl-page-monitors) with `FIRECRAWL_API_KEY`. List existing monitors with `scrapefold monitor list --json`. |
 | Static blog or documentation site | **requests** — zero deps, sub-second |
 | JS-rendered SPA, no anti-bot | **scrapling_fast** (free) or **Jina Reader** (free tier) |
 | Cloudflare / Turnstile, free only | **scrapling_stealth** / **pydoll** / **Camoufox** (all free, local, raced) → **Firecrawl** / **ScrapingBee** (paid) |

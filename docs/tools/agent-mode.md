@@ -31,6 +31,55 @@ Search returns `query` and `results`. Ask returns `engine`, `model`, `answer` an
 their flags and JSON output. Places returns `places`, `requests` and `truncated`.
 Choose `scrapingdog` or `serpapi` and cap usage with `--max-requests` (default 1).
 
+### Firecrawl page monitors
+
+Set `FIRECRAWL_API_KEY` in the environment or private file described above.
+The base installation supports [Firecrawl v2 monitors](https://docs.firecrawl.dev/features/monitoring).
+Creating one schedules recurring checks that can spend credits.
+
+Choose one creation method. With no flags other than `--json`, create reads
+a JSON object from stdin. Use `--file monitor.json` for the same body on disk.
+The flags below create one scrape target per URL.
+
+```sh
+scrapefold monitor create --name Example --schedule daily --goal "Track headline changes" \
+  --url https://example.org/blog --url https://example.org/news --retention-days 90 --json
+```
+
+Equivalent stdin request
+
+```sh
+scrapefold monitor create --json <<'JSON'
+{
+  "name": "Example",
+  "schedule": {"text": "daily"},
+  "goal": "Track headline changes",
+  "targets": [
+    {"type": "scrape", "urls": ["https://example.org/blog"]},
+    {"type": "scrape", "urls": ["https://example.org/news"]}
+  ],
+  "retentionDays": 90
+}
+JSON
+```
+
+Use the creation response’s `data.id` as `MONITOR_ID` and a completed
+check’s `data[].id` as `CHECK_ID`. Delete only the monitor you want to stop.
+
+```sh
+scrapefold monitor list --json
+scrapefold monitor checks "$MONITOR_ID" --limit 5 --status completed --json
+scrapefold monitor check "$MONITOR_ID" "$CHECK_ID" --limit 50 --json
+scrapefold monitor delete "$MONITOR_ID" --json
+```
+
+Each command returns one provider response with `engine` set to `firecrawl`.
+The detail response keeps `data.pages`, including diffs and judgments, and
+any pagination links. Limits range from 1 to 100. On `checks`, status filters
+checks. On `check`, it filters pages, for example `--status changed`.
+Request failures exit 1 with a reason on stderr and a JSON `error` on stdout
+when `--json` is set.
+
 ### `scrapefold actor ...` (Apify)
 
 `search "<query>"`, `info <actor>` (input schema), `run <actor> --input '<json>' --wait N`

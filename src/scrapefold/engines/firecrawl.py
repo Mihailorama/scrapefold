@@ -44,6 +44,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 from typing import Any
 
 import httpx
@@ -221,6 +222,50 @@ class FirecrawlEngine(ScrapeEngine):
 
     def __init__(self, api_key: str | None = None) -> None:
         super().__init__(api_key or os.getenv("FIRECRAWL_API_KEY"))
+
+    async def monitor(
+        self,
+        method: str,
+        *parts: str,
+        body: dict[str, Any] | None = None,
+        limit: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        """Pass through one v2 monitor response without SDK conversion or pagination."""
+        if not self.api_key or not self.api_key.strip():
+            raise ValueError("Set FIRECRAWL_API_KEY in the environment or private env file")
+        if any(not re.fullmatch(r"[a-zA-Z0-9_-]+", part) for part in parts):
+            raise ValueError("Invalid monitor or check ID")
+        params = {}
+        if limit is not None:
+            if not limit.isdecimal() or len(limit) > 3 or not 1 <= int(limit) <= 100:
+                raise ValueError("--limit must be 1 to 100")
+            params["limit"] = limit
+        if status is not None:
+            params["status"] = status
+        url = "/".join(("https://api.firecrawl.dev/v2/monitor", *parts))
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.request(
+                method,
+                url,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                params=params,
+                json=body,
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            raise ValueError(
+                f"Firecrawl HTTP {response.status_code} returned invalid JSON"
+            ) from None
+        if not isinstance(data, dict):
+            raise ValueError("Invalid Firecrawl monitor response")
+        if not response.is_success or data.get("success") is False:
+            reason = str(data.get("error") or data.get("message") or "monitor request failed")
+            raise ValueError(
+                f"Firecrawl HTTP {response.status_code}: {reason.replace(self.api_key, '***')}"
+            )
+        return data
 
     # ------------------------------------------------------------------
     # Engine implementation

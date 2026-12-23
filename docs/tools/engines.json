@@ -1272,6 +1272,7 @@
     "searchapi",
     "serpapi_google"
   ],
+  "monitor": "firecrawl",
   "answer": {
     "name": "perplexity",
     "env": [

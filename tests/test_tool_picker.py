@@ -18,3 +18,5 @@ def test_tool_picker_matches_registries() -> None:
         for step in steps:
             assert set(step) <= data["fetch"].keys()
     assert set(data["google"]) <= data["search"].keys()
+    assert data["fetch"][data["monitor"]]["env"] == ["FIRECRAWL_API_KEY"]
+    assert "scrapefold monitor list --json" in page
