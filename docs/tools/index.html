@@ -95,7 +95,7 @@ tr:hover { background:var(--card) }
   </section>
 </div>
 <!-- SCRAPEFOLD-67 -->
-<p class="note">Install <code>scrapefold</code> for all three commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
+<p class="note">Install <code>scrapefold</code> for the CLI commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
 <section id="catalog">
   <div class="row"><label for="filter">Filter both tables</label><input id="filter" type="search" placeholder="Engine, capability or variable"></div>
   <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials.</p>
@@ -186,6 +186,7 @@ if (location.hostname === 'scrapefold.com') {
 const notes = {
   "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
   "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
+  "Page monitoring": "A scheduled monitor keeps check history and page diffs between visits.",
   "Web search": "Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.",
   "Answer with citations": "Use Exa for individual hits. This command returns a written answer with its source links.",
   "Reddit": "Search finds candidate discussions. Fetch the thread URL to try Reddit-specific providers alongside direct requests.",
@@ -280,6 +281,11 @@ function picker(data) {
         $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
         $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
       }
+    } else if (task === 'Page monitoring') {
+      $('command').textContent = 'scrapefold monitor list --json';
+      $('route').textContent = 'Scheduled page checks';
+      step([data.monitor], data.fetch);
+      $('detail').textContent = 'Set FIRECRAWL_API_KEY. Use monitor create to schedule paid checks, checks to list runs, check to read diffs and delete to stop monitoring.';
     } else if (task === 'Web search') {
       $('command').textContent = 'scrapefold search "python async" --engines exa,tavily --json';
       $('route').textContent = 'Parallel search · merged results';

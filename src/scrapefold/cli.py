@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: classifieds, search, ask, places, fetch, scrape, actor, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: classifieds, search, ask, places, fetch, scrape, actor, monitor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -450,8 +450,10 @@ def install(
 
 
 from scrapefold.actor_cli import app as _actor_app  # noqa: E402
+from scrapefold.monitor_cli import app as _monitor_app  # noqa: E402
 
 app.add_typer(_actor_app, name="actor")
+app.add_typer(_monitor_app, name="monitor")
 
 
 @app.command()

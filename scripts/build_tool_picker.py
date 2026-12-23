@@ -83,6 +83,7 @@ def catalog() -> dict:
             name: [list(step_engines(s)) for s in steps] for name, steps in LADDERS.items()
         },
         "google": list(GOOGLE_ORDER),
+        "monitor": get_engine("firecrawl").NAME,
         "answer": {
             "name": PerplexityAnswerEngine.NAME,
             "env": list(PerplexityAnswerEngine.KEY_ENV),
