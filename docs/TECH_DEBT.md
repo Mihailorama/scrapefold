@@ -401,6 +401,17 @@ Recorded so the next reviewer doesn't re-litigate:
 - Older cached records decode with an empty list until refreshed. Markdown reference
   links are not parsed. Extend the existing helper if an engine needs that format.
 
+### Firecrawl screenshot contract (SCRAPEFOLD-75)
+
+- **Plane:** https://tasks.aiagentlbs.com/sg/browse/SCRAPEFOLD-75/ (source of truth).
+- **2026-12-23:** implemented for review in `engines/firecrawl.py`: URL, image data URI
+  and base64 inputs produce plain base64. Invalid or unavailable optional images keep
+  page content. `raw_html` fills missing `html`. Existing HTTP log redaction now omits
+  query strings, including signed screenshot parameters.
+- Consumers read `result.screenshot_b64` directly, without downloading a URL or stripping
+  a data URI. Offline tests cover all forms and failure fallback. Full checks run in CI.
+- No live vendor calls or release yet.
+
 ## How to add an item
 
 1. Open a row here with **P-priority**, **where** (file/function), **status**, **fix sketch**, **test**.

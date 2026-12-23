@@ -11,9 +11,13 @@ caller for default scrapes while dropping every option.
 
 from __future__ import annotations
 
+import base64
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
+from pytest_httpx import HTTPXMock
 
 from scrapefold.engines.base import EngineError
 from scrapefold.engines.firecrawl import FirecrawlEngine
@@ -28,6 +32,7 @@ def _make_sdk_document(**kwargs) -> MagicMock:
     doc = MagicMock()
     doc.markdown = kwargs.get("markdown", "# Hello\n\nWorld")
     doc.html = kwargs.get("html", "<h1>Hello</h1><p>World</p>")
+    doc.raw_html = kwargs.get("raw_html")
     doc.screenshot = kwargs.get("screenshot")
     doc.json = kwargs.get("json")
     raw_meta = kwargs.get("meta", {"status_code": 200, "title": "Example"})
@@ -215,15 +220,84 @@ async def test_wait_for_selector_maps_to_wait_action() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_take_screenshot_adds_screenshot_format_and_fills_result() -> None:
-    doc = _make_sdk_document(screenshot="data:image/png;base64,abc123")
+@pytest.mark.parametrize("data_uri", [False, True])
+async def test_take_screenshot_adds_screenshot_format_and_fills_result(
+    data_uri: bool, fake_png_bytes: bytes
+) -> None:
+    encoded = base64.b64encode(fake_png_bytes).decode("ascii")
+    screenshot = f"data:image/png;base64,{encoded}" if data_uri else encoded
+    doc = _make_sdk_document(screenshot=screenshot)
     app_class = _make_app_mock(scrape_result=doc)
     with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
         engine = FirecrawlEngine(api_key="fc-test")
         result = await engine.scrape(_TEST_URL, ScrapeOptions(take_screenshot=True))
 
     assert "screenshot" in _scrape_kwargs(app_class).get("formats", [])
-    assert result.screenshot_b64 == "data:image/png;base64,abc123"
+    assert result.screenshot_b64 == encoded
+    assert base64.b64decode(result.screenshot_b64, validate=True) == fake_png_bytes
+
+
+async def test_screenshot_url_is_downloaded_in_library_without_logging_query(
+    fake_png_bytes: bytes, httpx_mock: HTTPXMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    url = "https://cdn.example.com/shot.png?X-Amz-Signature=fixture-signature&Expires=123"
+    target = "https://images.example.com/shot.png?signature=fixture-signature"
+    httpx_mock.add_response(url=url, status_code=302, headers={"location": target})
+    httpx_mock.add_response(
+        url=target, content=fake_png_bytes, headers={"content-type": "image/png"}
+    )
+    app_class = _make_app_mock(_make_sdk_document(screenshot=url))
+    with (
+        caplog.at_level(logging.INFO),
+        patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class),
+    ):
+        result = await FirecrawlEngine(api_key="fc-test").scrape(
+            _TEST_URL, ScrapeOptions(take_screenshot=True)
+        )
+    assert base64.b64decode(result.screenshot_b64, validate=True) == fake_png_bytes
+    assert "fixture-signature" not in caplog.text
+    assert "Expires=123" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "screenshot",
+    ["not-base64", "data:image/png;base64,%%%%", "data:text/plain;base64,YQ==", {"url": "invalid"}],
+)
+async def test_invalid_optional_screenshot_keeps_page_content(screenshot: object) -> None:
+    app_class = _make_app_mock(_make_sdk_document(screenshot=screenshot))
+    with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
+        result = await FirecrawlEngine(api_key="fc-test").scrape(_TEST_URL)
+    assert result.screenshot_b64 is None
+    assert result.html == "<h1>Hello</h1><p>World</p>"
+    assert result.markdown == "# Hello\n\nWorld"
+
+
+@pytest.mark.parametrize("failure", ["http", "timeout", "empty"])
+async def test_screenshot_download_failure_keeps_content(
+    failure: str, httpx_mock: HTTPXMock
+) -> None:
+    url = "https://cdn.example.com/shot.png"
+    if failure == "timeout":
+        httpx_mock.add_exception(httpx.ReadTimeout("fixture timeout"), url=url)
+    else:
+        httpx_mock.add_response(url=url, status_code=403 if failure == "http" else 200, content=b"")
+    app_class = _make_app_mock(_make_sdk_document(screenshot=url))
+    with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
+        result = await FirecrawlEngine(api_key="fc-test").scrape(_TEST_URL)
+    assert result.screenshot_b64 is None
+    assert result.text
+    assert result.html
+
+
+async def test_raw_html_fills_html_when_sdk_html_is_absent() -> None:
+    raw = "<html><h1>Raw page</h1><a href='/about'>About</a></html>"
+    app_class = _make_app_mock(_make_sdk_document(html=None, markdown="", raw_html=raw))
+    with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
+        result = await FirecrawlEngine(api_key="fc-test").scrape(_TEST_URL)
+    assert result.html == raw
+    assert "Raw page" in result.text
+    assert "Raw page" in result.markdown
+    assert result.links == ["https://example.com/about"]
 
 
 # ---------------------------------------------------------------------------

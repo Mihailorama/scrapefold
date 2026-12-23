@@ -1,9 +1,9 @@
-"""Mask API keys that keyed engines pass as query parameters.
+"""Mask API keys in errors and omit URL queries from HTTP request logs.
 
 httpx logs every request at INFO as ``HTTP Request: GET <full url> ...``; for
 Scrapingdog and other vendors that take the key as ``?api_key=...`` that line
-would carry the secret. A filter on the ``httpx`` logger rewrites the rendered
-message with the value masked.
+would carry the secret. A filter on the ``httpx`` logger omits query strings,
+including signed screenshot URL parameters.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import re
 _SECRET_PARAM = re.compile(
     r"(?i)([?&](?:api_key|apikey|api-key|access_key|access_token|token|key)=)[^&\s\"']+"
 )
+_URL_QUERY = re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']*", re.IGNORECASE)
 
 
 def mask_secrets(text: str) -> str:
@@ -24,7 +25,8 @@ def mask_secrets(text: str) -> str:
 class _MaskSecretParams(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        masked = mask_secrets(message)
+        # Screenshot CDN query strings can contain credentials under vendor-specific names.
+        masked = _URL_QUERY.sub(r"\1?[redacted]", mask_secrets(message))
         if masked != message:
             record.msg, record.args = masked, None
         return True

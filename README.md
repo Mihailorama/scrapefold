@@ -462,6 +462,12 @@ as an empty list until expiry. Set `skip_cache=True` to bypass them.
 `from scrapefold import discover_urls` exposes the existing sitemap/robots/BFS discovery
 function. It still discovers same-host, crawlable URLs only, capped by `max_urls`.
 
+Firecrawl's `screenshot_b64` is plain base64, ready for an image consumer. The adapter
+normalizes screenshot URLs, image data URIs and base64 inside the library, preserving
+the image bytes. An unavailable or malformed optional screenshot leaves the field `None`
+and keeps page content. Firecrawl `raw_html` fills `result.html` when native `html` is absent.
+HTTP request logs omit query strings so signed screenshot URLs do not expose credentials.
+
 And `crawl_site()` returns:
 
 ```python
