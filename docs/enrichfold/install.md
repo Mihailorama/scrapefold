@@ -2,7 +2,7 @@
 
 You are an AI agent setting up **enrichfold** for your user. enrichfold is an
 open-source Python library for company and people enrichment. It searches the
-web across 25 search engines and 5 answer engines and keeps the source URL,
+web across 26 search engines and 5 answer engines and keeps the source URL,
 date and confidence behind every result. Follow the steps below in order, then
 report what you installed and verified.
 

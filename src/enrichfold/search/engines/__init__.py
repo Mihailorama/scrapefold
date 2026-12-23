@@ -147,6 +147,11 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             fromlist=["TwinglySearchEngine"],
         ).TwinglySearchEngine
     ),
+    "reddit": lambda: (
+        __import__(
+            "enrichfold.search.engines.reddit", fromlist=["RedditSearchEngine"]
+        ).RedditSearchEngine
+    ),
     "duckduckgo": lambda: (
         __import__(
             "enrichfold.search.engines.duckduckgo", fromlist=["DuckDuckGoSearchEngine"]

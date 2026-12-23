@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Best Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
 <!-- generated meta -->
-<meta name="description" content="Pick the right tool for each job from 49 fetch engines and 25 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta name="description" content="Pick the right tool for each job from 49 fetch engines and 26 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
 <meta property="og:title" content="Best Web Scraping Tools and Search APIs, by Task | Scrapefold">
-<meta property="og:description" content="Pick the right tool for each job from 49 fetch engines and 25 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta property="og:description" content="Pick the right tool for each job from 49 fetch engines and 26 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
 <!-- end meta -->
 <link rel="canonical" href="https://scrapefold.com/tools/"> <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity (canonical loads nothing) -->
 <link rel="icon" href="../assets/favicon.svg">
@@ -276,7 +276,7 @@ function picker(data) {
       $('detail').textContent = (example ? '' : 'Set URL to the target page. This route starts after detection. ') +
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
       if (task === 'Reddit') {
-        $('command').textContent += '\nscrapefold search "site:reddit.com python" --engines duckduckgo --json';
+        $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
         $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
       }
     } else if (task === 'Web search') {
