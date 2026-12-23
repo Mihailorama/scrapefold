@@ -87,7 +87,9 @@ class ScrapeOptions:
 
     take_screenshot: bool = False
     include_links: bool = True
+    """Populate ``ScrapeResult.links`` from page hyperlinks; does not change content."""
     include_external_links: bool = False
+    """Include off-host page hyperlinks in ``links``, without expanding crawl scope."""
 
     main_content: bool = False
     """Extract only the main article body, dropping nav / ads / boilerplate.

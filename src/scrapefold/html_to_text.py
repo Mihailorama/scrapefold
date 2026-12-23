@@ -21,7 +21,7 @@ from __future__ import annotations
 import json as _json
 import logging
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urldefrag, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 from markdownify import markdownify as _markdownify
@@ -81,6 +81,43 @@ def _rewrite_links(soup: BeautifulSoup, base_url: str) -> None:
     for tag in soup.find_all("img", src=True):
         src = tag.get("src", "")
         tag["src"] = _resolve_url(str(src), base_url)
+
+
+def page_links(html: str | None, markdown: str, *, base_url: str) -> list[str]:
+    """Read page hyperlinks without fetching them (SCRAPEFOLD-23)."""
+    if html:
+        soup = _parse_html(html)
+        base = soup.find("base", href=True)
+        if base is not None:
+            try:
+                candidate = urljoin(base_url, str(base["href"]))
+                parsed_base = urlparse(candidate)
+                if parsed_base.scheme in {"http", "https"} and parsed_base.hostname:
+                    base_url = candidate
+            except ValueError:
+                pass
+        hrefs = [str(tag["href"]).strip() for tag in soup.find_all("a", href=True)]
+    else:
+        # shortcut: inline Markdown links only; add references when an engine needs them.
+        source = _MARKDOWN_INLINE_CODE_RE.sub("", _MARKDOWN_FENCE_RE.sub("", markdown))
+        hrefs = [
+            match.group(2).strip().split()[0].strip("<>")
+            for match in _MARKDOWN_LINK_RE.finditer(source)
+            if match.group(2).strip() and source[max(0, match.start() - 1) : match.start()] != "!"
+        ]
+    links: dict[str, None] = {}
+    for href in hrefs:
+        if not href or href.startswith("#"):
+            continue
+        try:
+            link = urldefrag(urljoin(base_url, href)).url
+            parsed = urlparse(link)
+            _ = parsed.port
+            if parsed.scheme in {"http", "https"} and parsed.hostname:
+                links[link] = None
+        except ValueError:
+            continue
+    return list(links)
 
 
 def markdown_to_text(md: str) -> str:
@@ -262,4 +299,5 @@ __all__ = [
     "html_to_text",
     "json_to_scrape_text",
     "markdown_to_text",
+    "page_links",
 ]

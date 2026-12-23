@@ -191,6 +191,7 @@ def _result_from_dict(d: dict[str, Any]) -> ScrapeResult:
         cost_usd=d.get("cost_usd", 0.0),
         meta=d.get("meta", {}),
         failures=d.get("failures", []),
+        links=d.get("links", []),
     )
 
 

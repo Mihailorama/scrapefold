@@ -72,6 +72,13 @@ class ScrapeResult:
     failures: list[str] = field(default_factory=list)
     """Names of engines tried before this one succeeded, with reason."""
 
+    links: list[str] = field(default_factory=list)
+    """Deduplicated absolute HTTP(S) page links in source order (SCRAPEFOLD-23).
+
+    External links require ``include_external_links=True``. ``include_links=False``
+    leaves this empty; neither option changes the crawler's scope.
+    """
+
     @property
     def status_code(self) -> int | None:
         """HTTP status code stored under ``meta["status_code"]`` by the engine."""

@@ -36,6 +36,7 @@ from scrapefold.citations import (
     find_citations,
 )
 from scrapefold.crawler.result import CrawlResult
+from scrapefold.crawler.sitemap import discover_urls
 from scrapefold.diff import (
     ContentDiff,
     SnapshotStore,
@@ -136,6 +137,7 @@ __all__ = [
     "crawl_site_sync",
     "diff_results",
     "diff_text",
+    "discover_urls",
     "extract",
     "extract_into",
     "find_citations",

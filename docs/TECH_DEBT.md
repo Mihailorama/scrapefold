@@ -390,6 +390,17 @@ Recorded so the next reviewer doesn't re-litigate:
 - **Priority:** P3 — the free Meta path works; the engine is inert without
   credentials (`is_available() == False`).
 
+### Page links for downstream crawlers (SCRAPEFOLD-23)
+
+- **Plane:** https://tasks.aiagentlbs.com/sg/browse/SCRAPEFOLD-23/ (source of truth).
+- **2026-12-23:** implemented on a review branch in `result.py`, `engines/base.py`,
+  `html_to_text.py`, `cache.py` and the public exports. Full checks run in CI before
+  acceptance. Not released yet.
+- Links are HTTP(S), absolute and deduplicated, from HTML anchors or inline Markdown.
+  External links are opt-in metadata. Same-host discovery and crawl scope stay unchanged.
+- Older cached records decode with an empty list until refreshed. Markdown reference
+  links are not parsed. Extend the existing helper if an engine needs that format.
+
 ## How to add an item
 
 1. Open a row here with **P-priority**, **where** (file/function), **status**, **fix sketch**, **test**.
