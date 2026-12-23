@@ -193,7 +193,7 @@ const notes = {
   "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
   // SCRAPEFOLD-19 and SCRAPEFOLD-69
   "Russian sites": "Fetch the known article URL directly. Set SCRAPEFOLD_RU_PROXY for a Russian exit. The geo route also supports configured Oxylabs and Bright Data accounts.",
-  "Classifieds": "Fetch the listing URL directly to inspect its current contents. A dedicated Russian classifieds route is coming.",
+  "Classifieds": "Extract item cards from listing pages with the classifieds command. Use SCRAPEFOLD_RU_PROXY for a Russian exit.",
   "Social stats": "Use a profile URL to try social APIs that can return structured counts. The fields depend on the provider."
 };
 const labels = {js_rendering:"JavaScript", stealth:"Stealth", screenshot:"Screenshot", crawl_native:"Native crawl", output_native_markdown:"Native Markdown", site_classified:"Site-specific"};
@@ -275,6 +275,7 @@ function picker(data) {
       for (const names of data.ladders[route]) step(names, data.fetch);
       $('detail').textContent = (example ? '' : 'Set URL to the target page. This route starts after detection. ') +
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
+      if (task === "Classifieds") $("command").textContent = "scrapefold classifieds https://www.avito.ru/moskva/kvartiry/prodam --pages 2 --json";
       if (task === 'Reddit') {
         $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
         $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
