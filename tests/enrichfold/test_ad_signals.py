@@ -20,6 +20,8 @@ INN = "0000000000"
 
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("ADYNTEL_API_KEY", "ADYNTEL_EMAIL", "KEYSSO_TOKEN", "KONTUR_FOCUS_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     file = tmp_path / "env"
     monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", str(file))
     monkeypatch.setenv("ENRICHFOLD_ENV_FILE", str(tmp_path / "absent"))
@@ -60,11 +62,10 @@ def test_adyntel(
     assert next(iter(output.claims)).value == [row]
 
 
-async def test_file_only(
+async def test_refuse_public_file(
     settings: Path, monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     settings.chmod(0o644)
-    monkeypatch.setenv("KEYSSO_TOKEN", "ambient")
     with pytest.raises(ValueError, match="KEYSSO_TOKEN"):
         await KeysSoProvider().ads(keyword="test")
     with pytest.raises(ValueError, match="ADYNTEL"):
@@ -72,6 +73,30 @@ async def test_file_only(
     with pytest.raises(ValueError, match="KONTUR"):
         await KonturFocusProvider().lookup(INN)
     assert not httpx_mock.get_requests()
+
+
+async def test_environment_first(
+    settings: Path, monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    monkeypatch.setenv("ADYNTEL_API_KEY", "ambient")
+    httpx_mock.add_response(
+        match_json={
+            "api_key": "ambient",
+            "email": "demo@example.org",
+            "company_domain": "example.org",
+        },
+        json={"results": []},
+    )
+    await AdyntelProvider("meta").ads(domain="example.org")
+    settings.unlink()
+    monkeypatch.setenv("KEYSSO_TOKEN", "ambient")
+    httpx_mock.add_response(match_headers={"X-Keyso-TOKEN": "ambient"}, json={"ads": []})
+    await KeysSoProvider().ads(keyword="test")
+    monkeypatch.setenv("KONTUR_FOCUS_API_KEY", "ambient")
+    httpx_mock.add_response(
+        url=f"https://focus-api.kontur.ru/api3/req?inn={INN}&key=ambient", json=[]
+    )
+    await KonturFocusProvider().lookup(INN)
 
 
 async def test_keys_reports(settings: Path, httpx_mock: HTTPXMock) -> None:
@@ -186,9 +211,9 @@ async def test_live_ads(provider: KeysSoProvider | AdyntelProvider) -> None:
 @pytest.mark.paid
 @pytest.mark.skip(reason="Requires explicit approval and an authorized lookup INN")
 async def test_live_company() -> None:
-    from enrichfold.config import file_settings
+    from enrichfold.config import setting
 
-    result = await company_card(file_settings()["ENRICHFOLD_TEST_INN"])
+    result = await company_card(setting("ENRICHFOLD_TEST_INN"))
     assert any(c.field == "name" for c in result.claims)
 
 

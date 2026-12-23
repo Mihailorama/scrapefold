@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from .config import file_settings
+from .config import setting
 from .models import Claim, Entity, Evidence
 from .research import ProviderOutput
 
@@ -63,10 +63,11 @@ class AdyntelProvider:
         )
         if self.platform not in endpoints:
             raise ValueError("Unsupported Adyntel platform for this query")
-        settings = file_settings()
-        key, email = settings.get("ADYNTEL_API_KEY"), settings.get("ADYNTEL_EMAIL")
+        key, email = setting("ADYNTEL_API_KEY"), setting("ADYNTEL_EMAIL")
         if not key or not email:
-            raise ValueError("Configure ADYNTEL_API_KEY and ADYNTEL_EMAIL in the private env file")
+            raise ValueError(
+                "Configure ADYNTEL_API_KEY and ADYNTEL_EMAIL in the environment or private env file"
+            )
         async with httpx.AsyncClient(timeout=60) as client:
             response = await client.post(
                 "https://api.adyntel.com/" + endpoints[self.platform],
@@ -98,9 +99,9 @@ class KeysSoProvider:
         self.base = base
 
     async def _report(self, path: str, **params: str) -> dict[str, Any]:
-        token = file_settings().get("KEYSSO_TOKEN")
+        token = setting("KEYSSO_TOKEN")
         if not token:
-            raise ValueError("Configure KEYSSO_TOKEN in the private env file")
+            raise ValueError("Configure KEYSSO_TOKEN in the environment or private env file")
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.get(
                 "https://api.keys.so/" + path, params=params, headers={"X-Keyso-TOKEN": token}

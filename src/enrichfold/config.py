@@ -60,12 +60,16 @@ def _paths() -> list[Path]:
     return list(dict.fromkeys([Path(primary).expanduser(), env_file_path()]))
 
 
-def file_settings() -> dict[str, str]:
-    """Read only private files, without importing process credentials or exporting secrets."""
+def setting(name: str) -> str:
+    """Resolve one setting without exporting file credentials."""
+    if name in os.environ:
+        return os.environ[name]
     settings: dict[str, str] = {}
     for path in _paths():
         _read_file(path, settings)
-    return settings
+        if name in settings:
+            return settings[name]
+    return ""
 
 
 def load_env_files(path: str | os.PathLike[str] | None = None) -> list[EnvFileStatus]:

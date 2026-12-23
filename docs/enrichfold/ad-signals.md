@@ -13,11 +13,11 @@ marking identifies it. A domain alone cannot establish the advertiser's INN.
 | [Rusprofile](https://www.rusprofile.ru/sources) | Public company page including visible OKVED, director, headcount and revenue | No account for the public adapter. Masked fields stay missing. |
 | [Kontur.Focus](https://focus.kontur.ru/site/api) | API 3.0 `req` for missing registration details or director | Optional API subscription and `KONTUR_FOCUS_API_KEY` |
 
-Put only the settings you need in `~/.config/scrapefold/env` as
-`NAME=value`, with mode `0600`. Missing settings fall back to
-`~/.config/enrichfold/env`. Override the locations with
-`SCRAPEFOLD_ENV_FILE` or `ENRICHFOLD_ENV_FILE`. These adapters read credentials
-only from private files. Files accessible to group or others are ignored.
+Each setting comes from the process environment first. Missing values fall
+back to `~/.config/scrapefold/env`, then `~/.config/enrichfold/env`. Override
+these paths with `SCRAPEFOLD_ENV_FILE` or `ENRICHFOLD_ENV_FILE`. Use
+`NAME=value` lines and mode `0600`. Files accessible to group or others
+are ignored. The adapters do not export file credentials into the process.
 
 ## From a keyword or domain to an advertiser and company card
 

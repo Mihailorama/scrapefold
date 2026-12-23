@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .config import file_settings
+from .config import setting
 from .models import Claim, Entity, Evidence
 from .research import ProviderOutput
 
@@ -145,9 +145,11 @@ class KonturFocusProvider(_CompanyProvider):
 
     async def lookup(self, inn: str) -> list[Claim]:
         _validate(inn)
-        key = file_settings().get("KONTUR_FOCUS_API_KEY")
+        key = setting("KONTUR_FOCUS_API_KEY")
         if not key:
-            raise ValueError("Configure KONTUR_FOCUS_API_KEY in the private env file")
+            raise ValueError(
+                "Configure KONTUR_FOCUS_API_KEY in the environment or private env file"
+            )
         url = "https://focus-api.kontur.ru/api3/req"
         request = httpx.Request(
             "GET",
@@ -187,7 +189,7 @@ async def company_card(inn: str) -> ProviderOutput:
     providers: list[_CompanyProvider] = [EgrulProvider(), RusprofileProvider()]
     claims: dict[str, Claim] = {}
     errors = {}
-    if file_settings().get("KONTUR_FOCUS_API_KEY"):
+    if setting("KONTUR_FOCUS_API_KEY"):
         providers.append(KonturFocusProvider())
     for provider in providers:
         if claims.keys() >= _FIELDS:
