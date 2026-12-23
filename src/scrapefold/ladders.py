@@ -26,7 +26,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
 from scrapefold.engines.base import BillingUnit
@@ -411,6 +411,36 @@ _GENERAL_LADDER: Ladder = (
 )
 
 
+def step_engines(step: LadderStep) -> tuple[str, ...]:
+    """Return the engine name(s) referenced by a step."""
+    if isinstance(step, SequentialStep):
+        return (step.engine,)
+    return step.engines
+
+
+def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
+    """Flatten a ladder into the ordered tuple of engine names — for docs/CLI."""
+    out: list[str] = []
+    for step in ladder:
+        out.extend(step_engines(step))
+    return tuple(out)
+
+
+def _with_general_fallbacks(first: Ladder) -> Ladder:
+    """Keep general engines after the regional ones without retrying paid providers."""
+    tried = set(flatten_ladder(first))
+    steps = list(first)
+    for step in _GENERAL_LADDER:
+        if isinstance(step, SequentialStep):
+            if step.engine not in tried:
+                steps.append(step)
+        else:
+            remaining = tuple(name for name in step.engines if name not in tried)
+            if remaining:
+                steps.append(replace(step, engines=remaining))
+    return tuple(steps)
+
+
 LADDERS: dict[SiteClass, Ladder] = {
     # LinkedIn — keyless public JSON-LD, then Keenable, then vendor endpoints; never plain HTTP.
     "linkedin_profile": (
@@ -600,12 +630,14 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("firecrawl", cost=_MED),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
-    "geofenced": (
-        _seq("requests", max_timeout_s=_BROWSER_CAP_S),
-        _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
-        _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
-        _seq("oxylabs", cost=_HIGH),
-        _seq("brightdata_unlocker_sync", cost=_HIGH),
+    "geofenced": _with_general_fallbacks(
+        (
+            _seq("requests", max_timeout_s=_BROWSER_CAP_S),
+            _seq("impersonate", max_timeout_s=_BROWSER_CAP_S),
+            _seq("scrapling_stealth", max_timeout_s=_BROWSER_CAP_S),
+            _seq("oxylabs", cost=_HIGH),
+            _seq("brightdata_unlocker_sync", cost=_HIGH),
+        )
     ),
     "russian_social": (
         # my.mail.ru and other RU social — Russian anti-bot needs a stealth
@@ -709,21 +741,6 @@ def get_ladder(site_class: SiteClass | str) -> Ladder:
     Falls back to the general ladder for unknown classes.
     """
     return LADDERS.get(site_class, _GENERAL_LADDER)  # type: ignore[arg-type]
-
-
-def step_engines(step: LadderStep) -> tuple[str, ...]:
-    """Return the engine name(s) referenced by a step."""
-    if isinstance(step, SequentialStep):
-        return (step.engine,)
-    return step.engines
-
-
-def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
-    """Flatten a ladder into the ordered tuple of engine names — for docs/CLI."""
-    out: list[str] = []
-    for step in ladder:
-        out.extend(step_engines(step))
-    return tuple(out)
 
 
 # ---------------------------------------------------------------------------

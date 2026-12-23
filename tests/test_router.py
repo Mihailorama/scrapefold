@@ -2602,3 +2602,23 @@ async def test_geo_connect_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(_REGISTRY, "impersonate", lambda: _stub_engine("impersonate"))
     result = await scrapefold.scrape("https://example.com/", ScrapeOptions(country="ru"))
     assert "reclassified:static_general->geofenced" in result.failures
+
+
+@pytest.mark.parametrize("fallback", ["firecrawl", "jina"])
+async def test_ru_general_fallback(monkeypatch: pytest.MonkeyPatch, fallback: str) -> None:
+    from scrapefold.ladders import classify_url, flatten_ladder
+
+    url = "https://example.ru/"
+    engines = flatten_ladder(LADDERS[classify_url(url)])
+    assert set(flatten_ladder(LADDERS["static_general"])) <= set(engines)
+    assert engines.index("brightdata_unlocker_sync") < engines.index(fallback)
+    assert len(engines) == len(set(engines))
+    for name in engines:
+        stub = _stub_engine(
+            name,
+            "good" if name == fallback else "empty",
+            requires_api_key=name not in ("requests", fallback),
+        )
+        monkeypatch.setitem(_REGISTRY, name, lambda stub=stub: stub)
+    result = await scrapefold.scrape(url)
+    assert result.engine == fallback

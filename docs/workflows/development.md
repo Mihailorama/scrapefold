@@ -136,7 +136,8 @@ proxy, local engines use their normal connection. An RU exit is not guaranteed.
 The geofenced ladder tries HTTP, impersonate and Scrapling Stealth before
 Oxylabs (`OXYLABS_USERNAME`, `OXYLABS_PASSWORD`) and Bright Data
 (`BRIGHTDATA_API_KEY`, optional `BRIGHTDATA_UNLOCKER_ZONE`). These last
-two use their own exits and the requested country. Set
+two use their own exits and the requested country. Remaining general engines
+follow within the same walk budget. Set
 `ScrapeOptions(extra={"max_cost_usd": 0})` to disallow paid attempts.
 
 For other domains, pass `ScrapeOptions(country="ru")` to request the same

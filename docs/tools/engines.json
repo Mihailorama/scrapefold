@@ -981,6 +981,23 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "lightpanda"
+      ],
+      [
+        "obscura"
+      ],
+      [
+        "cloakbrowser"
+      ],
+      [
+        "firecrawl",
+        "flowda",
+        "scrapingbee",
+        "scrapingdog",
+        "cloudflare",
+        "jina"
       ]
     ],
     "russian_social": [
