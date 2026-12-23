@@ -41,9 +41,12 @@ etc. via ``opts.extra`` to reproduce the rest.
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 from typing import Any
+
+import httpx
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
 from scrapefold.html_to_text import html_to_both, html_to_text
@@ -58,6 +61,31 @@ _DEFAULT_OPTS = ScrapeOptions()
 # Exposed at module scope so tests can monkeypatch it:
 #   patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", ...)
 AsyncFirecrawlApp: Any = None
+
+
+async def _screenshot_base64(value: str | None, timeout_s: int) -> str | None:
+    """Normalize Firecrawl's screenshot payload without changing image bytes (SCRAPEFOLD-75)."""
+    if not value:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Screenshot must be a string")
+    value = value.strip()
+    if value.lower().startswith(("https://", "http://")):
+        async with httpx.AsyncClient(timeout=timeout_s, follow_redirects=True) as client:
+            response = await client.get(value)
+            response.raise_for_status()
+            content = response.content
+    else:
+        if value.lower().startswith("data:"):
+            header, _, value = value.partition(",")
+            if not header.lower().startswith("data:image/") or not header.lower().endswith(
+                ";base64"
+            ):
+                raise ValueError("Screenshot must be a base64 image data URI")
+        content = base64.b64decode("".join(value.split()), validate=True)
+    if not content:
+        raise ValueError("Screenshot is empty")
+    return base64.b64encode(content).decode("ascii")
 
 
 def _load_sdk() -> Any:
@@ -151,9 +179,9 @@ class FirecrawlEngine(ScrapeEngine):
     The SDK (firecrawl-py) is lazy-imported so that importing scrapefold
     doesn't require it to be installed.
 
-    ``screenshot_b64`` is populated with whatever the SDK returns in
-    ``Document.screenshot`` — the Firecrawl API returns a base64 data-URI
-    (``data:image/png;base64,...``) for the screenshot field.
+    ``screenshot_b64`` contains plain base64, normalized from a screenshot URL,
+    image data URI or base64 payload. An invalid optional screenshot keeps the
+    page content and leaves this field empty. ``raw_html`` fills missing ``html``.
     """
 
     NAME = "firecrawl"
@@ -230,7 +258,7 @@ class FirecrawlEngine(ScrapeEngine):
 
         # --- Text / markdown ---
         markdown = doc.markdown or ""
-        html = doc.html or None
+        html = doc.html or getattr(doc, "raw_html", None) or None
 
         if markdown and html:
             text, _ = html_to_both(html, base_url=url)
@@ -244,7 +272,14 @@ class FirecrawlEngine(ScrapeEngine):
             text = markdown
 
         # --- Screenshot ---
-        screenshot_b64: str | None = doc.screenshot or None
+        try:
+            screenshot_b64 = await _screenshot_base64(doc.screenshot, opts.timeout_s)
+        except (ValueError, httpx.HTTPError) as exc:
+            logger.warning(
+                "firecrawl screenshot normalization failed (%s); keeping content",
+                type(exc).__name__,
+            )
+            screenshot_b64 = None
 
         # --- Metadata ---
         meta: dict[str, Any] = {}

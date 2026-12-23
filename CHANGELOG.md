@@ -14,6 +14,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Normalize Firecrawl screenshot URLs, image data URIs and base64 into plain `screenshot_b64`, preserve page content if the optional image fails, and use `raw_html` when `html` is absent. HTTP request logs omit signed URL queries (SCRAPEFOLD-75).
+
 - `ask --engine openai` no longer sends `temperature`, which current OpenAI models reject with HTTP 400 (SCRAPEFOLD-67).
 
 ### Changed

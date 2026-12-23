@@ -267,4 +267,5 @@ async def test_api_key_masked_in_httpx_log(
     request_logs = [r.getMessage() for r in caplog.records if r.name == "httpx"]
     assert request_logs, "httpx request line was not logged"
     assert all(_KEY not in line for line in request_logs)
-    assert any("api_key=***" in line for line in request_logs)
+    assert all("api_key=" not in line for line in request_logs)
+    assert any("?[redacted]" in line for line in request_logs)
