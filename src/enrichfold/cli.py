@@ -41,7 +41,11 @@ def _search(args: argparse.Namespace) -> int:
     from enrichfold.mcp_server import _split
     from enrichfold.search import SearchEngineError, SearchOptions, search
 
-    opts = SearchOptions(count=args.count, engines=_split(args.engines))
+    opts = SearchOptions(
+        count=args.count,
+        engines=_split(args.engines),
+        extra={"reddit_subreddit": args.subreddit} if args.subreddit else {},
+    )
     try:
         results = asyncio.run(search(args.query, opts))
     except SearchEngineError as exc:
@@ -192,7 +196,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("search", help="search the web across engines")
     p.add_argument("query")
-    p.add_argument("--engines", help="comma-separated engine names")
+    p.add_argument("--subreddit", "--reddit", help="Search Reddit in a,b or r/a,r/b")
+    p.add_argument("--engines", "--engine", help="comma-separated engine names")
     p.add_argument("--count", type=int, default=10)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_search)

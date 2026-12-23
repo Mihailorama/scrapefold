@@ -31,8 +31,10 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
-# Batch jobs, regional Yandex and paid SproutsData documents require explicit selection.
-_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex", "sproutsdata"})
+# Batch jobs, regional Yandex and paid Reddit and SproutsData searches require explicit selection.
+_NOT_DEFAULT: frozenset[str] = frozenset(
+    {"dataforseo_standard", "serpapi_yandex", "sproutsdata", "reddit"}
+)
 
 
 def _default_engines() -> list[SearchEngine]:
@@ -63,6 +65,10 @@ def _select_engines(opts: SearchOptions) -> list[SearchEngine]:
 async def search(query: str, opts: SearchOptions | None = None) -> list[SearchResult]:
     """Search across multiple engines concurrently and RRF-fuse the results."""
     opts = opts or SearchOptions()
+    if opts.extra.get("reddit_subreddit"):
+        if opts.engines and opts.engines != ("reddit",):
+            raise SearchEngineError("reddit", "Subreddit filters require the reddit engine alone")
+        opts = opts.with_updates(engines=("reddit",))
     engines = _select_engines(opts)
 
     outcomes = await asyncio.gather(
@@ -73,7 +79,7 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
     per_engine: dict[str, list[SearchHit]] = {}
     for engine, outcome in zip(engines, outcomes, strict=True):
         if (
-            engine.NAME == "sproutsdata"
+            engine.NAME in ("reddit", "sproutsdata")
             and len(engines) == 1
             and isinstance(outcome, SearchEngineError)
         ):

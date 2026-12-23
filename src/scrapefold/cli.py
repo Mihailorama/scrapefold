@@ -53,7 +53,12 @@ def _root(
 @app.command()
 def search(
     query: str,
-    engines: str | None = typer.Option(None, help="Comma-separated engine names."),
+    engines: str | None = typer.Option(
+        None, "--engines", "--engine", help="Comma-separated engine names."
+    ),
+    subreddit: str | None = typer.Option(
+        None, "--subreddit", "--reddit", help="Limit Reddit to a,b or r/a,r/b."
+    ),
     count: int = 10,
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
@@ -61,7 +66,11 @@ def search(
     from enrichfold.cli import _search
 
     raise typer.Exit(
-        _search(argparse.Namespace(query=query, engines=engines, count=count, json=json_out))
+        _search(
+            argparse.Namespace(
+                query=query, engines=engines, count=count, json=json_out, subreddit=subreddit
+            )
+        )
     )
 
 
