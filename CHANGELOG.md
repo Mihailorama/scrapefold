@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Add SproutsData company and person lookups with cost receipts and opt-in document search (SCRAPEFOLD-74).
+
 Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1 picks them up with `pip install -U enrichfold` (SCRAPEFOLD-67).
 
 ### Added

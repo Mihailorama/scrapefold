@@ -34,7 +34,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "enrichfold>=0.15.1,<0.16",
+    "enrichfold>=0.15.2,<0.16",
     "httpx>=0.27",
     "tldextract>=5.3",
     "urlextract>=1.8",

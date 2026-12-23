@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "enrichfold"
-version = "0.15.1"
+version = "0.15.2"
 description = "Provider-neutral, provenance-first entity enrichment for people and companies."
 readme = "README.md"
 requires-python = ">=3.10"

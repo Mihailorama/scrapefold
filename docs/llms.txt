@@ -13,7 +13,7 @@
 
 ## Docs
 
-- [Tool picker](https://scrapefold.com/tools/) for 49 fetch and 24 search engines. Use `scrapefold search`, `scrapefold ask` or `scrapefold places`.
+- [Tool picker](https://scrapefold.com/tools/) for 49 fetch and 25 search engines. Use `scrapefold search`, `scrapefold ask` or `scrapefold places`.
 
 - Treg: `TREG_TOKEN` enables `SearchOptions(engines=("treg",))` for web search
   and `ScrapeOptions(engines=("treg",))` for URL extraction. People search and

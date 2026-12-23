@@ -31,9 +31,8 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
-# Never in the default fan-out: a slow batch queue, and SerpApi's Yandex
-# ($9-25 per 1K, Russian results). Both still run when named.
-_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex"})
+# Batch jobs, regional Yandex and paid SproutsData documents require explicit selection.
+_NOT_DEFAULT: frozenset[str] = frozenset({"dataforseo_standard", "serpapi_yandex", "sproutsdata"})
 
 
 def _default_engines() -> list[SearchEngine]:
@@ -73,6 +72,12 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
 
     per_engine: dict[str, list[SearchHit]] = {}
     for engine, outcome in zip(engines, outcomes, strict=True):
+        if (
+            engine.NAME == "sproutsdata"
+            and len(engines) == 1
+            and isinstance(outcome, SearchEngineError)
+        ):
+            raise outcome
         if isinstance(outcome, BaseException):
             logger.warning("search engine %s failed: %s", engine.NAME, outcome)
             continue

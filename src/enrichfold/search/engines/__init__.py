@@ -56,6 +56,11 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             "enrichfold.search.engines.linkup_search", fromlist=["LinkupSearchEngine"]
         ).LinkupSearchEngine
     ),
+    "sproutsdata": lambda: (
+        __import__(
+            "enrichfold.search.engines.sproutsdata", fromlist=["SproutsDataSearchEngine"]
+        ).SproutsDataSearchEngine
+    ),
     "seltz": lambda: (
         __import__(
             "enrichfold.search.engines.seltz_search", fromlist=["SeltzSearchEngine"]
