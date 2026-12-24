@@ -4,22 +4,23 @@ Pure REST, no SDK. Returns Markdown fetched live (a cache hit is reported in met
 On the anti-bot bench of 2026-12-08 it passed 37 of 61 pages alone and 17 that the free
 ladder missed (SCRAPEFOLD-17).
 
-==========================  ==========================  ===================================
+==========================  ==========================  ======================================
 Flowda parameter            Unified option              Notes
-==========================  ==========================  ===================================
+==========================  ==========================  ======================================
 ``url``                     (url)
-``formats``                 —                           always ``["markdown", "html"]``
+``formats``                 —                           always ``["markdown", "raw_html"]``
 ``country``                 ``country``                 two letters
 ``timeout_ms``              ``timeout_s``               whole-call budget
 ``wait_for_ms``             ``wait_ms``                 capped at half of ``timeout_ms``
 ``headers``                 ``custom_headers``          forces a cache bypass at Flowda
 ``advanced_mode``           ``stealth``                 vendor escalation; slower (~27 s)
 anything else               ``extra["flowda_<name>"]``  e.g. ``flowda_max_age_ms=0``
-==========================  ==========================  ===================================
+==========================  ==========================  ======================================
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from typing import Any
@@ -38,7 +39,11 @@ _ENDPOINT = "https://openapi.flowda.ai/v1/extract"
 
 def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     timeout_ms = int(opts.timeout_s * 1000)
-    body: dict[str, Any] = {"url": url, "formats": ["markdown", "html"], "timeout_ms": timeout_ms}
+    body: dict[str, Any] = {
+        "url": url,
+        "formats": ["markdown", "raw_html"],
+        "timeout_ms": timeout_ms,
+    }
     if opts.country:
         body["country"] = opts.country.lower()
     if opts.wait_ms:
@@ -77,15 +82,26 @@ class FlowdaEngine(ScrapeEngine):
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         # Our own timeout is a few seconds longer than the budget Flowda is given.
         async with httpx.AsyncClient(timeout=float(opts.timeout_s) + 5) as client:
-            response = await client.post(
-                _ENDPOINT,
-                json=_adapt(opts, url),
-                headers={"Authorization": f"Bearer {self.api_key}"},
-            )
-        try:
-            payload = response.json()
-        except ValueError:
-            payload = {}
+            for attempt in range(2):
+                response = await client.post(
+                    _ENDPOINT,
+                    json=_adapt(opts, url),
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                )
+                try:
+                    payload = response.json()
+                except ValueError:
+                    payload = {}
+                if (
+                    attempt
+                    or response.status_code != 429
+                    or payload.get("code") not in (13000, 16003)
+                ):
+                    break
+                delay = response.headers.get("Retry-After", "1")
+                if not delay.isdecimal() or int(delay) > 5:
+                    break
+                await asyncio.sleep(int(delay))
         if response.status_code >= 400 or payload.get("code") != 0:
             raise EngineError(
                 engine=self.NAME,
@@ -96,7 +112,7 @@ class FlowdaEngine(ScrapeEngine):
         outputs = data.get("outputs") or {}
         meta = data.get("meta") or {}
         result = meta.get("result") or {}
-        html = outputs.get("html")
+        html = outputs.get("raw_html")
         markdown = outputs.get("markdown") or ""
         text = html_to_both(html, base_url=url)[0] if html else markdown
         return ScrapeResult(
