@@ -39,7 +39,8 @@ htmlcov/
 # Claude Code worktrees + runtime
 .claude/worktrees/
 .claude/scheduled_tasks.lock
-.claude/
+.claude/*
+!.claude/skills/
 
 # Project-specific
 .scrapefold/
