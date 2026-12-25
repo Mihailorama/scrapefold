@@ -109,6 +109,10 @@ scrapefold-mcp = "scrapefold.mcp_server:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/scrapefold"]
 
+[tool.hatch.build.targets.sdist]
+# Agent skill folders hold symlinks outside the repo; they break sdist extraction.
+exclude = [".claude", ".agents"]
+
 [tool.hatch.version]
 path = "src/scrapefold/__init__.py"
 
