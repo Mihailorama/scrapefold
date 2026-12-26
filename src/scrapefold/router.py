@@ -33,6 +33,7 @@ from dataclasses import dataclass, replace
 import httpx
 import tldextract
 
+from scrapefold.crawler.polite import _check_wait
 from scrapefold.detection import is_suspicious, reclassify_from_response
 from scrapefold.engines import get_engine
 from scrapefold.engines.base import (
@@ -339,6 +340,9 @@ async def _attempt_engine(
     total_cost = 0.0
     total_elapsed = 0.0
     rotation = 0
+    provider_retries = 0
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + opts.timeout_s
     while True:
         session = None
         call_opts = opts
@@ -358,16 +362,19 @@ async def _attempt_engine(
             # Hard deadline: not every engine honours timeout_s (a headless
             # browser can hang well past it), and the walk budget depends on it.
             try:
+                timeout = float(call_opts.timeout_s + _DEADLINE_GRACE_S)
+                if provider_retries or canonical in ("keenable", "jina"):
+                    timeout = max(0.0, deadline - loop.time())
                 result = await asyncio.wait_for(
                     engine.scrape(url, call_opts),
                     # Polite queue waits are outside the HTTP request timeout.
-                    None if opts.polite else call_opts.timeout_s + _DEADLINE_GRACE_S,
+                    None if opts.polite else timeout,
                 )
             except TimeoutError as exc:
                 raise EngineError(
                     engine=canonical,
                     message=f"timeout after {call_opts.timeout_s}s",
-                    elapsed_ms=(call_opts.timeout_s + _DEADLINE_GRACE_S) * 1000,
+                    elapsed_ms=int(timeout * 1000),
                     cause=exc,
                 ) from exc
         except (RobotsDisallowed, PoliteWaitTooLong):
@@ -400,6 +407,19 @@ async def _attempt_engine(
             # Credit cost even on error — the paid request was made.
             total_cost += engine_cost
             total_elapsed += float(exc.elapsed_ms)
+            if (
+                exc.status_code in (429, 503)
+                and provider_retries < 2
+                and budget_cost_usd + total_cost + engine_cost <= max_cost_usd
+            ):
+                delay = exc.retry_after_s if exc.retry_after_s is not None else 2**provider_retries
+                _check_wait(delay, opts.polite_max_wait_s)
+                if loop.time() + delay < deadline:
+                    provider_retries += 1
+                    started = loop.time()
+                    await asyncio.sleep(delay)
+                    total_elapsed += (loop.time() - started) * 1000
+                    continue
             if session is not None and proxy_pool is not None:
                 proxy_pool.report(session, blocked=True)
             if (
@@ -426,7 +446,8 @@ async def _attempt_engine(
         total_cost += actual_cost
         total_elapsed += float(result.elapsed_ms)
         is_empty = result.is_empty()
-        is_blocked = is_empty or is_suspicious(result)
+        warning = result.meta.get("target_warning")
+        is_blocked = bool(warning) or is_empty or is_suspicious(result)
         if opts.extra.get("classifieds_listing"):
             from scrapefold.classifieds import parse_listing
 
@@ -449,7 +470,9 @@ async def _attempt_engine(
                 rotation += 1
                 logger.debug("router: rotate exit IP after %s engine=%s", reason, canonical)
                 continue
-            failures.append(f"{canonical}:{reason}")
+            failures.append(
+                f"{canonical}:{reason}:{warning}" if warning else f"{canonical}:{reason}"
+            )
             return _AttemptResult(
                 result=None,
                 keep_walking=True,

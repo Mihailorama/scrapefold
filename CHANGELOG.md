@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Pace Keenable fetches and Jina Reader calls across threads, with optional cross-process coordination via `polite_state_dir` (SCRAPEFOLD-86).
+
 - Share polite fetch deadlines across Unix processes with `polite_state_dir` and reschedule long waits with `polite_max_wait_s` and `PoliteWaitTooLong` (SCRAPEFOLD-85).
 
 - Opt into robots.txt checks, shared per-domain pacing and Retry-After backoff with `ScrapeOptions(polite=True)` for Requests, single-page scrapes and crawls (SCRAPEFOLD-84).
@@ -27,6 +29,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 - Return absolute, deduplicated page links in `ScrapeResult.links`, honor `include_links` / `include_external_links`, preserve links in cache and JSON, and export the existing same-host `discover_urls` function. Returning external links does not expand crawl scope (SCRAPEFOLD-23).
 
 ### Fixed
+
+- Retry provider HTTP 429 and 503 responses twice within the remaining budget. Report Jina target errors and CAPTCHA warnings as failed attempts and continue to the next engine (SCRAPEFOLD-86).
 
 - Skip text and Markdown conversion for `output_format="html"` in Requests and Lightpanda while still detecting blocks and JS shells (SCRAPEFOLD-82).
 - Allow same-host redirects across standard HTTP and HTTPS ports. Report rejected redirect targets in browser engine errors and on `AllEnginesFailed.target` (SCRAPEFOLD-83).

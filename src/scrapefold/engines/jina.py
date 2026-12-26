@@ -11,7 +11,8 @@ ai-utils parity (SCRAPEFOLD-26): ai-utils sends ``GET r.jina.ai/<url>`` with
 only an ``Authorization: Bearer`` header and returns the body as-is; this
 engine's default request is the same. Differences: no ``Authorization`` header
 is sent without a key, redirects are followed,
-the timeout is ``opts.timeout_s`` (ai-utils: 30 s), and a non-200 body is
+the timeout is ``opts.timeout_s`` (ai-utils: 30 s), and HTTP 429/503 raise
+structured provider errors for retry. Other non-200 bodies are
 returned with its ``status_code`` for the router to judge (ai-utils returns
 "Jina failed").
 """
@@ -21,10 +22,12 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 
 import httpx
 
-from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
+from scrapefold.crawler.polite import pace_provider
+from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.html_to_text import html_to_both, markdown_to_text
 from scrapefold.options import ScrapeOptions, strip_extra_prefix
 from scrapefold.result import ScrapeResult
@@ -95,6 +98,9 @@ class JinaEngine(ScrapeEngine):
     """
 
     NAME = "jina"
+    # https://jina.ai/en-US/api-dashboard/rate-limit/ (Reader, standard keys)
+    KEYED_INTERVAL_S = 60 / 500
+    KEYLESS_INTERVAL_S = 60 / 20
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=False,
@@ -111,6 +117,8 @@ class JinaEngine(ScrapeEngine):
     SUPPORTED_OPTIONS = frozenset(
         {
             "language",
+            "polite_state_dir",
+            "polite_max_wait_s",
             "output_format",
             "take_screenshot",
             "custom_headers",
@@ -135,8 +143,17 @@ class JinaEngine(ScrapeEngine):
             timeout=float(opts.timeout_s),
             follow_redirects=True,
         ) as client:
+            keyed = bool(httpx.Headers(headers).get("authorization"))
+            await pace_provider(
+                self.NAME if keyed else "jina-keyless",
+                self.KEYED_INTERVAL_S if keyed else self.KEYLESS_INTERVAL_S,
+                opts,
+            )
             # Do NOT urlencode the target URL — Jina expects it literal in the path
             response = await client.get(_READER_BASE + url, headers=headers)
+
+        if response.status_code in (429, 503):
+            raise EngineError.from_response(self.NAME, response, f"HTTP {response.status_code}")
 
         text_out: str
         markdown_out: str
@@ -171,6 +188,17 @@ class JinaEngine(ScrapeEngine):
             html_out = None
             text_out = markdown_to_text(markdown_out)
 
+        meta: dict[str, object] = {"status_code": response.status_code}
+        if response.status_code == 200:
+            warning = re.search(
+                r"^[ \t]*Warning:\s*(?:Target URL returned error\s+(\d{3})|[^\n]*CAPTCHA)",
+                markdown_out[:2048],
+                re.I | re.M,
+            )
+            if warning:
+                meta["target_warning"] = f"HTTP {warning[1]}" if warning[1] else "CAPTCHA"
+                if warning[1]:
+                    meta["target_status_code"] = int(warning[1])
         return ScrapeResult(
             url=url,
             text=text_out,
@@ -181,7 +209,7 @@ class JinaEngine(ScrapeEngine):
             engine=self.NAME,
             elapsed_ms=0,  # base class fills this in
             cost_usd=0.0,
-            meta={"status_code": response.status_code},
+            meta=meta,
         )
 
 
