@@ -37,7 +37,7 @@ async def _fetch_with_same_host_redirects(
     *,
     scope: dict[str, Any],
     max_hops: int = 5,
-    polite: bool = False,
+    polite: ScrapeOptions | None = None,
 ) -> httpx.Response:
     """Manually follow redirects, rejecting any off-host target.
 
@@ -58,7 +58,7 @@ async def _fetch_with_same_host_redirects(
             if polite:
                 from scrapefold.crawler.polite import polite_get
 
-                resp = await polite_get(client, current, headers)
+                resp = await polite_get(client, current, headers, polite)
             else:
                 resp = await client.get(current, headers=headers)
         except httpx.RemoteProtocolError as exc:
@@ -139,6 +139,8 @@ class RequestsEngine(ScrapeEngine):
         {
             "output_format",
             "polite",
+            "polite_state_dir",
+            "polite_max_wait_s",
             "language",
             "country",
             "user_agent",
@@ -183,7 +185,7 @@ class RequestsEngine(ScrapeEngine):
                 response = await client.get(url, headers=headers)
             else:
                 response = await _fetch_with_same_host_redirects(
-                    client, url, headers, scope=scope, polite=opts.polite
+                    client, url, headers, scope=scope, polite=opts if opts.polite else None
                 )
 
         content_type = response.headers.get("content-type", "")

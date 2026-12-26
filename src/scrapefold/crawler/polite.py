@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
+import os
 import re
 import threading
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TextIO
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -16,7 +21,13 @@ import tldextract
 from scrapefold._host_utils import same_host
 from scrapefold.crawler import sitemap
 from scrapefold.crawler.throttle import AutoThrottle, retry_after
-from scrapefold.engines.base import EngineError, RedirectScopeViolation, RobotsDisallowed
+from scrapefold.engines.base import (
+    EngineError,
+    PoliteWaitTooLong,
+    RedirectScopeViolation,
+    RobotsDisallowed,
+)
+from scrapefold.options import ScrapeOptions
 
 _extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 _ROBOTS_TTL = 86400
@@ -74,6 +85,7 @@ class _Domain:
     tail: Future[None] | None = None
     robots: dict[str, _Rules] = field(default_factory=dict)
     next_at: float = 0
+    pending: int = 0
 
 
 _domains: dict[str, _Domain] = {}
@@ -81,31 +93,113 @@ _guard = threading.Lock()
 _throttle = AutoThrottle(min_delay=_MIN_DELAY)
 
 
-async def _wait(state: _Domain) -> None:
+def _check_wait(seconds: float, limit: float | None) -> None:
+    if limit is not None and seconds > limit:
+        raise PoliteWaitTooLong(seconds, time.time() + seconds)
+
+
+async def _wait(state: _Domain, limit: float | None) -> None:
     remaining = state.next_at - time.monotonic()
     if remaining > 0:
+        _check_wait(remaining, limit)
         await asyncio.sleep(remaining)
 
 
-def _record(
-    state: _Domain, domain: str, started: float, response: httpx.Response | None, delay: float
-) -> None:
-    now = time.monotonic()
-    status = response.status_code if response is not None else None
-    with _guard:
-        _throttle.record(
-            domain, latency_s=now - started, status_code=status, failed=response is None
-        )
-        delay = max(delay, _throttle.delay_for(domain))
-    if response is not None:
-        delay = max(
-            delay, retry_after(response.status_code, response.headers.get("retry-after", ""))
-        )
-    state.next_at = now + delay
+async def _lock(path: Path, state: _Domain, limit: float | None) -> TextIO:
+    try:
+        import fcntl
+    except ImportError:
+        raise EngineError("requests", "shared polite state requires Unix fcntl.flock") from None
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        stream = os.fdopen(fd, "r+", encoding="ascii")
+        try:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                # The holder is fetching. Its next request is at least one interval away.
+                stream.close()
+                _check_wait(_MIN_DELAY, limit)
+                await asyncio.sleep(0.05)
+                continue
+            raw = stream.read()
+            if raw:
+                data = json.loads(raw)
+                remaining = max(data["next_at"], data["retry_at"]) - time.time()
+                if remaining > 0:
+                    state.next_at = max(state.next_at, time.monotonic() + remaining)
+            if state.next_at <= time.monotonic():
+                return stream
+        except BaseException:
+            stream.close()
+            raise
+        # Release before waiting so other processes can inspect the same deadline.
+        stream.close()
+        await _wait(state, limit)
+
+
+@dataclass
+class _Slot:
+    """One HTTP request, including the robots lookup or a redirect hop."""
+
+    state: _Domain
+    domain: str
+    opts: ScrapeOptions
+    delay: float = _MIN_DELAY
+    response: httpx.Response | None = None
+    stream: TextIO | None = None
+
+    async def __aenter__(self) -> _Slot:
+        directory = self.opts.polite_state_dir or os.getenv("SCRAPEFOLD_POLITE_STATE_DIR")
+        if directory:
+            name = hashlib.sha256(self.domain.encode()).hexdigest() + ".json"
+            self.stream = await _lock(
+                Path(directory) / name, self.state, self.opts.polite_max_wait_s
+            )
+        else:
+            await _wait(self.state, self.opts.polite_max_wait_s)
+        self.started = time.monotonic()
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        try:
+            now = time.monotonic()
+            status = self.response.status_code if self.response is not None else None
+            with _guard:
+                _throttle.record(
+                    self.domain,
+                    latency_s=now - self.started,
+                    status_code=status,
+                    failed=self.response is None,
+                )
+                delay = max(self.delay, _throttle.delay_for(self.domain))
+            retry = 0.0
+            if self.response is not None:
+                retry = retry_after(
+                    self.response.status_code, self.response.headers.get("retry-after", "")
+                )
+            self.state.next_at = now + max(delay, retry)
+            if self.stream is not None:
+                wall = time.time()
+                self.stream.seek(0)
+                json.dump(
+                    {"next_at": wall + delay, "retry_at": wall + retry if retry else 0}, self.stream
+                )
+                self.stream.truncate()
+        finally:
+            if self.stream is not None:
+                self.stream.close()
 
 
 async def _rules(
-    client: httpx.AsyncClient, state: _Domain, domain: str, url: str, agent: str
+    client: httpx.AsyncClient,
+    state: _Domain,
+    domain: str,
+    url: str,
+    agent: str,
+    opts: ScrapeOptions,
 ) -> _Rules:
     cached = state.robots.get(url)
     if cached and cached.expires > time.monotonic():
@@ -115,36 +209,33 @@ async def _rules(
         headers["If-None-Match"] = cached.etag
     current = url
     for _ in range(5):
-        await _wait(state)
-        started = time.monotonic()
-        response = await sitemap._fetch(client, current, headers=headers)
-        _record(state, domain, started, response, _MIN_DELAY)
-        if response is None:
-            raise EngineError("requests", "robots.txt unavailable")
-        if not response.has_redirect_location:
-            break
-        target = response.url.join(response.headers["location"])
-        if target.host != response.url.host or not same_host(str(target), url, False):
-            raise RedirectScopeViolation(
-                "requests", f"robots.txt redirect target={target!r}", target=str(target)
-            )
-        current = str(target)
-    else:
-        raise EngineError("requests", "too many robots.txt redirects")
-    if response.status_code == 304 and cached:
-        rules = cached
-        rules.expires = time.monotonic() + _ROBOTS_TTL
-    elif response.status_code == 429 or response.status_code >= 500 or response.is_redirect:
-        raise EngineError("requests", f"robots.txt HTTP {response.status_code}")
-    else:
-        rules = _parse(response)
-        state.robots[url] = rules
-    state.next_at = max(state.next_at, time.monotonic() + rules.delay(agent))
-    return rules
+        async with _Slot(state, domain, opts) as slot:
+            response = slot.response = await sitemap._fetch(client, current, headers=headers)
+            if response is None:
+                raise EngineError("requests", "robots.txt unavailable")
+            if response.has_redirect_location:
+                target = response.url.join(response.headers["location"])
+                if target.host != response.url.host or not same_host(str(target), url, False):
+                    raise RedirectScopeViolation(
+                        "requests", f"robots.txt redirect target={target!r}", target=str(target)
+                    )
+                current = str(target)
+                continue
+            if response.status_code == 304 and cached:
+                rules = cached
+                rules.expires = time.monotonic() + _ROBOTS_TTL
+            elif response.status_code == 429 or response.status_code >= 500 or response.is_redirect:
+                raise EngineError("requests", f"robots.txt HTTP {response.status_code}")
+            else:
+                rules = _parse(response)
+                state.robots[url] = rules
+            slot.delay = rules.delay(agent)
+            return rules
+    raise EngineError("requests", "too many robots.txt redirects")
 
 
 async def polite_get(
-    client: httpx.AsyncClient, url: str, headers: dict[str, str]
+    client: httpx.AsyncClient, url: str, headers: dict[str, str], opts: ScrapeOptions
 ) -> httpx.Response:
     """Serialize a domain across threads without blocking an event loop."""
     page = httpx.URL(url)
@@ -157,28 +248,32 @@ async def polite_get(
     turn: Future[None] = Future()
     with _guard:
         state = _domains.setdefault(domain, _Domain())
+        if state.pending:
+            estimate = max(0, state.next_at - time.monotonic()) + state.pending * _MIN_DELAY
+            _check_wait(estimate, opts.polite_max_wait_s)
+        state.pending += 1
         previous, state.tail = state.tail, turn
+
+    def finish(_: Future[None] | None = None) -> None:
+        with _guard:
+            state.pending -= 1
+        turn.set_result(None)
+
     if previous is not None:
         try:
             await asyncio.shield(asyncio.wrap_future(previous))
         except asyncio.CancelledError:
             # A cancelled waiter must neither release its predecessor nor stall its successor.
-            previous.add_done_callback(lambda _: turn.set_result(None))
+            previous.add_done_callback(finish)
             raise
     try:
-        rules = await _rules(client, state, domain, robots_url, agent)
+        rules = await _rules(client, state, domain, robots_url, agent, opts)
         if url == robots_url:
             return httpx.Response(rules.status, text=rules.text, request=httpx.Request("GET", url))
         if not rules.parser.can_fetch(agent, url):
             raise RobotsDisallowed("requests", f"robots.txt disallows {url}")
-        delay = rules.delay(agent)
-        await _wait(state)
-        started = time.monotonic()
-        response = None
-        try:
-            response = await client.get(url, headers=headers)
-            return response
-        finally:
-            _record(state, domain, started, response, delay)
+        async with _Slot(state, domain, opts, rules.delay(agent)) as slot:
+            slot.response = await client.get(url, headers=headers)
+            return slot.response
     finally:
-        turn.set_result(None)
+        finish()

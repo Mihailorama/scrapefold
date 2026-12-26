@@ -63,6 +63,9 @@ def _canonicalize(obj: Any) -> Any:
 def _canonical_opts(opts: ScrapeOptions) -> str:
     """Produce a stable JSON string for opts. Raises ``ValueError`` on failure."""
     fields = asdict(opts)
+    # Pacing settings do not affect the page content or existing cache keys.
+    fields.pop("polite_state_dir")
+    fields.pop("polite_max_wait_s")
     if not opts.polite:
         fields.pop("polite")  # Keep existing cache keys for ordinary crawls.
     return json.dumps(_canonicalize(fields), sort_keys=True)

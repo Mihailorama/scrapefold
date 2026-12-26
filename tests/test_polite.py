@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import multiprocessing
+import os
+import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from email.utils import formatdate
 from itertools import pairwise
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -17,6 +22,7 @@ from pytest_httpx import HTTPXMock
 from scrapefold import (
     AllEnginesFailed,
     EngineError,
+    PoliteWaitTooLong,
     RedirectScopeViolation,
     RobotsDisallowed,
     ScrapeOptions,
@@ -35,6 +41,7 @@ OPTS = ScrapeOptions(polite=True)
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SCRAPEFOLD_POLITE_STATE_DIR", raising=False)
     monkeypatch.setattr(polite, "_domains", {})
     monkeypatch.setattr(polite, "_throttle", AutoThrottle(min_delay=1))
 
@@ -43,7 +50,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
 def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     delays = []
 
-    async def record(state: polite._Domain) -> None:
+    async def record(state: polite._Domain, limit: float | None) -> None:
         delays.append(max(0, state.next_at - time.monotonic()))
 
     monkeypatch.setattr(polite, "_wait", record)
@@ -278,3 +285,115 @@ async def test_cannot_bypass_with_browser() -> None:
         await scrape(PAGE, OPTS.with_updates(engines=("lightpanda",)))
     with pytest.raises(EngineError, match="requires the requests engine"):
         await get_engine("lightpanda")().scrape(PAGE, OPTS)
+
+
+def _worker(url: str, mode: str) -> tuple[int, list[float]]:
+    """A fresh interpreter with no inherited FIFO, robots cache or clock mocks."""
+    calls = []
+
+    async def send(
+        self: httpx.AsyncClient, request: httpx.Request, **kwargs: object
+    ) -> httpx.Response:
+        assert mode != "check", "a persisted cooldown must prevent even the robots request"
+        calls.append(time.time())
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404, request=request)
+        if mode == "rate":
+            return httpx.Response(429, headers={"Retry-After": "120"}, request=request)
+        return httpx.Response(200, text="ok", request=request)
+
+    opts = OPTS.with_updates(polite_max_wait_s=0 if mode == "check" else None)
+    with patch.object(httpx.AsyncClient, "send", send):
+        asyncio.run(get_engine("requests")().scrape(url, opts))
+    return os.getpid(), calls
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="requires flock")
+def test_shared_domain_paces_processes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SCRAPEFOLD_POLITE_STATE_DIR", str(tmp_path))
+    with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn")) as workers:
+        a = workers.submit(_worker, PAGE, "ok")
+        b = workers.submit(_worker, "https://blog.example.com/news", "ok")
+        first, second = a.result(timeout=30), b.result(timeout=30)
+    assert first[0] != second[0]
+    calls = sorted(first[1] + second[1])
+    assert len(calls) == 4
+    assert all(b - a >= 0.99 for a, b in pairwise(calls))
+    (path,) = tmp_path.iterdir()
+    data = json.loads(path.read_text())
+    assert data["next_at"] >= calls[-1] + 0.99
+    assert data["retry_at"] == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="requires flock")
+def test_retry_after_survives_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SCRAPEFOLD_POLITE_STATE_DIR", str(tmp_path))
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(1, mp_context=context) as writer:
+        _, calls = writer.submit(_worker, PAGE, "rate").result(timeout=30)
+    (path,) = tmp_path.iterdir()
+    data = json.loads(path.read_text())
+    assert data["retry_at"] == pytest.approx(calls[-1] + 120, abs=1)
+    with (
+        ProcessPoolExecutor(1, mp_context=context) as reader,
+        pytest.raises(PoliteWaitTooLong) as caught,
+    ):
+        reader.submit(_worker, PAGE, "check").result(timeout=30)
+    assert 0 < caught.value.wait_s <= 120
+    assert caught.value.retry_at == pytest.approx(data["retry_at"], abs=0.01)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_max_wait_does_not_stall_next_turn(
+    shared: bool, tmp_path: Path, httpx_mock: HTTPXMock
+) -> None:
+    if shared and sys.platform == "win32":
+        pytest.skip("requires flock")
+    opts = OPTS.with_updates(polite_state_dir=tmp_path if shared else None)
+    httpx_mock.add_response(url=ROBOTS, text="User-agent: *\nCrawl-delay: 2")
+    httpx_mock.add_response(url=PAGE, text="ok")
+    with pytest.raises(PoliteWaitTooLong) as caught:
+        await asyncio.wait_for(scrape(PAGE, opts.with_updates(polite_max_wait_s=0.1)), 1.5)
+    error = caught.value
+    assert isinstance(error, EngineError)
+    assert error.wait_s == pytest.approx(2, abs=0.1)
+    assert error.retry_at == pytest.approx(time.time() + 2, abs=0.1)
+    assert len(httpx_mock.get_requests()) == 1
+    assert (await asyncio.wait_for(scrape(PAGE, opts), 5)).text == "ok"
+
+
+async def test_queue_estimate_rejects_before_joining(
+    monkeypatch: pytest.MonkeyPatch, waits: list[float]
+) -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def send(
+        self: httpx.AsyncClient, request: httpx.Request, **kwargs: object
+    ) -> httpx.Response:
+        started.set()
+        await release.wait()
+        return httpx.Response(200, text="ok", request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    first = asyncio.create_task(scrape(PAGE, OPTS))
+    await asyncio.wait_for(started.wait(), 5)
+    try:
+        with pytest.raises(PoliteWaitTooLong) as caught:
+            await asyncio.wait_for(scrape(PAGE, OPTS.with_updates(polite_max_wait_s=0)), 1)
+        assert caught.value.wait_s >= 1
+    finally:
+        release.set()
+        await first
+    assert (await asyncio.wait_for(scrape(PAGE, OPTS), 5)).text == "ok"
+
+
+async def test_fcntl_required_only_for_shared_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, waits: list[float]
+) -> None:
+    monkeypatch.setitem(sys.modules, "fcntl", None)
+    with pytest.raises(AllEnginesFailed, match="Unix fcntl"):
+        await scrape(PAGE, OPTS.with_updates(polite_state_dir=tmp_path))
+    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    httpx_mock.add_response(url=PAGE, text="ok")
+    assert (await scrape(PAGE, OPTS)).text == "ok"

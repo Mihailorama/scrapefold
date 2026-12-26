@@ -14,6 +14,7 @@ is dropped for Jina.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
@@ -153,6 +154,12 @@ class ScrapeOptions:
 
     polite: bool = False
     """Use Requests with per-origin robots rules and process-wide domain pacing."""
+
+    polite_state_dir: str | Path | None = None
+    """Shared Unix pacing directory. Defaults to SCRAPEFOLD_POLITE_STATE_DIR."""
+
+    polite_max_wait_s: float | None = None
+    """Raise PoliteWaitTooLong before a longer polite wait. None allows any wait."""
 
     def with_updates(self, **changes: Any) -> ScrapeOptions:
         """Return a new ScrapeOptions with the given fields updated. Frozen-safe."""

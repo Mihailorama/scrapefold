@@ -45,10 +45,35 @@ wins across the one-second minimum, Crawl-delay, site request rates and
 adaptive backoff. Unsupported Request-rate windows stop the fetch.
 
 Threads and event loops in one process share a queue per registrable domain.
-Separate processes have independent queues. A 429 or 503 delays the next
+By default, separate processes have independent queues. A 429 or 503 delays the next
 request, honoring Retry-After in seconds or HTTP-date form. Queue time is
 outside `timeout_s`. Polite crawls use this same queue for discovery and
 pages, so enabling `autothrottle` as well adds no second delay.
+
+### Sharing pacing and limiting waits
+
+On Unix, point workers at the same local directory with `polite_state_dir`
+or set `SCRAPEFOLD_POLITE_STATE_DIR` as a fallback. This requires
+`fcntl.flock`. Each registrable domain has one locked JSON file with
+`next_at` and `retry_at` as Unix timestamps. Workers share the deadlines
+across restarts and keep their own robots caches.
+
+```python
+from scrapefold import PoliteWaitTooLong, ScrapeOptions, scrape
+
+opts = ScrapeOptions(polite=True, polite_state_dir="./pacing", polite_max_wait_s=5)
+try:
+    result = await scrape(url, opts)
+except PoliteWaitTooLong as exc:
+    print(f"Wait {exc.wait_s:.1f}s or reschedule at Unix time {exc.retry_at}")
+```
+
+`polite_max_wait_s` defaults to `None` (unbounded). Use zero to reject any
+known positive wait. Both direct Requests calls and `scrape()` raise
+`PoliteWaitTooLong`, an `EngineError`, before a known delay exceeds the
+limit. This checks each wait, including a FIFO estimate, crawl delay and
+server cooldown. Network time and additional contention can extend the
+total elapsed time. Both options require `polite=True`.
 
 ## CLI subcommands
 
