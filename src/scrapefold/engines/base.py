@@ -26,6 +26,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
+import httpx
+
 from scrapefold._host_utils import same_host
 from scrapefold._log_redact import mask_secrets
 from scrapefold.html_to_text import page_links
@@ -160,6 +162,8 @@ class ScrapeEngine(ABC):
         except Exception as exc:
             elapsed = int((time.monotonic() - started) * 1000)
             logger.warning("%s failed for %s: %s", self.NAME, url, mask_secrets(str(exc)))
+            if isinstance(exc, httpx.HTTPStatusError):
+                raise EngineError.from_response(self.NAME, exc.response, str(exc), elapsed) from exc
             raise EngineError(self.NAME, str(exc), elapsed) from exc
         elapsed = int((time.monotonic() - started) * 1000)
         # Patch elapsed_ms in case the engine didn't set it
@@ -246,6 +250,25 @@ class EngineError(Exception):
     message: str
     elapsed_ms: int = 0
     cause: BaseException | None = field(default=None, compare=False, repr=False)
+
+    status_code: int | None = field(default=None, kw_only=True)
+    retry_after_s: float | None = field(default=None, kw_only=True)
+
+    @classmethod
+    def from_response(
+        cls, engine: str, response: httpx.Response, message: str, elapsed_ms: int = 0
+    ) -> EngineError:
+        from scrapefold.crawler.throttle import retry_after
+
+        header = response.headers.get("retry-after", "")
+        delay = retry_after(response.status_code, header)
+        return cls(
+            engine,
+            message,
+            elapsed_ms,
+            status_code=response.status_code,
+            retry_after_s=delay if delay or header.strip() == "0" else None,
+        )
 
     def __post_init__(self) -> None:
         # httpx errors quote the request URL, which carries ?apiKey=... for

@@ -22,10 +22,13 @@ the same requests use Keenable's public endpoints with the required app title.
 from __future__ import annotations
 
 import os
+import re
+from dataclasses import replace
 from typing import Any
 
 import httpx
 
+from scrapefold.crawler.polite import pace_provider
 from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.html_to_text import json_to_scrape_text, markdown_to_text
 from scrapefold.options import ScrapeOptions, strip_extra_prefix
@@ -63,6 +66,7 @@ class KeenableEngine(ScrapeEngine):
     """Keenable REST engine; works keyed or via the rate-limited public API."""
 
     NAME = "keenable"
+    FETCH_INTERVAL_S = 1 / 10
     CAPABILITIES = EngineCapabilities(
         estimated_cost_usd=_COST_PER_CALL_USD,
         requires_api_key=False,
@@ -70,7 +74,7 @@ class KeenableEngine(ScrapeEngine):
         free_tier=True,
         avg_response_mb_estimate=0.5,
     )
-    SUPPORTED_OPTIONS = frozenset({"timeout_s", "extra"})
+    SUPPORTED_OPTIONS = frozenset({"timeout_s", "extra", "polite_state_dir", "polite_max_wait_s"})
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None) -> None:
         super().__init__(api_key or os.getenv("KEENABLE_API_KEY"))
@@ -87,6 +91,7 @@ class KeenableEngine(ScrapeEngine):
             base_url=self.base_url, timeout=float(opts.timeout_s)
         ) as client:
             if mode == "fetch":
+                await pace_provider(self.NAME, self.FETCH_INTERVAL_S, opts)
                 response = await client.get(f"/v1/fetch{suffix}", params=payload, headers=headers)
             else:
                 response = await client.post(f"/v1/search{suffix}", json=payload, headers=headers)
@@ -95,8 +100,19 @@ class KeenableEngine(ScrapeEngine):
                     error = response.json()
                 except ValueError:
                     error = {}
-                detail = error.get("message") or error.get("error") or response.text
-                raise EngineError(self.NAME, f"HTTP {response.status_code}: {detail}")
+                detail = (
+                    (error.get("message") or error.get("error") or response.text)
+                    if isinstance(error, dict)
+                    else response.text
+                )
+                exc = EngineError.from_response(
+                    self.NAME, response, f"HTTP {response.status_code}: {detail}"
+                )
+                if response.status_code in (429, 503) and exc.retry_after_s is None:
+                    wait = re.search(r"\((\d+(?:\.\d+)?)s\),?\s*then retry", str(detail), re.I)
+                    if wait:
+                        exc = replace(exc, retry_after_s=float(wait[1]))
+                raise exc
             data = response.json()
 
         if mode == "fetch":

@@ -9,6 +9,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -105,7 +106,9 @@ async def _wait(state: _Domain, limit: float | None) -> None:
         await asyncio.sleep(remaining)
 
 
-async def _lock(path: Path, state: _Domain, limit: float | None) -> TextIO:
+async def _lock(
+    path: Path, state: _Domain, limit: float | None, interval: float = _MIN_DELAY
+) -> TextIO:
     try:
         import fcntl
     except ImportError:
@@ -121,7 +124,7 @@ async def _lock(path: Path, state: _Domain, limit: float | None) -> TextIO:
             except BlockingIOError:
                 # The holder is fetching. Its next request is at least one interval away.
                 stream.close()
-                _check_wait(_MIN_DELAY, limit)
+                _check_wait(interval, limit)
                 await asyncio.sleep(0.05)
                 continue
             raw = stream.read()
@@ -234,23 +237,16 @@ async def _rules(
     raise EngineError("requests", "too many robots.txt redirects")
 
 
-async def polite_get(
-    client: httpx.AsyncClient, url: str, headers: dict[str, str], opts: ScrapeOptions
-) -> httpx.Response:
-    """Serialize a domain across threads without blocking an event loop."""
-    page = httpx.URL(url)
-    robots_url = str(
-        page.copy_with(path="/robots.txt", query=None, fragment=None, username="", password="")
-    )
-    agent = httpx.Headers(headers)["user-agent"]
-    domain = _domain(page.host)
+async def _turn(
+    domain: str, limit: float | None, interval: float
+) -> tuple[_Domain, Callable[[], None]]:
     # A thread-safe future per turn keeps FIFO order across independent loops.
     turn: Future[None] = Future()
     with _guard:
         state = _domains.setdefault(domain, _Domain())
         if state.pending:
-            estimate = max(0, state.next_at - time.monotonic()) + state.pending * _MIN_DELAY
-            _check_wait(estimate, opts.polite_max_wait_s)
+            estimate = max(0, state.next_at - time.monotonic()) + state.pending * interval
+            _check_wait(estimate, limit)
         state.pending += 1
         previous, state.tail = state.tail, turn
 
@@ -266,6 +262,39 @@ async def polite_get(
             # A cancelled waiter must neither release its predecessor nor stall its successor.
             previous.add_done_callback(finish)
             raise
+    return state, finish
+
+
+async def pace_provider(name: str, interval: float, opts: ScrapeOptions) -> None:
+    """Space request starts. Release the turn before waiting for the response."""
+    bucket = f"provider:{name}"
+    state, finish = await _turn(bucket, opts.polite_max_wait_s, interval)
+    try:
+        directory = opts.polite_state_dir or os.getenv("SCRAPEFOLD_POLITE_STATE_DIR")
+        if directory:
+            path = Path(directory) / (hashlib.sha256(bucket.encode()).hexdigest() + ".json")
+            with await _lock(path, state, opts.polite_max_wait_s, interval) as stream:
+                stream.seek(0)
+                json.dump({"next_at": time.time() + interval, "retry_at": 0}, stream)
+                stream.truncate()
+        else:
+            await _wait(state, opts.polite_max_wait_s)
+        state.next_at = time.monotonic() + interval
+    finally:
+        finish()
+
+
+async def polite_get(
+    client: httpx.AsyncClient, url: str, headers: dict[str, str], opts: ScrapeOptions
+) -> httpx.Response:
+    """Serialize a domain across threads without blocking an event loop."""
+    page = httpx.URL(url)
+    robots_url = str(
+        page.copy_with(path="/robots.txt", query=None, fragment=None, username="", password="")
+    )
+    agent = httpx.Headers(headers)["user-agent"]
+    domain = _domain(page.host)
+    state, finish = await _turn(domain, opts.polite_max_wait_s, _MIN_DELAY)
     try:
         rules = await _rules(client, state, domain, robots_url, agent, opts)
         if url == robots_url:
