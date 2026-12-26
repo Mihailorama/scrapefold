@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from scrapefold.detection import is_suspicious, reclassify_from_response
@@ -36,6 +38,13 @@ def _result(
 
 
 class TestIsSuspiciousClean:
+    def test_screenshot_only(self) -> None:
+        shot = replace(_result(), screenshot_b64="aW1hZ2U=")
+        assert not shot.is_empty()
+        assert not is_suspicious(shot)
+        for status in (202, 403, 500):
+            assert is_suspicious(replace(shot, meta={"status_code": status}))
+
     def test_rich_text_is_not_suspicious(self) -> None:
         result = _result(text="A" * 300)
         assert is_suspicious(result) is False

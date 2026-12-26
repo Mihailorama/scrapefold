@@ -7,7 +7,9 @@ calls are made. Follows the offline-by-default golden rule.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -136,6 +138,22 @@ async def test_router_returns_first_good_result(
     assert result.engine == "stub_good"
     assert result.text == _GOOD_TEXT
     assert result.url == "https://example.com/"
+
+
+def test_router_accepts_screenshot_only_unless_status_failed(
+    stub_registry: dict[str, type[ScrapeEngine]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "https://example.com/"
+    opts = ScrapeOptions(engines=("stub_good",), take_screenshot=True)
+    shot = replace(_empty_result("stub_good", url), screenshot_b64="aW1hZ2U=")
+    fetch = AsyncMock(side_effect=[shot, replace(shot, meta={"status_code": 403})])
+    monkeypatch.setattr(stub_registry["stub_good"], "_fetch", fetch)
+
+    assert scrapefold.scrape_sync(url, opts).screenshot_b64 == shot.screenshot_b64
+    with pytest.raises(AllEnginesFailed) as exc:
+        scrapefold.scrape_sync(url, opts)
+    assert exc.value.failures == ["stub_good:suspicious"]
+    assert exc.value.attempts[0].status_code == 403
 
 
 # ---------------------------------------------------------------------------

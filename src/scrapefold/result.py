@@ -104,6 +104,7 @@ class ScrapeResult:
             and not self.markdown.strip()
             and not self.html
             and self.json is None
+            and not self.screenshot_b64
         )
 
     def get_format(self, fmt: str) -> Any:
