@@ -30,6 +30,7 @@ from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
 from scrapefold.engines.base import BillingUnit
+from scrapefold.result import ScrapeAttempt
 
 logger = logging.getLogger(__name__)
 
@@ -175,10 +176,18 @@ class AllEnginesFailed(Exception):  # noqa: N818
     the walk, ``target`` holds the rejected URL.
     """
 
-    def __init__(self, url: str, failures: list[str], *, target: str | None = None) -> None:
+    def __init__(
+        self,
+        url: str,
+        failures: list[str],
+        *,
+        target: str | None = None,
+        attempts: list[ScrapeAttempt] | None = None,
+    ) -> None:
         self.url = url
         self.target = target
         self.failures = list(failures)
+        self.attempts = list(attempts or [])
         super().__init__(f"all engines failed for {url}: {self.failures}")
 
 

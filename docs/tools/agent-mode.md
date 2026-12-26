@@ -16,23 +16,45 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 ## Polite Python fetches
 
 Pass `ScrapeOptions(polite=True)` to `scrape()`, `crawl_site()` or
-`get_engine("requests")().scrape()`. The default is off. Polite mode uses
-Requests alone so it can check every redirect before following it. If you
-specify `engines`, include `"requests"`.
+`get_engine("requests")().scrape()`. The default is off. With polite mode
+enabled the router always tries Requests first, even if you omit it from
+`engines`. Without explicit fallbacks it uses only Requests.
 
 ```python
 from scrapefold import AllEnginesFailed, RobotsDisallowed, ScrapeOptions, scrape
 
 async def fetch(url):
+    opts = ScrapeOptions(
+        polite=True,
+        engines=("lightpanda", "keenable", "jina"),
+        extra={"jina_keyless": True},
+    )
     try:
-        return await scrape(url, ScrapeOptions(polite=True))
+        return await scrape(url, opts)
     except RobotsDisallowed:
         return None
     except AllEnginesFailed as exc:
         if exc.target:
             print("Redirect requires a separate polite fetch", exc.target)
+        for attempt in exc.attempts:
+            print(attempt.engine, attempt.kind, attempt.status_code, attempt.message)
         raise
 ```
+
+A denied or failed robots check stops the walk. After an allowed Requests
+fetch fails or returns a suspicious page, the router tries the other named
+engines in order. Only the initial Requests engine enforces per-hop robots
+checks and domain pacing. Browser and remote readers control their own
+navigation. Use Requests alone when every redirect needs advance approval.
+
+Set `extra={"jina_keyless": True}` to omit the Authorization header for this
+call, including when `JINA_API_KEY` or `JINAAI_API_KEY` is configured.
+
+`ScrapeResult.attempts` and `AllEnginesFailed.attempts` contain ordered
+`ScrapeAttempt` records for router decisions and engine calls, including a
+successful final attempt. Each has `engine`, `kind`, `status_code` (when
+known) and `message`. The existing `failures` strings remain available.
+Direct engine calls have no router history.
 
 A direct engine call raises `RedirectScopeViolation` with the same `.target`.
 Both entry points raise `RobotsDisallowed` for a forbidden path. Crawls record

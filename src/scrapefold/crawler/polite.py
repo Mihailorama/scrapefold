@@ -22,10 +22,10 @@ from scrapefold._host_utils import same_host
 from scrapefold.crawler import sitemap
 from scrapefold.crawler.throttle import AutoThrottle, retry_after
 from scrapefold.engines.base import (
-    EngineError,
     PoliteWaitTooLong,
     RedirectScopeViolation,
     RobotsDisallowed,
+    RobotsUnavailable,
 )
 from scrapefold.options import ScrapeOptions
 
@@ -67,7 +67,7 @@ def _parse(response: httpx.Response) -> _Rules:
     for value in re.findall(r"^\s*request-rate\s*:\s*([^#\r\n]*)", text, re.I | re.M):
         rate = re.fullmatch(r"([1-9]\d*)\s*/\s*([1-9]\d*)([smhd]?)", value.strip().lower())
         if not rate:
-            raise EngineError("requests", "unsupported robots.txt Request-rate")
+            raise RobotsUnavailable("requests", "unsupported robots.txt Request-rate")
         unit = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[rate[3]]
         interval = max(interval, int(rate[2]) * unit / int(rate[1]))
     return _Rules(
@@ -109,7 +109,9 @@ async def _lock(path: Path, state: _Domain, limit: float | None) -> TextIO:
     try:
         import fcntl
     except ImportError:
-        raise EngineError("requests", "shared polite state requires Unix fcntl.flock") from None
+        raise RobotsUnavailable(
+            "requests", "shared polite state requires Unix fcntl.flock"
+        ) from None
 
     path.parent.mkdir(parents=True, exist_ok=True)
     while True:
@@ -212,7 +214,7 @@ async def _rules(
         async with _Slot(state, domain, opts) as slot:
             response = slot.response = await sitemap._fetch(client, current, headers=headers)
             if response is None:
-                raise EngineError("requests", "robots.txt unavailable")
+                raise RobotsUnavailable("requests", "robots.txt unavailable")
             if response.has_redirect_location:
                 target = response.url.join(response.headers["location"])
                 if target.host != response.url.host or not same_host(str(target), url, False):
@@ -225,13 +227,17 @@ async def _rules(
                 rules = cached
                 rules.expires = time.monotonic() + _ROBOTS_TTL
             elif response.status_code == 429 or response.status_code >= 500 or response.is_redirect:
-                raise EngineError("requests", f"robots.txt HTTP {response.status_code}")
+                raise RobotsUnavailable(
+                    "requests",
+                    f"robots.txt HTTP {response.status_code}",
+                    robots_status=response.status_code,
+                )
             else:
                 rules = _parse(response)
                 state.robots[url] = rules
             slot.delay = rules.delay(agent)
             return rules
-    raise EngineError("requests", "too many robots.txt redirects")
+    raise RobotsUnavailable("requests", "too many robots.txt redirects")
 
 
 async def polite_get(
@@ -267,7 +273,10 @@ async def polite_get(
             previous.add_done_callback(finish)
             raise
     try:
-        rules = await _rules(client, state, domain, robots_url, agent, opts)
+        try:
+            rules = await _rules(client, state, domain, robots_url, agent, opts)
+        except (OSError, ValueError, httpx.HTTPError) as exc:
+            raise RobotsUnavailable("requests", str(exc)) from exc
         if url == robots_url:
             return httpx.Response(rules.status, text=rules.text, request=httpx.Request("GET", url))
         if not rules.parser.can_fetch(agent, url):

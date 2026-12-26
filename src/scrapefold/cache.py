@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from scrapefold.options import ScrapeOptions
-from scrapefold.result import ScrapeResult
+from scrapefold.result import ScrapeAttempt, ScrapeResult
 
 logger = logging.getLogger(__name__)
 
@@ -197,6 +197,7 @@ def _result_from_dict(d: dict[str, Any]) -> ScrapeResult:
         cost_usd=d.get("cost_usd", 0.0),
         meta=d.get("meta", {}),
         failures=d.get("failures", []),
+        attempts=[ScrapeAttempt(**item) for item in d.get("attempts", [])],
         links=d.get("links", []),
     )
 

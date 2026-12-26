@@ -66,7 +66,7 @@ from scrapefold.ladders import (
 )
 from scrapefold.options import ScrapeOptions
 from scrapefold.pool import EnginePool
-from scrapefold.result import ScrapeResult
+from scrapefold.result import ScrapeAttempt, ScrapeResult
 from scrapefold.router import walk as _walk
 from scrapefold.search import (
     SearchEngine,
@@ -116,6 +116,7 @@ __all__ = [
     "RaceStep",
     "RedirectScopeViolation",
     "RobotsDisallowed",
+    "ScrapeAttempt",
     "ScrapeEngine",
     "ScrapeOptions",
     "ScrapeResult",

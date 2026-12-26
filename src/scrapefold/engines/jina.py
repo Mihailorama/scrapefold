@@ -68,6 +68,8 @@ def _adapt_headers(opts: ScrapeOptions, api_key: str | None) -> dict[str, str]:
     # Known jina_* keys map to specific X-* headers; unknown ones use the
     # generic snake-to-kebab transform: jina_foo_bar -> X-Foo-Bar.
     for suffix, value in strip_extra_prefix(opts.extra, "jina_").items():
+        if suffix == "keyless":
+            continue
         full_key = f"jina_{suffix}"
         if full_key in _KNOWN_EXTRA_KEYS:
             headers[_KNOWN_EXTRA_KEYS[full_key]] = (
@@ -81,6 +83,8 @@ def _adapt_headers(opts: ScrapeOptions, api_key: str | None) -> dict[str, str]:
     if opts.custom_headers:
         headers.update(opts.custom_headers)
 
+    if opts.extra.get("jina_keyless"):
+        headers = {k: v for k, v in headers.items() if k.lower() != "authorization"}
     return headers
 
 
