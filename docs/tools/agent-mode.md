@@ -97,6 +97,61 @@ limit. This checks each wait, including a FIFO estimate, crawl delay and
 server cooldown. Network time and additional contention can extend the
 total elapsed time. Both options require `polite=True`.
 
+## Shared S3 page cache
+
+Install `scrapefold[s3]` and configure credentials through the standard AWS
+credential chain. Give the client list access to the index prefix and read
+and write access to the index and pack objects.
+
+```python
+from scrapefold import ScrapeOptions, scrape
+
+cache = {
+    "bucket": "example-bucket",
+    "endpoint_url": "https://storage.example",  # omit for AWS
+    "prefix": "pages/",
+    "index_refresh_s": 60,
+    "index_dir": None,  # optional local directory for sidecars
+    "max_age_s": None,
+    "pack_size_bytes": 16 * 1024 * 1024,
+    "flush_interval_s": 60,
+    "shutdown_timeout_s": 3,
+}
+result = await scrape("https://example.org/page", ScrapeOptions(extra={"s3_cache": cache}))
+```
+
+Only `bucket` is required. The example shows the default thresholds.
+A background thread starts at cache creation and refreshes the index every
+`index_refresh_s` seconds. Set this to zero to request a refresh on each lookup.
+The thread lists only `<prefix>/index/` and downloads up to four sidecars at
+once. Lookups use the entries already loaded. A cold lookup can miss and
+fetch the site while the index loads.
+
+Set `index_dir` to a private local directory to reuse sidecars across restarts.
+The thread loads local entries first, then downloads only unseen sidecars.
+Local files contain URLs and are grouped by endpoint, bucket and prefix.
+
+The newest fetch wins for the requested or final URL. A hit reads one gzip
+member by byte range and retains the original engine, status and elapsed time.
+Look for `result.meta["cached"]`, `result.meta["fetched_at"]` (Unix seconds)
+and `result.meta["final_url"]`. Set `max_age_s` in seconds to limit reuse.
+`None` accepts any age. Read errors log a warning and fall back to the router.
+
+Use a separate prefix for each trust boundary. Keys ignore engines, headers,
+cookies and output options. They lowercase the scheme and host, drop fragments
+and retain queries. URLs and page contents can contain private data. Use
+`skip_cache=True` to bypass reads and writes for sensitive requests.
+The existing `cache_dir` disk cache is independent.
+
+A background thread uploads accepted pages to `<prefix>/packs/` at the
+compressed size or time threshold, then publishes the index. Visibility can
+take a flush interval plus a refresh interval. Capacity and throttling errors
+get up to ten attempts with exponential delays capped at 120 seconds. A full
+queue drops new pages with a warning. Normal exit interrupts retry delays and
+allows up to `shutdown_timeout_s` seconds for pending uploads across all packs
+in the cache. Unfinished writes are logged and abandoned at the deadline.
+A hard kill can lose pending pages.
+
 ## CLI subcommands
 
 Install once with `uv tool install "scrapefold[firecrawl,apify,mcp]"`. Keys come from the

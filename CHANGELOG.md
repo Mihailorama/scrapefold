@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Share accepted pages across processes with the optional `scrapefold[s3]` cache, background pack uploads and byte-range reads (SCRAPEFOLD-88).
+
 - Pace Keenable fetches and Jina Reader calls across threads, with optional cross-process coordination via `polite_state_dir` (SCRAPEFOLD-86).
 
 - Share polite fetch deadlines across Unix processes with `polite_state_dir` and reschedule long waits with `polite_max_wait_s` and `PoliteWaitTooLong` (SCRAPEFOLD-85).
