@@ -291,6 +291,13 @@ class PoliteWaitTooLong(EngineError):  # noqa: N818
         return type(self), (self.wait_s, self.retry_at)
 
 
+@dataclass(frozen=True)
+class RobotsUnavailable(EngineError):  # noqa: N818
+    """A robots check failed before the router could authorize any reader."""
+
+    robots_status: int | None = None
+
+
 class RobotsDisallowed(EngineError):  # noqa: N818
     """robots.txt forbids the requested URL. No page request was sent."""
 

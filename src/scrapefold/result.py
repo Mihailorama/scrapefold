@@ -7,6 +7,16 @@ from typing import Any
 
 
 @dataclass(frozen=True)
+class ScrapeAttempt:
+    """One engine outcome in router order, including retries and the winner."""
+
+    engine: str
+    kind: str
+    status_code: int | None = None
+    message: str = ""
+
+
+@dataclass(frozen=True)
 class ScrapeResult:
     """Outcome of a single scrape call.
 
@@ -79,6 +89,9 @@ class ScrapeResult:
     leaves this empty; neither option changes the crawler's scope.
     """
 
+    attempts: list[ScrapeAttempt] = field(default_factory=list)
+    """Structured router outcomes. Direct engine calls leave this empty."""
+
     @property
     def status_code(self) -> int | None:
         """HTTP status code stored under ``meta["status_code"]`` by the engine."""
@@ -109,4 +122,4 @@ class ScrapeResult:
         raise ValueError(f"unknown format {fmt!r}; expected one of text|markdown|html|json")
 
 
-__all__ = ["ScrapeResult"]
+__all__ = ["ScrapeAttempt", "ScrapeResult"]

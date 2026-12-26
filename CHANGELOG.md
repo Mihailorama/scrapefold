@@ -22,6 +22,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Add Monid catalog discovery, price checks, run polling and opt-in Reddit search with comments (SCRAPEFOLD-77).
 - Add SproutsData company and person lookups with cost receipts and opt-in document search (SCRAPEFOLD-74).
 
+- Allow explicitly named readers after polite Requests, expose structured router attempts alongside failure strings and support per-call keyless Jina with `extra={"jina_keyless": True}` (SCRAPEFOLD-87).
+
 Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1 picks them up with `pip install -U enrichfold` (SCRAPEFOLD-67).
 
 ### Added

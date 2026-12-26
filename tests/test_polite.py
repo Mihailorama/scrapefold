@@ -281,8 +281,6 @@ async def test_crawl_reuses_robots_for_sitemap(
 
 
 async def test_cannot_bypass_with_browser() -> None:
-    with pytest.raises(ValueError, match="requires the requests engine"):
-        await scrape(PAGE, OPTS.with_updates(engines=("lightpanda",)))
     with pytest.raises(EngineError, match="requires the requests engine"):
         await get_engine("lightpanda")().scrape(PAGE, OPTS)
 
@@ -397,3 +395,81 @@ async def test_fcntl_required_only_for_shared_state(
     httpx_mock.add_response(url=ROBOTS, status_code=404)
     httpx_mock.add_response(url=PAGE, text="ok")
     assert (await scrape(PAGE, OPTS)).text == "ok"
+
+
+async def test_named_readers_after_polite_requests(
+    httpx_mock: HTTPXMock, waits: list[float], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from scrapefold import ScrapeAttempt
+    from scrapefold.cache import Cache
+    from scrapefold.engines.lightpanda import LightpandaEngine
+
+    async def fail(self: LightpandaEngine, url: str, opts: ScrapeOptions) -> None:
+        assert not opts.polite
+        raise EngineError("lightpanda", "timed out")
+
+    monkeypatch.setattr(LightpandaEngine, "is_available", lambda self: True)
+    monkeypatch.setattr(LightpandaEngine, "_fetch", fail)
+    monkeypatch.delenv("KEENABLE_API_URL", raising=False)
+    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    httpx_mock.add_response(url=PAGE, status_code=403, text="Access denied")
+    httpx_mock.add_response(json={"content": "article"})
+    result = await scrape(
+        PAGE, OPTS.with_updates(engines=("lightpanda", "requests", "keenable", "jina"))
+    )
+    assert result.engine == "keenable"
+    assert result.failures == ["requests:suspicious", "lightpanda:error:timed out"]
+    assert result.attempts == [
+        ScrapeAttempt("requests", "suspicious", 403),
+        ScrapeAttempt("lightpanda", "error", message="timed out"),
+        ScrapeAttempt("keenable", "success", 200),
+    ]
+    cache = Cache(tmp_path)
+    await cache.set("article", result)
+    cached = await cache.get("article")
+    assert cached and cached.attempts == result.attempts
+
+
+async def test_readers_never_bypass_disallow(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=ROBOTS, text="User-agent: *\nDisallow: /news")
+    with pytest.raises(RobotsDisallowed):
+        await scrape(PAGE, OPTS.with_updates(engines=("jina",)))
+    assert len(httpx_mock.get_requests()) == 1
+
+
+async def test_readers_never_bypass_failed_robots(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=ROBOTS, status_code=503)
+    with pytest.raises(AllEnginesFailed) as err:
+        await scrape(PAGE, OPTS.with_updates(engines=("jina",)))
+    assert err.value.failures == ["requests:error:robots.txt HTTP 503"]
+    assert err.value.attempts[0].engine == "requests"
+    assert err.value.attempts[0].status_code == 503
+    assert len(httpx_mock.get_requests()) == 1
+
+
+async def test_polite_default_stops_after_requests(
+    httpx_mock: HTTPXMock, waits: list[float]
+) -> None:
+    from scrapefold import ScrapeAttempt
+
+    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    httpx_mock.add_response(url=PAGE, status_code=403, text="Forbidden")
+    with pytest.raises(AllEnginesFailed) as err:
+        await scrape(PAGE, OPTS)
+    assert err.value.attempts == [ScrapeAttempt("requests", "suspicious", 403)]
+    assert err.value.failures == ["requests:suspicious"]
+
+
+async def test_reader_omitting_requests_still_starts_with_requests(
+    httpx_mock: HTTPXMock, waits: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JINA_API_KEY", "configured")
+    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    httpx_mock.add_response(url=PAGE, status_code=403, text="Forbidden")
+    httpx_mock.add_response(url="https://r.jina.ai/" + PAGE, text="Article")
+    opts = OPTS.with_updates(engines=("jina",), extra={"jina_keyless": True})
+    result = await scrape(PAGE, opts)
+    assert [a.engine for a in result.attempts] == ["requests", "jina"]
+    sent = httpx_mock.get_requests()[-1]
+    assert "authorization" not in sent.headers
+    assert "x-keyless" not in sent.headers

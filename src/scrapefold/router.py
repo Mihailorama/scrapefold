@@ -40,6 +40,7 @@ from scrapefold.engines.base import (
     PoliteWaitTooLong,
     RedirectScopeViolation,
     RobotsDisallowed,
+    RobotsUnavailable,
     ScrapeEngine,
 )
 from scrapefold.ladders import (
@@ -58,7 +59,7 @@ from scrapefold.ladders import (
 from scrapefold.options import ScrapeOptions
 from scrapefold.pool import EnginePool
 from scrapefold.proxy import SessionPool, build_pool_from_options
-from scrapefold.result import ScrapeResult
+from scrapefold.result import ScrapeAttempt, ScrapeResult
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +183,7 @@ async def _attempt_engine(
     max_engines: int,
     max_cost_usd: float,
     failures: list[str],
+    attempts: list[ScrapeAttempt],
     proxy_pool: SessionPool | None = None,
 ) -> _AttemptResult:
     """Try one engine through all gates.
@@ -211,13 +213,18 @@ async def _attempt_engine(
     8. Quality checks — empty / suspicious → skip (keep walking).
     9. Winner — return result (stop walk).
     """
+
+    def skip(name: str, kind: str, message: str = "") -> _AttemptResult:
+        attempts.append(ScrapeAttempt(name, kind, message=message))
+        failures.append(f"{name}:{kind}" + (f":{message}" if message else ""))
+        return _AttemptResult(result=None, keep_walking=True)
+
     # 1. Registry lookup
     try:
         engine_cls = get_engine(engine_name)
     except KeyError:
         logger.debug("router: unknown engine=%s", engine_name)
-        failures.append(f"{engine_name}:unknown")
-        return _AttemptResult(result=None, keep_walking=True)
+        return skip(engine_name, "unknown")
 
     canonical = engine_cls.NAME
 
@@ -229,8 +236,7 @@ async def _attempt_engine(
     # 3. Policy gate — check per-engine capabilities, not step metadata
     if not policy.paid_allowed and engine_cls.CAPABILITIES.requires_api_key:
         logger.debug("router: skip engine=%s reason=paid_not_allowed", canonical)
-        failures.append(f"{canonical}:skipped:paid_not_allowed")
-        return _AttemptResult(result=None, keep_walking=True)
+        return skip(canonical, "skipped", "paid_not_allowed")
 
     # 3b. Policy gate — legal_constraints
     if policy.legal_constraints_blocked:
@@ -239,8 +245,7 @@ async def _attempt_engine(
         )
         if blocked:
             logger.debug("router: skip engine=%s reason=legal:%s", canonical, sorted(blocked))
-            failures.append(f"{canonical}:skipped:legal:{sorted(blocked)}")
-            return _AttemptResult(result=None, keep_walking=True)
+            return skip(canonical, "skipped", f"legal:{sorted(blocked)}")
 
     # 3c. Policy gate — geography_required.
     # Empty geography=() means "global / no preference" — those engines pass.
@@ -254,8 +259,7 @@ async def _attempt_engine(
         logger.debug(
             "router: skip engine=%s reason=geography:%s", canonical, policy.geography_required
         )
-        failures.append(f"{canonical}:skipped:geography:{policy.geography_required}")
-        return _AttemptResult(result=None, keep_walking=True)
+        return skip(canonical, "skipped", f"geography:{policy.geography_required}")
 
     # 4. Max-engines budget
     if len(budget_engines_tried) >= max_engines:
@@ -280,8 +284,7 @@ async def _attempt_engine(
     engine_cost = estimate_step_cost(_cost_step, avg_response_mb=engine_mb)
     if budget_cost_usd + engine_cost > max_cost_usd:
         logger.debug("router: skip engine=%s reason=budget:cost", canonical)
-        failures.append(f"{canonical}:skipped:budget:cost")
-        return _AttemptResult(result=None, keep_walking=True)
+        return skip(canonical, "skipped", "budget:cost")
 
     # 6. Availability — checked BEFORE crediting the budget counter.
     # Unavailable engines are added to dedup_seen (so duplicates in the list
@@ -290,9 +293,8 @@ async def _attempt_engine(
     engine = engine_cls()
     if not engine.is_available():
         logger.debug("router: skip engine=%s not available", canonical)
-        failures.append(f"{canonical}:unavailable")
         dedup_seen.add(canonical)
-        return _AttemptResult(result=None, keep_walking=True)
+        return skip(canonical, "unavailable")
 
     # 6b. Probe cache (P1 #7) — skip engine if a prior probe returned False;
     # run the probe (once per scope) if no cached result exists yet.
@@ -303,17 +305,15 @@ async def _attempt_engine(
         cached_probe = _PROBE_CACHE.get(cache_key)
         if cached_probe is False:
             logger.debug("router: probe cache says skip engine=%s for %s", canonical, url)
-            failures.append(f"{canonical}:probe_cache_skip")
             dedup_seen.add(canonical)
-            return _AttemptResult(result=None, keep_walking=True)
+            return skip(canonical, "probe_cache_skip")
         if cached_probe is None and hasattr(engine, "probe"):
             probe_ok = await engine.probe(url)
             _PROBE_CACHE[cache_key] = probe_ok
             if not probe_ok:
                 logger.debug("router: probe failed engine=%s for %s", canonical, url)
-                failures.append(f"{canonical}:probe_failed")
                 dedup_seen.add(canonical)
-                return _AttemptResult(result=None, keep_walking=True)
+                return skip(canonical, "probe_failed")
 
     # Mark as seen and as tried before the call so errors still count.
     dedup_seen.add(canonical)
@@ -352,6 +352,7 @@ async def _attempt_engine(
                 # the caller's clear intent to proxy — skip this engine instead.
                 if rotation == 0:
                     budget_engines_tried.discard(canonical)
+                    attempts.append(ScrapeAttempt(canonical, "proxy_pool_exhausted"))
                     failures.append(f"{canonical}:proxy_pool_exhausted")
                 break
             call_opts = opts.with_updates(proxy=session.proxy)
@@ -385,8 +386,13 @@ async def _attempt_engine(
             logger.warning(
                 "router: redirect_offhost url=%s target=%s — walk terminated", url, target
             )
+            attempts.append(ScrapeAttempt(canonical, "redirect_offhost", message=target))
             failures.append(f"{canonical}:redirect_offhost:{target}")
-            raise AllEnginesFailed(url, failures, target=exc.target) from exc
+            raise AllEnginesFailed(url, failures, target=exc.target, attempts=attempts) from exc
+        except RobotsUnavailable as exc:
+            attempts.append(ScrapeAttempt(canonical, "error", exc.robots_status, exc.message))
+            failures.append(f"{canonical}:error:{exc.message}")
+            raise AllEnginesFailed(url, failures, attempts=attempts) from exc
         except EngineError as exc:
             # If the underlying cause is an ImportError the SDK is not installed.
             # Treat that as "unavailable" — no paid call was made so no cost is
@@ -396,6 +402,9 @@ async def _attempt_engine(
                 budget_engines_tried.discard(canonical)
                 mod = import_exc.name or str(import_exc)
                 logger.debug("router: skip engine=%s reason=missing_sdk:%s", canonical, mod)
+                attempts.append(
+                    ScrapeAttempt(canonical, "unavailable", message=f"missing_sdk:{mod}")
+                )
                 failures.append(f"{canonical}:unavailable:missing_sdk:{mod}")
                 return _AttemptResult(
                     result=None,
@@ -403,6 +412,9 @@ async def _attempt_engine(
                     cost_delta=total_cost,
                     elapsed_delta=total_elapsed,
                 )
+            attempts.append(
+                ScrapeAttempt(canonical, "error", getattr(exc, "status_code", None), exc.message)
+            )
             # Credit cost even on error — the paid request was made.
             total_cost += engine_cost
             total_elapsed += float(exc.elapsed_ms)
@@ -462,6 +474,14 @@ async def _attempt_engine(
             proxy_pool.report(session, blocked=is_blocked)
         if is_blocked:
             reason = "empty" if is_empty else "suspicious"
+            status = (
+                result.meta.get("target_status_code")
+                if result.meta.get("target_warning")
+                else result.status_code
+            )
+            attempts.append(
+                ScrapeAttempt(canonical, reason, status, result.meta.get("target_warning", ""))
+            )
             if (
                 use_rotation
                 and rotation < max_rotations
@@ -484,6 +504,7 @@ async def _attempt_engine(
             )
 
         # 9. Winner
+        attempts.append(ScrapeAttempt(canonical, "success", result.status_code))
         return _AttemptResult(
             result=result, keep_walking=False, cost_delta=total_cost, elapsed_delta=total_elapsed
         )
@@ -545,11 +566,10 @@ async def _walk_inner(
 ) -> ScrapeResult:
     """Internal walk implementation; pool lifecycle managed by caller (``walk``)."""
     failures: list[str] = []
+    attempts: list[ScrapeAttempt] = []
     if opts.polite:
-        # Only Requests can check each hop before it goes on the wire.
-        if opts.engines and "requests" not in opts.engines:
-            raise ValueError("polite mode requires the requests engine")
-        opts = opts.with_updates(engines=("requests",))
+        readers = tuple(name for name in opts.engines or () if name != "requests")
+        opts = opts.with_updates(engines=("requests", *readers))
     # Proxy rotation layer ("proxy over proxy"): None unless the caller supplied
     # opts.proxies or a pre-built extra["proxy_pool"]. Shared across the walk so a
     # session retired by one engine stays retired for the rest of the walk.
@@ -593,13 +613,20 @@ async def _walk_inner(
 
             if _canon in dedup_seen:
                 logger.debug("router: skip engine=%s reason=duplicate", _canon)
+                attempts.append(ScrapeAttempt(_canon, "duplicate"))
                 failures.append(f"{_canon}:duplicate")
                 continue
 
+            call_opts = _with_remaining_timeout(opts, elapsed_accum_ms)
+            if opts.polite and name != "requests":
+                # Never use a reader if a policy or availability gate skipped Requests.
+                if "requests" not in budget_tried:
+                    break
+                call_opts = call_opts.with_updates(polite=False)
             attempt = await _attempt_engine(
                 engine_name=name,
                 url=url,
-                opts=_with_remaining_timeout(opts, elapsed_accum_ms),
+                opts=call_opts,
                 policy=policy_override,
                 budget_cost_usd=cost_accum,
                 budget_engines_tried=budget_tried,
@@ -607,6 +634,7 @@ async def _walk_inner(
                 max_engines=max_engines_override,
                 max_cost_usd=max_cost_usd_override,
                 failures=failures,
+                attempts=attempts,
                 proxy_pool=proxy_pool,
             )
 
@@ -614,11 +642,11 @@ async def _walk_inner(
             elapsed_accum_ms += attempt.elapsed_delta
 
             if attempt.result is not None:
-                return replace(attempt.result, failures=failures)
+                return replace(attempt.result, failures=failures, attempts=attempts)
             if not attempt.keep_walking:
                 break
 
-        raise AllEnginesFailed(url=url, failures=failures)
+        raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 
     # -----------------------------------------------------------------------
     # Default ladder path
@@ -661,13 +689,14 @@ async def _walk_inner(
             if budget.elapsed_ms >= opts.timeout_s * 1000:
                 logger.info("router: walk halted budget=timeout (ladder path)")
                 failures.append("budget:timeout")
-                raise AllEnginesFailed(url=url, failures=failures)
+                raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
             # max_timeout_s caps the whole step, not each member: race members run one
             # after another, and five capped browsers used to eat the walk (SCRAPEFOLD-44).
             step_cap_s = None
             if step.max_timeout_s is not None:
                 step_cap_s = int(step.max_timeout_s - (budget.elapsed_ms - step_started_ms) / 1000)
                 if step_cap_s < 1:
+                    attempts.append(ScrapeAttempt(engine_name, "step_timeout"))
                     failures.append(f"{engine_name}:step_timeout")
                     break
 
@@ -682,6 +711,7 @@ async def _walk_inner(
                 max_engines=max_engines,
                 max_cost_usd=max_cost_usd,
                 failures=failures,
+                attempts=attempts,
                 proxy_pool=proxy_pool,
             )
 
@@ -689,9 +719,9 @@ async def _walk_inner(
             budget.elapsed_ms += int(attempt.elapsed_delta)
 
             if attempt.result is not None:
-                return replace(attempt.result, failures=failures)
+                return replace(attempt.result, failures=failures, attempts=attempts)
             if not attempt.keep_walking:
-                raise AllEnginesFailed(url=url, failures=failures)
+                raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 
             # SCRAPEFOLD-2: a block page that matches an anti-bot vendor
             # signature moves the walk onto that vendor's ladder. Engines
@@ -710,7 +740,7 @@ async def _walk_inner(
                 step_index = 0
                 break
 
-    raise AllEnginesFailed(url=url, failures=failures)
+    raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 
 
 def _with_remaining_timeout(
