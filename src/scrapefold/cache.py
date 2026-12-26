@@ -62,7 +62,10 @@ def _canonicalize(obj: Any) -> Any:
 
 def _canonical_opts(opts: ScrapeOptions) -> str:
     """Produce a stable JSON string for opts. Raises ``ValueError`` on failure."""
-    return json.dumps(_canonicalize(asdict(opts)), sort_keys=True)
+    fields = asdict(opts)
+    if not opts.polite:
+        fields.pop("polite")  # Keep existing cache keys for ordinary crawls.
+    return json.dumps(_canonicalize(fields), sort_keys=True)
 
 
 def make_key(url: str, opts: ScrapeOptions) -> str | None:

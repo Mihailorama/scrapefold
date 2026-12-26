@@ -13,6 +13,43 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 1. **CLI** — `scrapefold` console script, Typer-based, `--json` flag everywhere.
 2. **MCP server** — `scrapefold-mcp` console script, stdio transport by default.
 
+## Polite Python fetches
+
+Pass `ScrapeOptions(polite=True)` to `scrape()`, `crawl_site()` or
+`get_engine("requests")().scrape()`. The default is off. Polite mode uses
+Requests alone so it can check every redirect before following it. If you
+specify `engines`, include `"requests"`.
+
+```python
+from scrapefold import AllEnginesFailed, RobotsDisallowed, ScrapeOptions, scrape
+
+async def fetch(url):
+    try:
+        return await scrape(url, ScrapeOptions(polite=True))
+    except RobotsDisallowed:
+        return None
+    except AllEnginesFailed as exc:
+        if exc.target:
+            print("Redirect requires a separate polite fetch", exc.target)
+        raise
+```
+
+A direct engine call raises `RedirectScopeViolation` with the same `.target`.
+Both entry points raise `RobotsDisallowed` for a forbidden path. Crawls record
+page failures in `CrawlResult.failures`.
+
+Robots rules are cached per origin for 24 hours. An HTML response or a 4xx
+other than 429 means no rules. A failed lookup, 429 or server error stops
+the fetch. Checks use the request's user agent. The longest applicable delay
+wins across the one-second minimum, Crawl-delay, site request rates and
+adaptive backoff. Unsupported Request-rate windows stop the fetch.
+
+Threads and event loops in one process share a queue per registrable domain.
+Separate processes have independent queues. A 429 or 503 delays the next
+request, honoring Retry-After in seconds or HTTP-date form. Queue time is
+outside `timeout_s`. Polite crawls use this same queue for discovery and
+pages, so enabling `autothrottle` as well adds no second delay.
+
 ## CLI subcommands
 
 Install once with `uv tool install "scrapefold[firecrawl,apify,mcp]"`. Keys come from the

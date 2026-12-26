@@ -26,12 +26,27 @@ The controller holds no sockets and does no I/O — the crawl loop sleeps
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
 _BACKOFF_STATUS = frozenset({429, 503})
+
+
+def retry_after(status: int, value: str) -> float:
+    """Server cooldown in seconds, independent of the adaptive delay clamp."""
+    value = value.strip()
+    if status not in _BACKOFF_STATUS or not value:
+        return 0
+    try:
+        if value.isascii() and value.isdecimal():
+            return float(int(value))
+        return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 0
 
 
 def host_of(url: str) -> str:

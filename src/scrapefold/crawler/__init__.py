@@ -266,7 +266,7 @@ async def crawl(
     results: list[ScrapeResult] = []
     failures: list[str] = []
     follow_subdomains = opts.follow_subdomains
-    throttle = _build_throttle(opts)
+    throttle = None if opts.polite else _build_throttle(opts)
 
     discovery_fetcher = _make_engine_aware_fetcher(crawl_opts, pool)
 
@@ -285,7 +285,10 @@ async def crawl(
 
         async with httpx.AsyncClient(timeout=10.0) as head_client:
             for url in urls:
-                if not await _preflight_head(head_client, url, root, follow_subdomains):
+                # Polite GETs check every hop. An unguarded HEAD would bypass robots.
+                if not opts.polite and not await _preflight_head(
+                    head_client, url, root, follow_subdomains
+                ):
                     logger.info("crawler: url skipped (redirect_offhost) url=%s", url)
                     continue
 

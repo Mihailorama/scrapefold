@@ -35,7 +35,12 @@ import tldextract
 
 from scrapefold.detection import is_suspicious, reclassify_from_response
 from scrapefold.engines import get_engine
-from scrapefold.engines.base import EngineError, RedirectScopeViolation, ScrapeEngine
+from scrapefold.engines.base import (
+    EngineError,
+    RedirectScopeViolation,
+    RobotsDisallowed,
+    ScrapeEngine,
+)
 from scrapefold.ladders import (
     AllEnginesFailed,
     BudgetMode,
@@ -353,7 +358,9 @@ async def _attempt_engine(
             # browser can hang well past it), and the walk budget depends on it.
             try:
                 result = await asyncio.wait_for(
-                    engine.scrape(url, call_opts), call_opts.timeout_s + _DEADLINE_GRACE_S
+                    engine.scrape(url, call_opts),
+                    # Polite queue waits are outside the HTTP request timeout.
+                    None if opts.polite else call_opts.timeout_s + _DEADLINE_GRACE_S,
                 )
             except TimeoutError as exc:
                 raise EngineError(
@@ -362,6 +369,8 @@ async def _attempt_engine(
                     elapsed_ms=(call_opts.timeout_s + _DEADLINE_GRACE_S) * 1000,
                     cause=exc,
                 ) from exc
+        except RobotsDisallowed:
+            raise
         except RedirectScopeViolation as exc:
             # SSRF guard: a different exit IP would follow the same off-host
             # redirect, so terminate the walk regardless of rotation.
@@ -511,6 +520,11 @@ async def _walk_inner(
 ) -> ScrapeResult:
     """Internal walk implementation; pool lifecycle managed by caller (``walk``)."""
     failures: list[str] = []
+    if opts.polite:
+        # Only Requests can check each hop before it goes on the wire.
+        if opts.engines and "requests" not in opts.engines:
+            raise ValueError("polite mode requires the requests engine")
+        opts = opts.with_updates(engines=("requests",))
     # Proxy rotation layer ("proxy over proxy"): None unless the caller supplied
     # opts.proxies or a pre-built extra["proxy_pool"]. Shared across the walk so a
     # session retired by one engine stays retired for the rest of the walk.

@@ -48,6 +48,7 @@ from scrapefold.engines.base import (
     EngineCapabilities,
     EngineError,
     RedirectScopeViolation,
+    RobotsDisallowed,
     ScrapeEngine,
 )
 from scrapefold.extract import ExtractionError, TextLLMCallable, extract, extract_into
@@ -112,6 +113,7 @@ __all__ = [
     "Profile",
     "RaceStep",
     "RedirectScopeViolation",
+    "RobotsDisallowed",
     "ScrapeEngine",
     "ScrapeOptions",
     "ScrapeResult",
