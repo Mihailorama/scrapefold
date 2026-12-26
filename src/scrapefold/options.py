@@ -151,6 +151,9 @@ class ScrapeOptions:
     default in ``DEFAULT_POLICY``.
     """
 
+    polite: bool = False
+    """Use Requests with per-origin robots rules and process-wide domain pacing."""
+
     def with_updates(self, **changes: Any) -> ScrapeOptions:
         """Return a new ScrapeOptions with the given fields updated. Frozen-safe."""
         from dataclasses import replace

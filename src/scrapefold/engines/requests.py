@@ -37,6 +37,7 @@ async def _fetch_with_same_host_redirects(
     *,
     scope: dict[str, Any],
     max_hops: int = 5,
+    polite: bool = False,
 ) -> httpx.Response:
     """Manually follow redirects, rejecting any off-host target.
 
@@ -54,7 +55,12 @@ async def _fetch_with_same_host_redirects(
 
     for _ in range(max_hops):
         try:
-            resp = await client.get(current, headers=headers)
+            if polite:
+                from scrapefold.crawler.polite import polite_get
+
+                resp = await polite_get(client, current, headers)
+            else:
+                resp = await client.get(current, headers=headers)
         except httpx.RemoteProtocolError as exc:
             # httpx parses the Location header even with follow_redirects=False;
             # a malformed Location (e.g. unterminated IPv6 bracket) raises
@@ -90,7 +96,9 @@ async def _fetch_with_same_host_redirects(
                 elapsed_ms=0,
                 target=location,
             ) from None
-        if not _same_host(target, root, follow_subdomains):
+        if (polite and httpx.URL(target).host != httpx.URL(url).host) or not _same_host(
+            target, root, follow_subdomains
+        ):
             raise RedirectScopeViolation(
                 engine="requests",
                 message=(
@@ -130,6 +138,7 @@ class RequestsEngine(ScrapeEngine):
     SUPPORTED_OPTIONS = frozenset(
         {
             "output_format",
+            "polite",
             "language",
             "country",
             "user_agent",
@@ -153,9 +162,14 @@ class RequestsEngine(ScrapeEngine):
         """
         # Cookies travel via the httpx client; the rest go as headers.
         headers = build_target_headers(opts, include_cookies=False)
+        if opts.polite:
+            headers = {k.title(): v for k, v in headers.items()}
         headers.setdefault("User-Agent", _DEFAULT_USER_AGENT)
 
         scope = opts.extra.get("same_host_redirect_scope") if opts.extra else None
+
+        if opts.polite and scope is None:
+            scope = {"root": url}
 
         async with httpx.AsyncClient(
             proxy=opts.proxy,
@@ -168,7 +182,9 @@ class RequestsEngine(ScrapeEngine):
             if scope is None:
                 response = await client.get(url, headers=headers)
             else:
-                response = await _fetch_with_same_host_redirects(client, url, headers, scope=scope)
+                response = await _fetch_with_same_host_redirects(
+                    client, url, headers, scope=scope, polite=opts.polite
+                )
 
         content_type = response.headers.get("content-type", "")
         ct_base = content_type.split(";")[0].strip().lower()
@@ -193,7 +209,9 @@ class RequestsEngine(ScrapeEngine):
             else:
                 text_out, markdown_out = html_to_both(html_out, base_url=str(response.url))
 
-        elif ct_base == "text/plain":
+        elif ct_base == "text/plain" or (
+            opts.polite and ct_base in ("application/xml", "text/xml", "")
+        ):
             text_out = response.text
             markdown_out = response.text
 

@@ -60,6 +60,7 @@ async def _fetch(
     *,
     root: str | None = None,
     follow_subdomains: bool = False,
+    headers: dict[str, str] | None = None,
 ) -> httpx.Response | None:
     """GET *url* with optional same-host redirect validation.
 
@@ -75,11 +76,16 @@ async def _fetch(
     current = url
     for _hop in range(_MAX_REDIRECT_HOPS):
         try:
-            resp = await client.get(current, follow_redirects=False)
+            if headers is None:
+                resp = await client.get(current, follow_redirects=False)
+            else:
+                # Robots requests must not inherit page cookies or credentials.
+                request = httpx.Request("GET", current, headers=headers)
+                resp = await client.send(request, follow_redirects=False)
         except httpx.HTTPError as exc:
             logger.debug("sitemap: GET %s failed: %s", current, exc)
             return None
-        if resp.status_code not in _REDIRECT_STATUS:
+        if root is None or resp.status_code not in _REDIRECT_STATUS:
             return resp
         location = resp.headers.get("location")
         if not location:

@@ -140,6 +140,8 @@ class ScrapeEngine(ABC):
     async def scrape(self, url: str, opts: ScrapeOptions | None = None) -> ScrapeResult:
         """Public entry. Handles option-stripping + timing + error wrapping."""
         opts = opts or ScrapeOptions()
+        if opts.polite and self.NAME != "requests":
+            raise EngineError(self.NAME, "polite mode requires the requests engine")
         stripped = self._strip_unsupported(opts)
         started = time.monotonic()
         try:
@@ -251,6 +253,10 @@ class EngineError(Exception):
         return f"[{self.engine}] {self.message}"
 
 
+class RobotsDisallowed(EngineError):  # noqa: N818
+    """robots.txt forbids the requested URL. No page request was sent."""
+
+
 @dataclass(frozen=True)
 class RedirectScopeViolation(EngineError):  # noqa: N818 — intentional domain-specific name
     """Raised when a redirect leaves the declared same-host scope.
@@ -273,5 +279,6 @@ __all__ = [
     "ProbeScope",
     "ProxyType",
     "RedirectScopeViolation",
+    "RobotsDisallowed",
     "ScrapeEngine",
 ]
