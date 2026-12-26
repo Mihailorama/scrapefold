@@ -50,7 +50,9 @@ def store(monkeypatch):
                 prefix = query["prefix"][0]
                 prefixes.append(prefix)
                 items = "".join(
-                    f"<Contents><Key>{k}</Key></Contents>" for k in objects if k.startswith(prefix)
+                    f"<Contents><Key>{k}</Key></Contents>"
+                    for k in list(objects)
+                    if k.startswith(prefix)
                 )
                 self.reply(f"<ListBucketResult>{items}</ListBucketResult>".encode())
                 return
@@ -84,7 +86,7 @@ def store(monkeypatch):
 def test_process_exit_and_fresh_reader(store):
     config, objects, prefixes, ranges, _ = store
     setup = """
-import asyncio, json, sys
+import asyncio, json, sys, time
 from unittest.mock import patch
 from scrapefold import ScrapeOptions, ScrapeResult, scrape
 assert 'boto3' not in sys.modules
@@ -112,6 +114,12 @@ with patch("scrapefold._walk") as walk:
     assert entry["offset"] > 0
     run(
         """
+from scrapefold import s3_cache
+cache, _ = s3_cache.lookup("https://example.org/warmup", settings)
+deadline = time.monotonic() + 5
+while "https://example.org/to/page" not in cache.index:
+    assert time.monotonic() < deadline
+    time.sleep(.01)
 opts = ScrapeOptions(engines=("jina",), output_format="html", extra={"s3_cache":settings})
 with patch("httpx.AsyncClient.send",side_effect=AssertionError) as send, patch("scrapefold._walk",side_effect=AssertionError) as walk:
     for url in ("HTTPS://example.org/page?q=1#other","https://example.org/to/page"):
@@ -125,7 +133,7 @@ with patch("httpx.AsyncClient.send",side_effect=AssertionError) as send, patch("
 """,
         str(entry["fetched_at"]),
     )
-    assert prefixes == ["shared/index/"] * 2
+    assert prefixes and set(prefixes) == {"shared/index/"}
     assert ranges == [f"bytes={entry['offset']}-{entry['offset'] + entry['length'] - 1}"] * 2
 
 
@@ -140,13 +148,15 @@ def options(config, **overrides):
 @pytest.mark.parametrize("threshold", [{"pack_size_bytes": 1}, {"flush_interval_s": 0.02}])
 async def test_refresh_age_and_read_failure(store, monkeypatch, threshold, caplog):
     config, objects, _, ranges, published = store
-    config.update(index_refresh_s=0, **threshold)
+    config.update(index_refresh_s=0.05, **threshold)
     walk = AsyncMock(side_effect=[page("older"), page("newer"), page("fallback")])
     monkeypatch.setattr(scrapefold, "_walk", walk)
+    cache, _ = s3_cache.lookup(URL, config)
     for expected in ("older", "newer"):
         published.clear()
         assert (await scrape(URL, options(config, max_age_s=0))).text == expected
         assert published.wait(3)
+        wait_until(lambda: len(cache.seen) == walk.await_count)
     assert not ranges
     assert (await scrape(URL, options(config, max_age_s=None))).text == "newer"
     for key in list(objects):
@@ -199,11 +209,111 @@ async def test_capacity_retries_do_not_block_scrape(store, monkeypatch, caplog):
     client = s3_cache._client(s3_cache._Config(**config))
     monkeypatch.setattr(client, "put_object", fail)
     monkeypatch.setattr(s3_cache, "_client", lambda config: client)
-    monkeypatch.setattr(time, "sleep", delays.append)
+    cache, _ = s3_cache.lookup(URL, dict(config, pack_size_bytes=1))
+    monkeypatch.setattr(cache.stopping, "wait", delays.append)
     result = await scrape(URL, options(config, pack_size_bytes=1))
     release.set()
+    wait_until(lambda: "dropped pack" in caplog.text)
     s3_cache._shutdown()
     assert result.text == "accepted"
     assert len(calls) == 10 and threading.current_thread() not in calls
     assert delays == [1, 2, 4, 8, 16, 32, 64, 120, 120]
     assert not objects and "dropped pack" in caplog.text
+
+
+def wait_until(condition):
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
+def test_lookup_during_parallel_refresh(store, monkeypatch):
+    config, objects, *_ = store
+    for name in ("a", "b"):
+        objects[f"shared/index/{name}.json"] = b"{}"
+    started = threading.Barrier(3)
+    release = threading.Event()
+
+    def slow_get(*args):
+        started.wait(timeout=5)
+        release.wait(5)
+        return b"{}"
+
+    monkeypatch.setattr(s3_cache._Cache, "_get", slow_get)
+    cache, miss = s3_cache.lookup(URL, config)
+    assert miss is None
+    try:
+        started.wait(timeout=5)
+        start = time.monotonic()
+        assert s3_cache.lookup(URL, config) == (cache, None)
+        assert time.monotonic() - start < 0.5
+    finally:
+        release.set()
+    wait_until(lambda: len(cache.seen) == 2)
+
+
+def test_local_sidecars_survive_restart(store, tmp_path, monkeypatch):
+    config, objects, *_ = store
+    config["index_dir"] = tmp_path
+
+    def sidecar(timestamp):
+        return json.dumps({URL: {"final_url": URL, "fetched_at": timestamp}}).encode()
+
+    objects["shared/index/old.json"] = sidecar(1)
+    first, _ = s3_cache.lookup(URL, config)
+    wait_until(lambda: list(tmp_path.glob("*/old.json")))
+    s3_cache._shutdown()
+
+    objects["shared/index/new.json"] = sidecar(2)
+    get = s3_cache._Cache._get
+    calls = []
+
+    def record(self, key):
+        calls.append(key)
+        return get(self, key)
+
+    monkeypatch.setattr(s3_cache._Cache, "_get", record)
+    second, _ = s3_cache.lookup("https://example.org/other", config)
+    wait_until(lambda: len(second.seen) == 2)
+    assert first is not second
+    assert calls == ["shared/index/new.json"]
+    assert second.index[URL][1]["fetched_at"] == 2
+
+
+@pytest.mark.parametrize("blocked", [True, False])
+def test_exit_deadline_with_failing_store(blocked):
+    script = """
+import threading, time, sys
+from unittest.mock import MagicMock
+from scrapefold import s3_cache, ScrapeResult
+
+class CapacityError(Exception):
+    response = {"Error": {"Code": "InsufficientCapacity"}}
+
+entered = threading.Event()
+def fail(**kwargs):
+    if sys.argv[1] == "True":
+        entered.set()
+        time.sleep(30)
+    raise CapacityError
+
+client = MagicMock()
+client.put_object.side_effect = fail
+s3_cache._client = lambda config: client
+url = "https://example.org"
+cache, _ = s3_cache.lookup(url, dict(bucket="example-bucket", shutdown_timeout_s=0.2, pack_size_bytes=1))
+wait = cache.stopping.wait
+def backoff(delay):
+    entered.set()
+    return wait(delay)
+cache.stopping.wait = backoff
+cache.enqueue(url, ScrapeResult(url,"page","page",None,"requests",1))
+assert entered.wait(3)
+print(time.monotonic(),flush=True)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(blocked)], capture_output=True, check=True, timeout=10
+    )
+    assert time.monotonic() - float(result.stdout) < 1
+    assert (b"shutdown deadline" if blocked else b"dropped pack") in result.stderr
