@@ -171,11 +171,13 @@ class AllEnginesFailed(Exception):  # noqa: N818
     """Raised when every step in the ladder failed or was skipped.
 
     Carries structured failure data so consumers can introspect what was
-    tried without parsing the exception's string form.
+    tried without parsing the exception's string form. If a redirect stopped
+    the walk, ``target`` holds the rejected URL.
     """
 
-    def __init__(self, url: str, failures: list[str]) -> None:
+    def __init__(self, url: str, failures: list[str], *, target: str | None = None) -> None:
         self.url = url
+        self.target = target
         self.failures = list(failures)
         super().__init__(f"all engines failed for {url}: {self.failures}")
 

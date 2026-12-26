@@ -129,6 +129,7 @@ class RequestsEngine(ScrapeEngine):
     )
     SUPPORTED_OPTIONS = frozenset(
         {
+            "output_format",
             "language",
             "country",
             "user_agent",
@@ -186,9 +187,11 @@ class RequestsEngine(ScrapeEngine):
             ct_base in ("text/plain", "") and "<html" in response.text[:512].lower()
         ):
             # Body-sniffed HTML covers servers that send text/plain or no content-type.
-            raw_html = response.text
-            html_out = raw_html
-            text_out, markdown_out = html_to_both(raw_html, base_url=str(response.url))
+            html_out = response.text
+            if opts.output_format == "html":
+                text_out = markdown_out = ""
+            else:
+                text_out, markdown_out = html_to_both(html_out, base_url=str(response.url))
 
         elif ct_base == "text/plain":
             text_out = response.text
