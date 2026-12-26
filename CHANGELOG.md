@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Share polite fetch deadlines across Unix processes with `polite_state_dir` and reschedule long waits with `polite_max_wait_s` and `PoliteWaitTooLong` (SCRAPEFOLD-85).
+
 - Opt into robots.txt checks, shared per-domain pacing and Retry-After backoff with `ScrapeOptions(polite=True)` for Requests, single-page scrapes and crawls (SCRAPEFOLD-84).
 
 - Add Adyntel and Keys.so ad reports, Yandex advertiser INN extraction and company cards with field sources from EGRUL, Rusprofile and Kontur.Focus (SCRAPEFOLD-72).

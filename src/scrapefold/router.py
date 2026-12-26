@@ -37,6 +37,7 @@ from scrapefold.detection import is_suspicious, reclassify_from_response
 from scrapefold.engines import get_engine
 from scrapefold.engines.base import (
     EngineError,
+    PoliteWaitTooLong,
     RedirectScopeViolation,
     RobotsDisallowed,
     ScrapeEngine,
@@ -369,7 +370,7 @@ async def _attempt_engine(
                     elapsed_ms=(call_opts.timeout_s + _DEADLINE_GRACE_S) * 1000,
                     cause=exc,
                 ) from exc
-        except RobotsDisallowed:
+        except (RobotsDisallowed, PoliteWaitTooLong):
             raise
         except RedirectScopeViolation as exc:
             # SSRF guard: a different exit IP would follow the same off-host

@@ -47,6 +47,7 @@ from scrapefold.diff import (
 from scrapefold.engines.base import (
     EngineCapabilities,
     EngineError,
+    PoliteWaitTooLong,
     RedirectScopeViolation,
     RobotsDisallowed,
     ScrapeEngine,
@@ -109,6 +110,7 @@ __all__ = [
     "ExtractionError",
     "Media",
     "Policy",
+    "PoliteWaitTooLong",
     "Post",
     "Profile",
     "RaceStep",

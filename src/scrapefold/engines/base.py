@@ -146,6 +146,9 @@ class ScrapeEngine(ABC):
         started = time.monotonic()
         try:
             result = await self._fetch(url, stripped)
+        except PoliteWaitTooLong:
+            # A scheduling refusal is not a timed engine failure.
+            raise
         except EngineError as exc:
             # Re-raise structured errors from _fetch without double-wrapping.
             # Patch elapsed_ms if the engine left it at 0.
@@ -253,6 +256,18 @@ class EngineError(Exception):
         return f"[{self.engine}] {self.message}"
 
 
+class PoliteWaitTooLong(EngineError):  # noqa: N818
+    """A polite fetch would wait too long. retry_at is a Unix timestamp."""
+
+    def __init__(self, wait_s: float, retry_at: float) -> None:
+        super().__init__("requests", f"polite wait of {wait_s:.3f}s exceeds the configured limit")
+        self.wait_s = wait_s
+        self.retry_at = retry_at
+
+    def __reduce__(self) -> tuple[type[PoliteWaitTooLong], tuple[float, float]]:
+        return type(self), (self.wait_s, self.retry_at)
+
+
 class RobotsDisallowed(EngineError):  # noqa: N818
     """robots.txt forbids the requested URL. No page request was sent."""
 
@@ -276,6 +291,7 @@ __all__ = [
     "BillingUnit",
     "EngineCapabilities",
     "EngineError",
+    "PoliteWaitTooLong",
     "ProbeScope",
     "ProxyType",
     "RedirectScopeViolation",
