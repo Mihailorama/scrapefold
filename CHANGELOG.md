@@ -24,6 +24,9 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Skip text and Markdown conversion for `output_format="html"` in Requests and Lightpanda while still detecting blocks and JS shells (SCRAPEFOLD-82).
+- Allow same-host redirects across standard HTTP and HTTPS ports. Report rejected redirect targets in browser engine errors and on `AllEnginesFailed.target` (SCRAPEFOLD-83).
+
 - Request Flowda’s `raw_html` format for HTML and text extraction and retry short rate limits once (SCRAPEFOLD-81).
 
 - Normalize Firecrawl screenshot URLs, image data URIs and base64 into plain `screenshot_b64`, preserve page content if the optional image fails, and use `raw_html` when `html` is absent. HTTP request logs omit signed URL queries (SCRAPEFOLD-75).

@@ -8,7 +8,7 @@ scope enforcement).
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
+from urllib.parse import ParseResult, urlparse
 
 import httpx
 import tldextract
@@ -24,22 +24,32 @@ def _is_invalid_location_error(exc: httpx.RemoteProtocolError) -> bool:
     return "Invalid URL in location header" in str(exc)
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _custom_port(parsed: ParseResult) -> int | None:
+    port = parsed.port
+    return None if port == _DEFAULT_PORTS[parsed.scheme] else port
+
+
 def same_host(url: str, root: str, follow_subdomains: bool) -> bool:
     """Return True if *url* is on the same host as *root*.
 
     When *follow_subdomains* is ``False`` (the default), only an exact
     host match (www/apex-normalised) passes.  When ``True``, all subdomains
-    of the same registered domain pass.
+    of the same registered domain pass. In both cases non-default ports must match.
 
     Returns ``False`` for non-HTTP/HTTPS URLs and for unparseable inputs.
     """
     try:
         url_parsed = urlparse(url)
         root_parsed = urlparse(root)
-    except Exception:
-        return False
-
-    if url_parsed.scheme not in ("http", "https"):
+        url_host, root_host = url_parsed.hostname, root_parsed.hostname
+        if not url_host or not root_host:
+            return False
+        if _custom_port(url_parsed) != _custom_port(root_parsed):
+            return False
+    except (KeyError, ValueError):
         return False
 
     if follow_subdomains:
@@ -49,10 +59,7 @@ def same_host(url: str, root: str, follow_subdomains: bool) -> bool:
             return f"{ext.domain}.{ext.suffix}" if ext.suffix else ext.domain
 
         return _reg_domain(url) == _reg_domain(root)
-    else:
-        url_host = url_parsed.netloc.lower().removeprefix("www.")
-        root_host = root_parsed.netloc.lower().removeprefix("www.")
-        return url_host == root_host
+    return url_host.removeprefix("www.") == root_host.removeprefix("www.")
 
 
 __all__ = ["_is_invalid_location_error", "same_host"]

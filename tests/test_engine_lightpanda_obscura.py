@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from scrapefold import AllEnginesFailed, scrape
 from scrapefold.engines import get_engine
 from scrapefold.engines._cli import run_cli
 from scrapefold.engines.base import EngineError, RedirectScopeViolation
@@ -165,8 +166,26 @@ async def test_offhost_redirect_violates_crawl_scope(
     scope = {
         "same_host_redirect_scope": {"root": "https://example.com/", "follow_subdomains": False}
     }
-    with _patch_cli(module, out), pytest.raises(RedirectScopeViolation):
+    with _patch_cli(module, out), pytest.raises(RedirectScopeViolation) as err:
         await engine_cls().scrape("https://example.com/", ScrapeOptions(extra=scope))
+    assert err.value.target == "https://evil.test/"
+    assert "target='https://evil.test/'" in str(err.value)
+    with _patch_cli(module, out), pytest.raises(AllEnginesFailed) as routed:
+        await scrape("https://example.com/", ScrapeOptions(engines=(module,), extra=scope))
+    assert routed.value.target == err.value.target
+    assert routed.value.failures == [f"{module}:redirect_offhost:https://evil.test/"]
+
+
+async def test_lightpanda_html_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("LIGHTPANDA_BIN", _fake_binary(tmp_path, "exit 0"))
+    opts = ScrapeOptions(engines=("lightpanda",), output_format="html")
+    with (
+        _patch_cli("lightpanda", _lp_json()),
+        patch("scrapefold.engines.lightpanda.html_to_both") as convert,
+    ):
+        result = await scrape("https://example.com/", opts)
+    convert.assert_not_called()
+    assert result.html == _HTML and result.text == result.markdown == ""
 
 
 # --- obscura over CDP (fake Playwright objects) ----------------------------------

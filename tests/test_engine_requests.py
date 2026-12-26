@@ -7,10 +7,13 @@ calls are made. Follows the offline-by-default golden rule.
 from __future__ import annotations
 
 import json
+from unittest.mock import patch
 
 import pytest
 from pytest_httpx import HTTPXMock
 
+from scrapefold._host_utils import same_host
+from scrapefold.detection import is_suspicious
 from scrapefold.engines.base import EngineError, RedirectScopeViolation
 from scrapefold.engines.requests import RequestsEngine
 from scrapefold.options import ScrapeOptions
@@ -359,14 +362,16 @@ async def test_binary_content_type_yields_empty_text(httpx_mock: HTTPXMock) -> N
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("target", ["http://internal.corp/secret", "https://example.com:8443/"])
 async def test_requests_engine_rejects_offhost_redirect_when_scope_set(
     httpx_mock: HTTPXMock,
+    target: str,
 ) -> None:
     """With same_host_redirect_scope set, an off-host 302 raises EngineError."""
     httpx_mock.add_response(
         url="https://example.com/page",
         status_code=302,
-        headers={"location": "http://internal.corp/secret"},
+        headers={"location": target},
     )
     # No mock for internal.corp — engine must abort before following the hop.
 
@@ -378,8 +383,9 @@ async def test_requests_engine_rejects_offhost_redirect_when_scope_set(
             }
         }
     )
-    with pytest.raises(EngineError, match="off-host"):
+    with pytest.raises(RedirectScopeViolation, match="off-host") as err:
         await _engine().scrape("https://example.com/page", opts)
+    assert err.value.target == target
 
 
 # ---------------------------------------------------------------------------
@@ -552,3 +558,35 @@ async def test_requests_engine_transient_protocol_error_does_not_raise_redirect_
         "transient RemoteProtocolError must not be treated as a scope violation"
     )
     assert exc_info.value.engine == "requests"
+
+
+@pytest.mark.parametrize(
+    "html, blocked",
+    [
+        (_HTML, False),
+        ("<p>Access <b>denied</b></p>", True),
+        ("<p>Wait</p><script src='https://challenges.cloudflare.com/api.js'></script>", True),
+        ("<p>Loading</p><script>" + "x" * 100 + "</script>", True),
+        ("<p>" + "Article " * 100 + "</p><script>px-captcha</script>", False),
+        ("<style>body { color: red }</style><div></div>", True),
+    ],
+)
+async def test_html_only_detection(httpx_mock: HTTPXMock, html: str, blocked: bool) -> None:
+    httpx_mock.add_response(headers={"content-type": "text/html"}, text=html)
+    with patch("scrapefold.engines.requests.html_to_both") as convert:
+        result = await _engine().scrape("https://example.com/", ScrapeOptions(output_format="html"))
+    convert.assert_not_called()
+    assert result.html == html and result.text == result.markdown == ""
+    assert is_suspicious(result) is blocked
+
+
+@pytest.mark.parametrize("subdomains", [False, True])
+def test_redirect_scope_ports(subdomains: bool) -> None:
+    root = "http://www.libatape.jp/index.html"
+    assert same_host("https://www.libatape.jp:443/index.html", root, subdomains)
+    assert same_host("http://www.libatape.jp:80/", "https://libatape.jp:443/", subdomains)
+    assert same_host("https://libatape.jp:8443/", "https://libatape.jp:8443/", subdomains)
+    assert not same_host("https://libatape.jp:8443/", root, subdomains)
+    assert not same_host("https://libatape.jp:80/", root, subdomains)
+    assert not same_host("http://libatape.jp:443/", root, subdomains)
+    assert not same_host("https://libatape.jp:bad/", root, subdomains)

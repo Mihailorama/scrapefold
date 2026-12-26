@@ -201,7 +201,7 @@ async def _attempt_engine(
     5. Cost budget — would exceed max_cost_usd → stop walk.
     6. Availability — engine.is_available() → skip (keep walking).
     6b. Probe cache — prior probe returned False → skip (keep walking).
-    7. Invoke engine.scrape().
+    7. Invoke engine.scrape(). A redirect scope violation raises AllEnginesFailed.
     8. Quality checks — empty / suspicious → skip (keep walking).
     9. Winner — return result (stop walk).
     """
@@ -370,12 +370,7 @@ async def _attempt_engine(
                 "router: redirect_offhost url=%s target=%s — walk terminated", url, target
             )
             failures.append(f"{canonical}:redirect_offhost:{target}")
-            return _AttemptResult(
-                result=None,
-                keep_walking=False,
-                cost_delta=total_cost,
-                elapsed_delta=total_elapsed + float(exc.elapsed_ms),
-            )
+            raise AllEnginesFailed(url, failures, target=exc.target) from exc
         except EngineError as exc:
             # If the underlying cause is an ImportError the SDK is not installed.
             # Treat that as "unavailable" — no paid call was made so no cost is

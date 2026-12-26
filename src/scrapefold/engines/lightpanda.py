@@ -120,7 +120,10 @@ class LightpandaEngine(ScrapeEngine):
             if h["name"].lower() == "set-cookie" and "=" in h["value"]
         }
         html = data.get("content") or ""
-        text, markdown = html_to_both(html, base_url=final_url)
+        if opts.output_format == "html":
+            text = markdown = ""
+        else:
+            text, markdown = html_to_both(html, base_url=final_url)
         return ScrapeResult(
             url=url,
             text=text,

@@ -53,7 +53,7 @@ def check_redirect_scope(engine: str, final_url: str | None, extra: Mapping[str,
     if not same_host(final_url, scope["root"], bool(scope.get("follow_subdomains", False))):
         raise RedirectScopeViolation(
             engine=engine,
-            message=f"redirect left same_host_redirect_scope (root={scope['root']!r})",
+            message=f"redirect left same_host_redirect_scope (root={scope['root']!r} target={final_url!r})",
             target=final_url,
         )
 

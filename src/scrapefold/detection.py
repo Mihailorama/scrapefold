@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
+from html import unescape
 
 from scrapefold.ladders import SIGNATURES, Signature, SiteClass
 from scrapefold.result import ScrapeResult
@@ -73,6 +74,7 @@ _CHALLENGE_SCRIPT_MARKERS: tuple[str, ...] = (
 )
 
 # Pre-compiled patterns used by the HTML heuristics.
+_RE_MARKUP = re.compile(r"<!--.*?-->|<(head|style|template)\b[^>]*>.*?</\1>|<[^<>]*>", re.I | re.S)
 _RE_NOSCRIPT = re.compile(r"<noscript[^>]*>.*?</noscript>", re.IGNORECASE | re.DOTALL)
 _RE_SCRIPT = re.compile(r"<script[^>]*>.*?</script>", re.IGNORECASE | re.DOTALL)
 _RE_SCRIPT_BODY = re.compile(r"<script[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
@@ -120,6 +122,11 @@ def is_suspicious(
         logger.debug("is_suspicious: failure status_code=%d", status_code)
         return True
 
+    html_without_scripts = _RE_SCRIPT.sub("", html) if html else ""
+    if not text and html_without_scripts:
+        # HTML-only engines skip Markdown. Estimate visible text just for detection.
+        text = " ".join(unescape(_RE_MARKUP.sub(" ", html_without_scripts)).split())
+
     if len(text) < min_text_chars and not text.strip():
         logger.debug("is_suspicious: short empty text (%d < %d chars)", len(text), min_text_chars)
         return True
@@ -132,7 +139,6 @@ def is_suspicious(
                 return True
 
     text_lower = text.lower()
-    html_without_scripts = _RE_SCRIPT.sub("", html) if html else ""
     html_lower = html_without_scripts.lower()
     phrases_lower = tuple(p.lower() for p in antibot_phrases)
     for phrase, phrase_lower in zip(antibot_phrases, phrases_lower, strict=True):
