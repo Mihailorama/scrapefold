@@ -122,6 +122,9 @@ def is_suspicious(
         logger.debug("is_suspicious: failure status_code=%d", status_code)
         return True
 
+    if result.screenshot_b64 and not text and not html:
+        return False
+
     html_without_scripts = _RE_SCRIPT.sub("", html) if html else ""
     if not text and html_without_scripts:
         # HTML-only engines skip Markdown. Estimate visible text just for detection.
