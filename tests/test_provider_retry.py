@@ -83,12 +83,21 @@ async def test_stated_wait_and_header_precedence(httpx_mock: HTTPXMock) -> None:
         assert err.value.retry_after_s == expected
 
 
-async def test_provider_long_wait_falls_through(httpx_mock: HTTPXMock) -> None:
+@pytest.mark.parametrize(
+    "opts",
+    [READERS.with_updates(timeout_s=3), READERS.with_updates(polite_max_wait_s=1)],
+    ids=["deadline", "max-wait"],
+)
+async def test_provider_long_wait_falls_through(opts: ScrapeOptions, httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
-        status_code=429, headers={"Retry-After": "90"}, json={"message": "limited"}
+        status_code=429, headers={"Retry-After": "10"}, json={"message": "limited"}
     )
     httpx_mock.add_response(text="Success")
-    result = await scrape(URL, READERS.with_updates(timeout_s=3))
+    result = await scrape(URL, opts)
+    assert [request.url.host for request in httpx_mock.get_requests()] == [
+        "api.keenable.ai",
+        "r.jina.ai",
+    ]
     assert result.engine == "jina"
     assert result.failures == ["keenable:error:HTTP 429: limited"]
 
@@ -143,9 +152,11 @@ async def test_generic_http_status(monkeypatch: pytest.MonkeyPatch, httpx_mock: 
 
     monkeypatch.setattr(KeenableEngine, "_fetch", fetch)
     httpx_mock.add_response(status_code=503, headers={"Retry-After": "25"})
-    with pytest.raises(PoliteWaitTooLong) as caught:
-        await scrape(URL, READERS.with_updates(polite_max_wait_s=1))
-    assert caught.value.wait_s == 25
+    httpx_mock.add_response(text="Success")
+    result = await scrape(URL, READERS.with_updates(polite_max_wait_s=1))
+    assert result.engine == "jina"
+    assert result.failures[0].startswith("keenable:error:")
+    assert "503" in result.failures[0]
 
 
 def _provider_slot(directory: Path) -> float:

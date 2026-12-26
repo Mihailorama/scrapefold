@@ -33,7 +33,6 @@ from dataclasses import dataclass, replace
 import httpx
 import tldextract
 
-from scrapefold.crawler.polite import _check_wait
 from scrapefold.detection import is_suspicious, reclassify_from_response
 from scrapefold.engines import get_engine
 from scrapefold.engines.base import (
@@ -407,14 +406,15 @@ async def _attempt_engine(
             # Credit cost even on error — the paid request was made.
             total_cost += engine_cost
             total_elapsed += float(exc.elapsed_ms)
+            provider_overloaded = exc.status_code in (429, 503)
             if (
-                exc.status_code in (429, 503)
+                provider_overloaded
                 and provider_retries < 2
                 and budget_cost_usd + total_cost + engine_cost <= max_cost_usd
             ):
                 delay = exc.retry_after_s if exc.retry_after_s is not None else 2**provider_retries
-                _check_wait(delay, opts.polite_max_wait_s)
-                if loop.time() + delay < deadline:
+                limit = opts.polite_max_wait_s
+                if (limit is None or delay <= limit) and loop.time() + delay < deadline:
                     provider_retries += 1
                     started = loop.time()
                     await asyncio.sleep(delay)
@@ -423,7 +423,8 @@ async def _attempt_engine(
             if session is not None and proxy_pool is not None:
                 proxy_pool.report(session, blocked=True)
             if (
-                use_rotation
+                not provider_overloaded
+                and use_rotation
                 and rotation < max_rotations
                 and proxy_pool is not None
                 and proxy_pool.usable()
