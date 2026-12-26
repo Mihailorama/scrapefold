@@ -78,14 +78,16 @@ camoufox     = ["camoufox[geoip]>=0.4"]
 trafilatura  = ["trafilatura>=2.0"]
 # --- interfaces ---
 browser      = ["playwright>=1.40"]
+s3           = ["boto3>=1.36"]
 search       = []
 treg         = []
 mcp          = ["mcp>=1.27", "curl_cffi>=0.11"]  # impersonate engine on by default for MCP users
 # --- meta ---
 all = [
-    "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp]",
+    "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp,s3]",
 ]
 test = [
+    "boto3>=1.36",
     "mcp>=1.27",
     "pytest>=9.0",
     "pytest-asyncio>=1.3",

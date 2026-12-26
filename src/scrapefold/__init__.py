@@ -173,7 +173,17 @@ async def scrape(
     (e.g. during a ``crawl_site`` run). When ``None`` (default), an ephemeral
     pool is created and closed for each call.
     """
-    return await _walk(url, opts, pool=pool)
+    cache = None
+    if opts and not opts.skip_cache and "s3_cache" in opts.extra:
+        from scrapefold.s3_cache import lookup
+
+        cache, hit = await asyncio.to_thread(lookup, url, opts.extra["s3_cache"])
+        if hit is not None:
+            return hit
+    result = await _walk(url, opts, pool=pool)
+    if cache is not None:
+        cache.enqueue(url, result)
+    return result
 
 
 async def crawl_site(
