@@ -739,6 +739,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -747,8 +750,9 @@
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
-        "keenable",
-        "exa"
+        "exa",
+        "serper",
+        "keenable"
       ]
     ],
     "linkedin_profile": [
@@ -1056,6 +1060,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -1064,8 +1071,9 @@
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
-        "keenable",
-        "exa"
+        "exa",
+        "serper",
+        "keenable"
       ]
     ],
     "russian_social": [
@@ -1185,19 +1193,22 @@
         "impersonate"
       ],
       [
+        "exa"
+      ],
+      [
         "jina"
       ],
       [
-        "scrapingdog"
+        "firecrawl"
       ],
       [
         "brightdata_unlocker_sync"
       ],
       [
-        "keenable"
+        "serper"
       ],
       [
-        "exa"
+        "keenable"
       ]
     ],
     "datadome_protected": [
@@ -1205,19 +1216,22 @@
         "impersonate"
       ],
       [
+        "exa"
+      ],
+      [
         "jina"
       ],
       [
-        "scrapingdog"
+        "firecrawl"
       ],
       [
         "brightdata_unlocker_sync"
       ],
       [
-        "keenable"
+        "serper"
       ],
       [
-        "exa"
+        "keenable"
       ]
     ],
     "akamai_protected": [
@@ -1225,19 +1239,22 @@
         "impersonate"
       ],
       [
+        "exa"
+      ],
+      [
         "jina"
       ],
       [
-        "scrapingdog"
+        "firecrawl"
       ],
       [
         "brightdata_unlocker_sync"
       ],
       [
-        "keenable"
+        "serper"
       ],
       [
-        "exa"
+        "keenable"
       ]
     ],
     "perimeterx_protected": [
@@ -1245,19 +1262,22 @@
         "impersonate"
       ],
       [
+        "exa"
+      ],
+      [
         "jina"
       ],
       [
-        "scrapingdog"
+        "firecrawl"
       ],
       [
         "brightdata_unlocker_sync"
       ],
       [
-        "keenable"
+        "serper"
       ],
       [
-        "exa"
+        "keenable"
       ]
     ],
     "js_spa": [
@@ -1307,6 +1327,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -1316,8 +1339,9 @@
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
-        "keenable",
-        "exa"
+        "exa",
+        "serper",
+        "keenable"
       ]
     ]
   },

@@ -118,3 +118,29 @@ async def test_batch_keeps_failures(monkeypatch):
     assert isinstance(results[URLS[0]], AllEnginesFailed)
     assert results[URLS[0]].reason == "blocked"
     assert results[URLS[1]].engine == "requests"
+
+
+@pytest.mark.parametrize("concurrency,window", [(1, 1000), (110, 1100)])
+async def test_batch_reads_only_one_window_ahead(monkeypatch, concurrency, window):
+    read = 0
+
+    def urls():
+        nonlocal read
+        for i in range(window + 3):
+            read += 1
+            yield f"https://example.com/{i}"
+
+    async def fetch(self, url, opts):
+        return page(self.NAME, url)
+
+    register(monkeypatch, "requests", fetch)
+    stream = scrape_many(urls(), ScrapeOptions(engines=("requests",)), concurrency)
+    try:
+        assert read == 0
+        await anext(stream)
+        assert read == window
+        await anext(stream)
+        assert read == window + 1
+        assert len([item async for item in stream]) == window + 1
+    finally:
+        await stream.aclose()

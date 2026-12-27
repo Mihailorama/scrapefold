@@ -57,11 +57,22 @@ def test_free_before_paid():
     assert "camoufox" in GENERAL
 
 
-async def test_last_paid_reached(ladder):
-    calls, replies, _ = ladder
-    replies["firecrawl"] = 200
-    assert (await scrape(URL, ScrapeOptions(mode="quality"))).engine == "firecrawl"
-    assert "camoufox" in [name for name, *_ in calls]
+async def test_quality_keeps_copies_last(ladder):
+    calls, _, _ = ladder
+    with pytest.raises(AllEnginesFailed):
+        await scrape(URL, ScrapeOptions(mode="quality"))
+    names = [name for name, *_ in calls]
+    assert set(names[:-1]) == set(GENERAL)
+    assert names[-2:] == ["keenable", "wayback"]
+    assert names[:7] == [
+        "requests",
+        "impersonate",
+        "exa",
+        "jina",
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "serper",
+    ]
 
 
 @pytest.mark.parametrize("extra", [{"policy": Policy(paid_allowed=False)}, {"max_cost_usd": 0}])
@@ -80,7 +91,7 @@ async def test_free_only(ladder, extra):
 
 async def test_http_and_remote_caps(ladder):
     calls, replies, _ = ladder
-    replies.update(jina=200)
+    replies.update(exa=200)
     await scrape(URL)
     assert [cap for _, _, cap in calls] == [8, 8, 25]
 
@@ -221,10 +232,10 @@ async def test_reclassification_uses_remote_before_slow_browsers(ladder):
         1,
         meta={"status_code": 403, "cookies": {"datadome": "x"}, "headers": {"x-datadome": "1"}},
     )
-    replies["scrapingdog"] = 200
+    replies["firecrawl"] = 200
     result = await scrape(URL)
     assert "reclassified:static_general->datadome_protected" in result.failures
-    assert [name for name, *_ in calls] == ["requests", "impersonate", "jina", "scrapingdog"]
+    assert [name for name, *_ in calls] == ["requests", "impersonate", "exa", "jina", "firecrawl"]
     assert calls[-2][0] == "jina"
 
 
@@ -277,14 +288,26 @@ async def test_certificate_failure_keeps_local_browsers(ladder, kind):
 @pytest.mark.parametrize(
     "reply,tail,reason",
     [
-        (403, "jina scrapingdog brightdata_unlocker_sync keenable exa", "blocked"),
-        (202, "jina scrapingdog keenable", "blocked"),
-        (ssl.SSLCertVerificationError(), "crawl4ai scrapling_stealth keenable", "tls"),
-        (ConnectionRefusedError(), "jina brightdata_unlocker_sync keenable", "connection_refused"),
-        (ConnectionResetError(), "jina brightdata_unlocker_sync keenable", "connection_reset"),
-        (httpx.ReadTimeout("slow"), "crawl4ai scrapingdog keenable", "timeout"),
-        (502, "crawl4ai scrapingdog keenable", "server_error"),
-        (RuntimeError("unexpected"), "lightpanda crawl4ai jina scrapingdog keenable", "unknown"),
+        (403, "exa jina firecrawl brightdata_unlocker_sync serper keenable", "blocked"),
+        (202, "exa jina scrapingdog keenable", "blocked"),
+        (ssl.SSLCertVerificationError(), "selenium crawl4ai exa serper keenable", "tls"),
+        (
+            ConnectionRefusedError(),
+            "jina brightdata_unlocker_sync serper keenable",
+            "connection_refused",
+        ),
+        (
+            ConnectionResetError(),
+            "jina brightdata_unlocker_sync serper keenable",
+            "connection_reset",
+        ),
+        (httpx.ReadTimeout("slow"), "crawl4ai scrapingdog jina serper keenable", "timeout"),
+        (502, "crawl4ai scrapingdog jina serper keenable", "server_error"),
+        (
+            RuntimeError("unexpected"),
+            "lightpanda crawl4ai exa jina scrapingdog serper keenable",
+            "unknown",
+        ),
     ],
 )
 async def test_balanced_routes(ladder, reply, tail, reason):
@@ -300,12 +323,12 @@ async def test_balanced_routes(ladder, reply, tail, reason):
 @pytest.mark.parametrize(
     "mode,order",
     [
-        ("fast", "exa keenable jina"),
+        ("fast", "requests impersonate exa jina keenable"),
         (
             "copy_first",
-            "keenable exa requests impersonate jina scrapingdog brightdata_unlocker_sync",
+            "exa keenable requests impersonate jina firecrawl brightdata_unlocker_sync serper",
         ),
-        ("free", "requests impersonate jina keenable"),
+        ("free", "requests impersonate jina scrapling_stealth camoufox keenable"),
     ],
 )
 async def test_modes(ladder, mode, order):
@@ -332,9 +355,16 @@ async def test_shell_routes_to_browser(ladder):
 async def test_remote_connection_failure_goes_to_copies(ladder):
     calls, replies, _ = ladder
     replies.update(dict.fromkeys(["requests", "impersonate", "jina"], ConnectionRefusedError()))
-    replies["keenable"] = 200
+    ages = []
+
+    def cached_exa(opts):
+        ages.append(opts.extra.get("exa_maxAgeHours"))
+        return ScrapeResult(URL, "", "", None, "exa", 1)
+
+    replies.update(exa=cached_exa, keenable=200)
     assert (await scrape(URL, ScrapeOptions(mode="quality"))).engine == "keenable"
-    assert [name for name, *_ in calls] == ["requests", "impersonate", "jina", "keenable"]
+    assert ages == [-1]
+    assert [name for name, *_ in calls] == ["requests", "impersonate", "jina", "exa", "keenable"]
 
 
 @pytest.mark.parametrize(
@@ -381,3 +411,78 @@ async def test_wayback_single_attempt(ladder):
     with pytest.raises(AllEnginesFailed):
         await scrape(URL, ScrapeOptions(mode="fast"))
     assert [name for name, *_ in calls].count("wayback") == 1
+
+
+@pytest.mark.parametrize(
+    "mode,reply,tail",
+    [
+        ("fast", ssl.SSLCertVerificationError(), "selenium exa keenable"),
+        ("free", 202, "jina scrapling_stealth camoufox keenable"),
+        ("free", ssl.SSLCertVerificationError(), "selenium crawl4ai scrapling_stealth keenable"),
+        ("free", ConnectionRefusedError(), "jina keenable"),
+        ("free", 503, "crawl4ai selenium jina keenable"),
+        ("free", RuntimeError(), "lightpanda crawl4ai jina keenable"),
+    ],
+)
+async def test_mode_by_failure(ladder, mode, reply, tail):
+    calls, replies, _ = ladder
+    replies.update(requests=reply, impersonate=reply)
+    with pytest.raises(AllEnginesFailed):
+        await scrape(URL, ScrapeOptions(mode=mode, allow_archive=False))
+    assert [name for name, *_ in calls] == ["requests", "impersonate", *tail.split()]
+
+
+async def test_fast_does_not_pay_for_easy_pages(ladder):
+    calls, replies, _ = ladder
+    replies["requests"] = 200
+    await scrape(URL, ScrapeOptions(mode="fast"))
+    assert [name for name, *_ in calls] == ["requests"]
+
+
+@pytest.mark.parametrize(
+    "opts,age",
+    [
+        (ScrapeOptions(), 0),
+        (ScrapeOptions(extra={"exa_maxAgeHours": 7}), 7),
+        (ScrapeOptions(mode="copy_first"), -1),
+        (ScrapeOptions(engines=("exa",)), None),
+    ],
+)
+async def test_exa_age_policy(ladder, opts, age):
+    _, replies, _ = ladder
+    seen = []
+
+    def record(call_opts):
+        seen.append(call_opts.extra.get("exa_maxAgeHours"))
+        return ScrapeResult(URL, "page", "page", None, "exa", 1)
+
+    replies["exa"] = record
+    await scrape(URL, opts)
+    assert seen == [age]
+
+
+@pytest.mark.parametrize("available", [True, False])
+async def test_copy_reserve(ladder, available):
+    calls, replies, unavailable = ladder
+    if not available:
+        unavailable.add("keenable")
+    replies.update(
+        requests=(403, 8000),
+        impersonate=(403, 8000),
+        exa=(403, 25000),
+        jina=(403, 11000),
+        firecrawl=200,
+        keenable=200,
+    )
+    result = await scrape(URL)
+    assert calls[3][2] == (11 if available else 19)
+    assert result.engine == ("keenable" if available else "firecrawl")
+    assert calls[-1][2] == 8
+
+
+async def test_no_reserve_when_keyed_copy_exceeds_budget(ladder, monkeypatch):
+    calls, replies, _ = ladder
+    monkeypatch.setenv("KEENABLE_API_KEY", "configured")
+    replies.update(requests=(403, 8000), impersonate=(403, 8000), jina=200)
+    await scrape(URL, ScrapeOptions(timeout_s=30, extra={"max_cost_usd": 0}))
+    assert calls[-1] == ("jina", URL, 14)

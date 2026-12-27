@@ -211,13 +211,21 @@ async def scrape_many(
             return AllEnginesFailed(url, [str(exc)])
 
     tasks: set[asyncio.Task[ScrapeResult | AllEnginesFailed]] = set()
+    completed: asyncio.Queue[asyncio.Task[ScrapeResult | AllEnginesFailed]] = asyncio.Queue()
+    window = max(1000, 10 * concurrency)
     try:
         for url in urls:
             task = asyncio.create_task(one(url))
             tasks.add(task)
-            task.add_done_callback(tasks.discard)
-        for done in asyncio.as_completed(tasks):
-            yield await done
+            task.add_done_callback(completed.put_nowait)
+            if len(tasks) == window:
+                done = await completed.get()
+                tasks.remove(done)
+                yield done.result()
+        while tasks:
+            done = await completed.get()
+            tasks.remove(done)
+            yield done.result()
     finally:
         for task in tasks:
             task.cancel()

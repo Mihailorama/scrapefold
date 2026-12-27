@@ -241,7 +241,7 @@ def _result_from_payload(url: str, payload: dict[str, Any], mode: str = "") -> S
     page = _page_text(payload) if mode == "contents" else ""
     status = (payload.get("statuses") or [{}])[0]
     item = (payload.get("results") or [{}])[0]
-    source = "live" if status.get("source") in {"live", "livecrawl"} else "index"
+    source = "live" if status.get("source") in {"crawled", "live", "livecrawl"} else "index"
     text_out, markdown_out = (page, page) if page else json_to_scrape_text(payload)
     return ScrapeResult(
         url=url,

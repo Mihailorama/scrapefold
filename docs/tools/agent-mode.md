@@ -20,10 +20,11 @@ For general pages set `ScrapeOptions(mode="quality")`, pass `--mode quality` to
 `engines` list takes precedence. Site-specific routes keep their specialized providers.
 
 - `balanced` (default) chooses [fallbacks by failure](../architecture/overview.md#general-ladder-for-static_general).
-- `quality` then tries the remaining general engines within the time and cost budgets.
-- `fast` tries Exa, Keenable and Jina.
+- `quality` adds all remaining live general engines before Keenable.
+- `fast` starts with Requests and Impersonate, then tries Exa, Jina and Keenable.
+  After a certificate error the fallbacks are Selenium, Exa and Keenable.
 - `free` skips paid engines and uses public Keenable and Jina even if keys are set.
-- `copy_first` asks Keenable and Exa for indexed versions before contacting the site.
+- `copy_first` asks Exa and Keenable for indexed versions before contacting the site.
 
 Each mode makes one paced Wayback attempt at the end if time remains.
 Set `allow_archive=False` to disable it. DNS and confirmed missing pages retain
@@ -36,7 +37,10 @@ carry `copy_undated=True`. A publication date does not establish copy age.
 `usage.sku`. The keyless endpoint omits usage, so by default we request an
 indexed copy only. Use `extra={"keenable_max_age_hours": 0}` for a live read
 (the legacy `keenable_live=True` maps to zero). [Exa Contents](https://exa.ai/docs/reference/get-contents)
-reports the source in `statuses`. On failure, `AllEnginesFailed.reason` and
+reports `crawled` for live reads and `cached` for indexed copies in `statuses`.
+General routes request live Exa content with `exa_maxAgeHours=0`. Set this key
+in `extra` to override it. Copy-first and copy-only reads default to indexed
+content. Explicit engine lists retain provider defaults. On failure, `AllEnginesFailed.reason` and
 `.message` summarize the outcome. Inspect `.attempts` for per-engine details.
 
 ## Batch fetches
@@ -60,7 +64,8 @@ async def read_pages(urls):
             print(outcome.url, outcome.engine, outcome.meta["content_source"])
 ```
 
-The iterator starts one task per input URL and yields in completion order.
+The iterator consumes URLs lazily, keeping at most `max(1000, 10 * concurrency)`
+walks in flight. It yields in completion order and refills the window as you read.
 Requests and Impersonate share the HTTP limit (`concurrency`). Local browsers
 share three slots. Firecrawl gets two, Scrapingdog five, and other remote
 providers ten each. Override a group with `limits={"http": 50, "browsers": 1}`
@@ -75,7 +80,9 @@ These cooldowns end with the batch. Existing provider pacing still applies.
 even for direct calls to `get_engine("requests")().scrape()`. Domain and provider
 queue waits pause the timer. The router shares the time budget across engines.
 The [general ladder](../architecture/overview.md#general-ladder-for-static_general)
-caps the first two HTTP engines at eight seconds each. With explicit engines,
+caps each initial HTTP engine at eight seconds and later attempts at 25 seconds.
+When Keenable is still ahead and available, live steps leave eight seconds
+for that final copy. With explicit engines,
 Requests leaves up to five seconds (at most half the remaining budget) for fallbacks.
 
 Run `scrapefold doctor` for the general ladder's readiness and install commands.

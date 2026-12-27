@@ -404,6 +404,7 @@ def _install_hint(name: str) -> str:
             "cloakbrowser",
             "camoufox",
             "pydoll",
+            "selenium",
             "crawl4ai",
             "firecrawl",
             "scrapingbee",

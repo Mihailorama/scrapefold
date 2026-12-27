@@ -429,6 +429,7 @@ _GENERAL_LADDER: Ladder = (
     _seq("pydoll", max_timeout_s=25),
     _seq("cloakbrowser", max_timeout_s=25),
     _seq("crawl4ai", max_timeout_s=_BROWSER_CAP_S),
+    _seq("selenium", max_timeout_s=25),
     _seq("jina", cost=_FREE),
     _race(
         "firecrawl",
@@ -437,8 +438,9 @@ _GENERAL_LADDER: Ladder = (
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
-        "keenable",
         "exa",
+        "serper",
+        "keenable",
         budget_accounting="sum_all",  # paid engines: each attempted req is billed
     ),  # T3: Firecrawl and Bright Data cover different sites (2026-12-08 bench)
 )
@@ -460,25 +462,39 @@ def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
 
 
 # SCRAPEFOLD-97. The static ladder is the inventory. These rows select its tail.
-_COPIES = ("keenable", "exa")
-_DEFAULT = ("lightpanda", "crawl4ai", "jina", "scrapingdog", "keenable")
+_COPIES = ("exa", "keenable")
+_DEFAULT = ("lightpanda", "crawl4ai", "exa", "jina", "scrapingdog", "serper", "keenable")
 _BALANCED = {
-    "blocked": ("jina", "scrapingdog", "brightdata_unlocker_sync", "keenable", "exa"),
-    "robot_check": ("jina", "scrapingdog", "keenable"),
-    "certificate": ("crawl4ai", "scrapling_stealth", "keenable"),
-    "no_connection": ("jina", "brightdata_unlocker_sync", "keenable"),
-    "slow_or_server_error": ("crawl4ai", "scrapingdog", "keenable"),
+    "blocked": ("exa", "jina", "firecrawl", "brightdata_unlocker_sync", "serper", "keenable"),
+    "robot_check": ("exa", "jina", "scrapingdog", "keenable"),
+    "certificate": ("selenium", "crawl4ai", "exa", "serper", "keenable"),
+    "no_connection": ("jina", "brightdata_unlocker_sync", "serper", "keenable"),
+    "slow_or_server_error": ("crawl4ai", "scrapingdog", "jina", "serper", "keenable"),
     "script_shell": _DEFAULT,
     "other": _DEFAULT,
 }
+_FREE_BLOCK = ("jina", "scrapling_stealth", "camoufox", "keenable")
+_FREE_DEFAULT = ("lightpanda", "crawl4ai", "jina", "keenable")
 _GENERAL_TAIL = flatten_ladder(_GENERAL_LADDER)[2:]
 ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
     "balanced": _BALANCED,
     "quality": {
-        reason: tuple(dict.fromkeys(order + _GENERAL_TAIL)) for reason, order in _BALANCED.items()
+        reason: tuple(dict.fromkeys(order[:-1] + _GENERAL_TAIL))
+        for reason, order in _BALANCED.items()
     },
-    "fast": dict.fromkeys(_BALANCED, ("exa", "keenable", "jina")),
-    "free": _BALANCED,  # The router filters by capability and forces public endpoints.
+    "fast": {
+        **dict.fromkeys(_BALANCED, ("exa", "jina", "keenable")),
+        "certificate": ("selenium", "exa", "keenable"),
+    },
+    "free": {
+        "blocked": _FREE_BLOCK,
+        "robot_check": _FREE_BLOCK,
+        "certificate": ("selenium", "crawl4ai", "scrapling_stealth", "keenable"),
+        "no_connection": ("jina", "keenable"),
+        "slow_or_server_error": ("crawl4ai", "selenium", "jina", "keenable"),
+        "script_shell": _FREE_DEFAULT,
+        "other": _FREE_DEFAULT,
+    },
     "copy_first": {
         reason: tuple(dict.fromkeys(_COPIES + order)) for reason, order in _BALANCED.items()
     },

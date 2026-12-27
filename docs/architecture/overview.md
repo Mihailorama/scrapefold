@@ -158,16 +158,20 @@ Race semantics are encoded as data on the step, not as router convention.
 
 ### General ladder (for `static_general`)
 
-For general pages, `balanced` starts with Requests and Impersonate (eight seconds each). The last recognized HTTP failure selects a row in `ladders.ROUTES` (SCRAPEFOLD-97). Each subsequent attempt gets up to 25 seconds within the remaining page budget.
+For general pages, Requests and Impersonate run first with eight seconds each, except in `copy_first`. The last recognized HTTP failure selects a row in `ladders.ROUTES` (SCRAPEFOLD-97). Each subsequent attempt gets up to 25 seconds within the remaining page budget.
 
-| Reason | Fallbacks in order |
-|---|---|
-| Block or known protection | Jina, Scrapingdog, Bright Data, Keenable, Exa |
-| Robot check (202) | Jina, Scrapingdog, Keenable |
-| Certificate verification | Crawl4AI, Scrapling Stealth, Keenable |
-| No connection | Jina, Bright Data, Keenable |
-| Read timeout or server error | Crawl4AI, Scrapingdog, Keenable |
-| Script shell or other failure | Lightpanda, Crawl4AI, Jina, Scrapingdog, Keenable |
+| Reason | Balanced fallbacks in order | Free fallbacks in order |
+|---|---|---|
+| Block or known protection | Exa, Jina, Firecrawl, Bright Data, Serper, Keenable | Jina, Scrapling Stealth, Camoufox, Keenable |
+| Robot check (202) | Exa, Jina, Scrapingdog, Keenable | Jina, Scrapling Stealth, Camoufox, Keenable |
+| Certificate verification | Selenium, Crawl4AI, Exa, Serper, Keenable | Selenium, Crawl4AI, Scrapling Stealth, Keenable |
+| No connection | Jina, Bright Data, Serper, Keenable | Jina, Keenable |
+| Read timeout or server error | Crawl4AI, Scrapingdog, Jina, Serper, Keenable | Crawl4AI, Selenium, Jina, Keenable |
+| Script shell or other failure | Lightpanda, Crawl4AI, Exa, Jina, Scrapingdog, Serper, Keenable | Lightpanda, Crawl4AI, Jina, Keenable |
+
+`fast` follows the HTTP pair with Exa, Jina and Keenable. For certificate errors it uses Selenium, Exa and Keenable instead.
+`quality` inserts all remaining live engines before Keenable. When Keenable can still run, the router reserves eight seconds for it. Wayback remains the final optional fallback.
+`copy_first` starts with indexed Exa and Keenable, then resumes the balanced walk without repeating those providers.
 
 The static general ladder lists the engines available to `quality`. The [mode guide](../tools/agent-mode.md#ladder-modes) covers overrides and archive fallback. The default `max_engines` is 24. Missing packages, credentials and browser builds do not consume slots.
 

@@ -251,7 +251,9 @@ def test_engine_registered() -> None:
     assert get_engine("exa").__name__ == "ExaEngine"
 
 
-@pytest.mark.parametrize("source,expected", [("cached", "index"), ("live", "live")])
+@pytest.mark.parametrize(
+    "source,expected", [("cached", "index"), ("crawled", "live"), ("live", "live")]
+)
 async def test_contents_source(source, expected, httpx_mock):
     httpx_mock.add_response(
         json={

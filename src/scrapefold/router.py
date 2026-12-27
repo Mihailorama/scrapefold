@@ -333,6 +333,25 @@ def _missing_browser(exc: EngineError) -> bool:
     )
 
 
+def _public_keenable(opts: ScrapeOptions, policy: Policy) -> bool:
+    return (
+        (not opts.engines and opts.mode == "free")
+        or not os.getenv("KEENABLE_API_KEY")
+        or not policy.paid_allowed
+    )
+
+
+def _copy_available(
+    pool: EnginePool, opts: ScrapeOptions, policy: Policy, remaining_cost: float
+) -> bool:
+    if isinstance(pool, _BatchPool) and pool.cooling("keenable"):
+        return False
+    engine = pool.get("keenable")
+    return engine.is_available() and (
+        _public_keenable(opts, policy) or engine.CAPABILITIES.estimated_cost_usd <= remaining_cost
+    )
+
+
 def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: float) -> bool:
     for name in names:
         if name in _LOCAL:
@@ -367,6 +386,7 @@ async def _attempt_engine(
     failures: list[str],
     attempts: list[ScrapeAttempt],
     proxy_pool: SessionPool | None = None,
+    live_left: float | None = None,
 ) -> _AttemptResult:
     """Try one engine through all gates.
 
@@ -419,16 +439,16 @@ async def _attempt_engine(
     if route.copies_only and not opts.engines and canonical not in (*_COPIES, "wayback"):
         return skip(canonical, "no_connection")
     free = not opts.engines and opts.mode == "free"
-    public_fetch = canonical == "keenable" and (
-        free or not os.getenv("KEENABLE_API_KEY") or not policy.paid_allowed
-    )
+    public_fetch = canonical == "keenable" and _public_keenable(opts, policy)
     if public_fetch:
         opts = opts.with_updates(extra={**opts.extra, "keenable_keyless": True})
     if (
-        route.copies_only or (not opts.engines and opts.mode == "copy_first")
-    ) and canonical in _COPIES:
+        not opts.engines
+        and (route.copies_only or opts.mode == "copy_first")
+        and canonical in _COPIES
+    ):
         opts = opts.with_updates(
-            extra={**opts.extra, "keenable_max_age_hours": -1, "exa_maxAgeHours": -1}
+            extra={"keenable_max_age_hours": -1, "exa_maxAgeHours": -1, **opts.extra}
         )
     local_browser = canonical in _LOCAL - _HTTP
     if local_browser and route.connection_failures == _HTTP:
@@ -522,6 +542,15 @@ async def _attempt_engine(
                 logger.debug("router: probe failed engine=%s for %s", canonical, url)
                 dedup_seen.add(canonical)
                 return skip(canonical, "probe_failed")
+
+    if (
+        live_left is not None
+        and live_left < opts.timeout_s
+        and _copy_available(route.pool, opts, policy, max_cost_usd - budget_cost_usd)
+    ):
+        if live_left <= 0:
+            return skip(canonical, "copy_reserve")
+        opts = opts.with_updates(timeout_s=live_left)
 
     # Mark as seen and as tried before the call so errors still count.
     dedup_seen.add(canonical)
@@ -952,9 +981,7 @@ async def _walk_inner(
     ladder_steps = list(ladder)
     if general:
         ladder_steps = ladder_steps[:2]
-        if opts.mode == "fast":
-            ladder_steps = list(general_steps("fast", "other", opts.allow_archive))
-        elif opts.mode == "copy_first":
+        if opts.mode == "copy_first":
             ladder_steps = list(general_steps("copy_first", "other", False)[:2]) + ladder_steps
     elif site_class.endswith("_protected"):
         ladder_steps = [ladder[0], *general_steps(opts.mode, "blocked", opts.allow_archive)]
@@ -1014,15 +1041,40 @@ async def _walk_inner(
                     attempts.append(ScrapeAttempt(engine_name, "remote_reserve"))
                     continue
                 step_cap_s = min(step_cap_s or opts.timeout_s, local_left)
+            call_opts = _with_remaining_timeout(
+                opts,
+                budget.elapsed_ms,
+                cap_s=step_cap_s,
+                reserve=engine_name == "requests" and step_index < len(ladder_steps),
+            )
+            routed = general or site_class.endswith("_protected")
+            if (
+                routed
+                and engine_name == "exa"
+                and not route.copies_only
+                and opts.mode != "copy_first"
+            ):
+                call_opts = call_opts.with_updates(extra={"exa_maxAgeHours": 0, **opts.extra})
+            # The HTTP prefix runs before the failure-specific tail is known.
+            live_left = None
+            if (
+                routed
+                and not route.missing
+                and opts.mode != "copy_first"
+                and "keenable" not in ladder_dedup_seen
+                and len(budget.engines_tried) + 1 < max_engines
+                and (
+                    engine_name in _HTTP
+                    or "keenable" in flatten_ladder(tuple(ladder_steps[step_index:]))
+                )
+                and (engine_name != "requests" or opts.timeout_s > 8)
+            ):
+                live_left = opts.timeout_s - budget.elapsed_ms / 1000 - 8
             attempt = await _attempt_engine(
                 engine_name=engine_name,
                 route=route,
-                opts=_with_remaining_timeout(
-                    opts,
-                    budget.elapsed_ms,
-                    cap_s=step_cap_s,
-                    reserve=engine_name == "requests" and step_index < len(ladder_steps),
-                ),
+                live_left=live_left,
+                opts=call_opts,
                 policy=policy,
                 budget_cost_usd=budget.cost_usd,
                 budget_engines_tried=budget.engines_tried,
