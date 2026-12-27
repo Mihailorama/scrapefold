@@ -45,9 +45,9 @@ def _root(
         help="Print version and exit.",
     ),
 ) -> None:
-    from scrapefold.envfile import load_env_file
+    from scrapefold.envfile import ensure_env_loaded
 
-    load_env_file()
+    ensure_env_loaded()
 
 
 @app.command()
@@ -318,21 +318,69 @@ def _doctor_report() -> dict[str, Any]:
     import platform
 
     from scrapefold.engines import get_engine
+    from scrapefold.ladders import flatten_ladder, get_ladder
 
+    names = flatten_ladder(get_ladder("static_general"))
+    general: dict[str, dict[str, str]] = {}
     engines: dict[str, str] = {}
     for name in list_engine_names():
         try:
-            get_engine(name)
+            cls = get_engine(name)
             engines[name] = "ok"
+            if name in names:
+                engine = cls()
+                if not engine.is_installed():
+                    status = "not installed"
+                else:
+                    if name == "camoufox":
+                        from scrapefold.engines.camoufox import _browser_executable
+
+                        _browser_executable()
+                    status = "ready" if engine.is_available() else "no key"
         except Exception as exc:
             engines[name] = f"unavailable: {exc}"
+            status = "not installed"
+        if name in names:
+            general[name] = {"status": status, "install": _install_hint(name)}
 
     return {
         "version": scrapefold.__version__,
         "python": platform.python_version(),
         "mcp_extra": importlib.util.find_spec("mcp") is not None,
         "engines": engines,
+        "general": {name: general[name] for name in names},
     }
+
+
+def _install_hint(name: str) -> str:
+    extra = {"scrapling_stealth": "scrapling"}.get(name, name)
+    package = (
+        f'"scrapefold[{extra}]"'
+        if extra
+        in {
+            "impersonate",
+            "obscura",
+            "scrapling",
+            "cloakbrowser",
+            "camoufox",
+            "pydoll",
+            "crawl4ai",
+            "firecrawl",
+            "scrapingbee",
+        }
+        else "scrapefold"
+    )
+    setup = {
+        "obscura": "install -Dm755 ./obscura ~/.local/bin/obscura",
+        "scrapling": "scrapling install",
+        "camoufox": "python -m camoufox fetch",
+        "cloakbrowser": "cloakbrowser login",
+        "crawl4ai": "crawl4ai-setup",
+    }
+    if name == "lightpanda":
+        return "install -Dm755 ./lightpanda ~/.local/bin/lightpanda"
+    command = f"pip install {package}"
+    return f"{command} && {setup[extra]}" if extra in setup else command
 
 
 @app.command()
@@ -357,6 +405,9 @@ def doctor(
     typer.echo(f"engines: {len(ok)}/{len(report['engines'])} importable")
     for name, status in missing.items():
         typer.echo(f"  {name}: {status}")
+    typer.echo("General ladder")
+    for name, info in report["general"].items():
+        typer.echo(f"  {name}: {info['status']} — {info['install']}")
 
 
 # ---------------------------------------------------------------------------

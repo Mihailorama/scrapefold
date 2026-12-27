@@ -18,8 +18,18 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 `timeout_s` bounds the entire async fetch, including redirects and body reads,
 even for direct calls to `get_engine("requests")().scrape()`. Domain and provider
 queue waits pause the timer. The router shares the time budget across engines.
-When Requests has a fallback, it leaves up to five seconds (at most half the
-remaining budget) for later engines.
+The [general ladder](../architecture/overview.md#general-ladder-for-static_general)
+reserves half the budget for available remote readers. With explicit engines,
+Requests leaves up to five seconds (at most half the remaining budget) for fallbacks.
+
+Run `scrapefold doctor` for the general ladder's readiness and install commands.
+Binary install commands assume you already downloaded the executable.
+CloakBrowser uses `CLOAKBROWSER_LICENSE_KEY` or the login saved by `cloakbrowser login`.
+The CLI and Python router load provider keys once per process from
+`~/.config/scrapefold/env`, then `~/.config/enrichfold/env`. Environment variables win.
+To disable paid providers, pass `extra={"policy": Policy(paid_allowed=False)}`
+with `Policy` from `scrapefold`. Set `extra={"max_cost_usd": 0.01}` to cap
+estimated spend per page.
 
 Requests accepts up to 20 MiB of decoded page content by default. For example,
 `ScrapeOptions(extra={"max_body_bytes": 1048576})` sets a 1 MiB cap. The engine
@@ -33,7 +43,8 @@ final in polite mode.
 Pass `ScrapeOptions(polite=True)` to `scrape()`, `crawl_site()` or
 `get_engine("requests")().scrape()`. The default is off. With polite mode
 enabled the router always tries Requests first, even if you omit it from
-`engines`. Without explicit fallbacks it uses only Requests.
+`engines`. Omit `engines` to continue through the default ladder.
+Use `engines=("requests",)` to disable fallbacks.
 
 ```python
 from scrapefold import AllEnginesFailed, RobotsDisallowed, ScrapeOptions, scrape
@@ -57,9 +68,9 @@ async def fetch(url):
 ```
 
 A denied or failed robots check stops the walk. After an allowed Requests
-fetch fails or returns a suspicious page, the router tries the other named
-engines in order. Only the initial Requests engine enforces per-hop robots
-checks and domain pacing. Browser and remote readers control their own
+fetch fails or returns a suspicious page, the router tries the remaining
+engines in order. Each local fallback takes a domain pacing slot. Only
+Requests checks robots rules before each hop. Browser and remote readers control their own
 navigation. Use Requests alone when every redirect needs advance approval.
 
 Set `extra={"jina_keyless": True}` to omit the Authorization header for this

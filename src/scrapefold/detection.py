@@ -56,6 +56,20 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
     "To scrape Google use our Google Search API",  # Scrapingdog's refusal JSON
 )
 
+_SHORT_ERROR = re.compile(
+    r"^(?:proxy error:\s*(?:error creating ext request|socket hang up)|"
+    r"\[403\]\s*forbidden error|(?:error\s+)?403\s+forbidden\b|522:\s*connection timed out\b)",
+    re.I,
+)
+_FORBIDDEN_HEADING = re.compile(
+    r"<(?:title|h[1-6])\b[^>]*>\s*(?:error\s+)?403\s+forbidden\s*</(?:title|h[1-6])>", re.I
+)
+_BLOCK_HEADING = re.compile(
+    r"<(?:title|h[1-6])\b[^>]*>\s*(?:(?:error\s+)?522:\s*connection timed out|"
+    r"attention required!\s*\|\s*cloudflare)\s*</(?:title|h[1-6])>",
+    re.I,
+)
+
 # A JS-app shell: little visible text while scripts dominate the document.
 # Measured 2026-11-01: quotes.toscrape.com/js shell = 262 chars text, scripts
 # 78% of HTML; example.com (172 chars, 5% scripts), HN, python.org, react.dev
@@ -132,6 +146,20 @@ def is_suspicious(
 
     if len(text) < min_text_chars and not text.strip():
         logger.debug("is_suspicious: short empty text (%d < %d chars)", len(text), min_text_chars)
+        return True
+
+    visible = text.strip()
+    if len(visible) <= 500 and (
+        _SHORT_ERROR.match(visible.lstrip("# "))
+        or _FORBIDDEN_HEADING.search(html_without_scripts)
+        or ("접근 제한" in visible and "접근이 제한되었어요" in visible)
+    ):
+        return True
+    heading = visible.split("\n", 1)[0].strip("# ").lower()
+    if _BLOCK_HEADING.search(html_without_scripts) or heading in {
+        "522: connection timed out",
+        "attention required! | cloudflare",
+    }:
         return True
 
     if html and len(text.strip()) < min_text_chars:

@@ -81,6 +81,7 @@ class OutscraperEngine(ScrapeEngine):
     """
 
     NAME = "outscraper"
+    REQUIRES_MODULES = ("outscraper",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,

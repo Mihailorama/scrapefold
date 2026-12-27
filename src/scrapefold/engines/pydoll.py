@@ -17,7 +17,7 @@ Introspected surface (pydoll-python 2.x):
       ``tab = await browser.start()`` returns a ``Tab``.
   ChromiumOptions.headless (bool), .add_argument(str), .set_accept_languages(str)
   Tab.go_to(url, timeout=<seconds>)
-  Tab.page_source -> awaitable[str]   (property returning a coroutine)
+  Tab.page_source -> awaitable property (2.x) or async method (3.x)
   Tab.set_cookies(list[CookieParam])  (CookieParam accepts name/value/url)
   Tab.query(css, timeout=<seconds>, raise_exc=False)
   Tab.take_screenshot(as_base64=True) -> str
@@ -144,6 +144,7 @@ class PydollEngine(ScrapeEngine):
     """
 
     NAME = "pydoll"
+    REQUIRES_MODULES = ("pydoll",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,
@@ -177,10 +178,6 @@ class PydollEngine(ScrapeEngine):
         # No API key needed; accept it for interface consistency only.
         super().__init__(api_key)
 
-    def is_available(self) -> bool:
-        """pydoll requires no API key — always available if SDK is installed."""
-        return True
-
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Drive a headless stealth Chromium and return the rendered page."""
         chrome_cls, options_cls = _load_sdk()
@@ -206,7 +203,8 @@ class PydollEngine(ScrapeEngine):
                 # return whatever rendered rather than failing the whole walk.
                 await tab.query(opts.wait_for_selector, timeout=opts.timeout_s, raise_exc=False)
 
-            html = str(await tab.page_source)
+            source = tab.page_source
+            html = str(await (source() if callable(source) else source))
 
             screenshot_b64: str | None = None
             if opts.take_screenshot:

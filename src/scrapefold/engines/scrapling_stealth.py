@@ -128,6 +128,7 @@ class ScraplingStealthEngine(ScrapeEngine):
     """
 
     NAME = "scrapling_stealth"
+    REQUIRES_MODULES = ("scrapling", "playwright")
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,
@@ -155,10 +156,6 @@ class ScraplingStealthEngine(ScrapeEngine):
             "extra",
         }
     )
-
-    def is_available(self) -> bool:
-        """Always available — scrapling requires no API key."""
-        return True
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Call StealthyFetcher.fetch (sync) in a thread, map response to ScrapeResult."""

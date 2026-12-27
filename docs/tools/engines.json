@@ -730,15 +730,23 @@
         "obscura"
       ],
       [
+        "pydoll"
+      ],
+      [
         "cloakbrowser"
+      ],
+      [
+        "crawl4ai"
+      ],
+      [
+        "jina"
       ],
       [
         "firecrawl",
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare",
-        "jina"
+        "cloudflare"
       ]
     ],
     "linkedin_profile": [
@@ -1034,15 +1042,26 @@
         "obscura"
       ],
       [
+        "camoufox"
+      ],
+      [
+        "pydoll"
+      ],
+      [
         "cloakbrowser"
+      ],
+      [
+        "crawl4ai"
+      ],
+      [
+        "jina"
       ],
       [
         "firecrawl",
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare",
-        "jina"
+        "cloudflare"
       ]
     ],
     "russian_social": [
@@ -1250,8 +1269,22 @@
         "obscura"
       ],
       [
-        "scrapling_stealth",
+        "scrapling_stealth"
+      ],
+      [
+        "camoufox"
+      ],
+      [
+        "pydoll"
+      ],
+      [
         "cloakbrowser"
+      ],
+      [
+        "crawl4ai"
+      ],
+      [
+        "jina"
       ],
       [
         "firecrawl",
@@ -1259,8 +1292,7 @@
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare",
-        "jina"
+        "cloudflare"
       ]
     ]
   },

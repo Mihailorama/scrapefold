@@ -34,6 +34,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Try available local engines and keyless Jina before paid providers on general pages. Reserve half the timeout for remote readers, reject short proxy errors, and limit paid checks for missing pages. Python callers now load private provider keys and polite fetches can use the default ladder after robots approval (SCRAPEFOLD-93).
+
 - Follow polite page and robots.txt redirects between a bare host and its `www` alias while checking each destination’s robots rules (SCRAPEFOLD-92).
 
 - Bound trickling responses with a total fetch deadline, excluding pacing waits. Requests caps decoded page bodies at 20 MiB by default, configurable via `extra["max_body_bytes"]` (SCRAPEFOLD-91).

@@ -15,6 +15,8 @@ camoufox 0.5.x flow:
 from __future__ import annotations
 
 import base64
+import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -30,6 +32,18 @@ _TEST_URL = "https://example.com"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def browser_package(monkeypatch, tmp_path):
+    manager = SimpleNamespace(
+        browser_path=MagicMock(return_value=tmp_path),
+        multiversion=SimpleNamespace(compat_flag=tmp_path),
+    )
+    pkg = SimpleNamespace(PKGMAN=manager, launch_path=lambda browser_path: browser_path / "browser")
+    monkeypatch.setitem(sys.modules, "camoufox.pkgman", pkg)
+    monkeypatch.setitem(sys.modules, "camoufox.async_api", SimpleNamespace(telemetry=object()))
+    return pkg
 
 
 def _make_page(
@@ -68,7 +82,7 @@ def _make_camoufox(page: MagicMock | None = None) -> tuple[MagicMock, MagicMock,
 # ---------------------------------------------------------------------------
 
 
-async def test_basic_fetch_success() -> None:
+async def test_basic_fetch_success(browser_package, tmp_path) -> None:
     camoufox, _, _ = _make_camoufox(_make_page(html="<h1>Hi</h1><p>Content</p>"))
 
     with patch("scrapefold.engines.camoufox.AsyncCamoufox", camoufox):
@@ -85,6 +99,9 @@ async def test_basic_fetch_success() -> None:
     launch = camoufox.call_args.kwargs
     assert launch["headless"] is True
     assert launch["humanize"] is True
+    assert launch["telemetry"] is False
+    assert launch["executable_path"] == str(tmp_path / "browser")
+    browser_package.PKGMAN.browser_path.assert_called_once_with(download_if_missing=False)
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +273,7 @@ async def test_sdk_exception_wrapped_in_engine_error() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true() -> None:
+def test_is_available_true(installed_sdk: None) -> None:
     assert CamoufoxEngine().is_available() is True
 
 
@@ -291,3 +308,67 @@ def test_launch_waits_as_long_as_the_scrape_timeout() -> None:
     from scrapefold.engines.camoufox import _adapt_launch
 
     assert _adapt_launch(ScrapeOptions(timeout_s=60))["timeout"] == 60_000
+
+
+@pytest.mark.parametrize("version", ["0.4", "0.5.9"])
+async def test_legacy_browser_resolution(version, browser_package, tmp_path, monkeypatch):
+    pkg = browser_package
+    del pkg.PKGMAN
+    pkg.camoufox_path = MagicMock(return_value=tmp_path)
+    monkeypatch.setitem(sys.modules, "camoufox.async_api", SimpleNamespace())
+    if version == "0.4":
+        monkeypatch.setitem(sys.modules, "camoufox.multiversion", None)
+        pkg.launch_path = lambda: pytest.fail("would enable downloading")
+        pkg.OS_NAME = "lin"
+        pkg.LAUNCH_FILE = {"lin": "browser"}
+        (tmp_path / "browser").touch()
+    else:
+        monkeypatch.setitem(
+            sys.modules, "camoufox.multiversion", SimpleNamespace(COMPAT_FLAG=tmp_path)
+        )
+    launch, _, _ = _make_camoufox()
+    with patch("scrapefold.engines.camoufox.AsyncCamoufox", launch):
+        await CamoufoxEngine().scrape(_TEST_URL)
+    pkg.camoufox_path.assert_called_once_with(download_if_missing=False)
+    assert launch.call_args.kwargs["executable_path"] == str(tmp_path / "browser")
+    assert "telemetry" not in launch.call_args.kwargs
+
+
+@pytest.mark.parametrize("case", ["missing", "unknown", "unmarked"])
+async def test_missing_build_skips_launch_and_slot(case, browser_package, installed_sdk, tmp_path):
+    from scrapefold import AllEnginesFailed, scrape
+    from scrapefold.cli import _doctor_report
+
+    manager = browser_package.PKGMAN
+    if case == "unknown":
+        del browser_package.PKGMAN
+    elif case == "unmarked":
+        manager.multiversion.compat_flag = tmp_path / "missing"
+    else:
+        manager.browser_path.side_effect = RuntimeError("no paired build")
+    with patch("scrapefold.engines.camoufox.AsyncCamoufox") as launch:
+        with pytest.raises(FileNotFoundError, match="python -m camoufox fetch"):
+            await CamoufoxEngine()._fetch(_TEST_URL, ScrapeOptions())
+        with pytest.raises(AllEnginesFailed) as err:
+            await scrape(_TEST_URL, ScrapeOptions(engines=("camoufox",)))
+        assert err.value.attempts[0].message == "missing_browser"
+        launch.assert_not_called()
+    report = _doctor_report()["general"]["camoufox"]
+    assert report["status"] == "not installed"
+    assert "python -m camoufox fetch" in report["install"]
+    if case == "missing":
+        manager.browser_path.assert_called_with(download_if_missing=False)
+    else:
+        manager.browser_path.assert_not_called()
+
+
+async def test_explicit_browser_and_telemetry_override(browser_package):
+    launch, _, _ = _make_camoufox()
+    opts = ScrapeOptions(
+        extra={"camoufox_executable_path": "/custom/browser", "camoufox_telemetry": True}
+    )
+    with patch("scrapefold.engines.camoufox.AsyncCamoufox", launch):
+        await CamoufoxEngine().scrape(_TEST_URL, opts)
+    assert launch.call_args.kwargs["executable_path"] == "/custom/browser"
+    assert launch.call_args.kwargs["telemetry"] is True
+    browser_package.PKGMAN.browser_path.assert_not_called()

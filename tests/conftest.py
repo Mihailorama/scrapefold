@@ -42,5 +42,13 @@ def _no_user_env_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
     """Keep the developer's ~/.config/scrapefold/env out of CLI tests (SCRAPEFOLD-64)."""
+    monkeypatch.setattr("scrapefold.envfile._loaded_pid", None)
+    monkeypatch.setenv("CLOAKBROWSER_CACHE_DIR", str(tmp_path_factory.getbasetemp() / "no-login"))
     monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", str(tmp_path_factory.getbasetemp() / "no-env"))
     monkeypatch.setenv("ENRICHFOLD_ENV_FILE", str(tmp_path_factory.getbasetemp() / "no-legacy-env"))
+
+
+@pytest.fixture
+def installed_sdk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Simulate installed optional packages independently of CI extras."""
+    monkeypatch.setattr("scrapefold.engines.base.find_spec", lambda name: object())

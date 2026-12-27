@@ -7,7 +7,8 @@ pydoll 2.x flow:
     async with Chrome(options=options) as browser:
         tab = await browser.start()
         await tab.go_to(url, timeout=<s>)
-        html = await tab.page_source
+        source = tab.page_source
+        html = await (source() if callable(source) else source)
 """
 
 from __future__ import annotations
@@ -33,8 +34,9 @@ def _make_tab(
     *,
     html: str = "<h1>Hello</h1><p>World</p>",
     screenshot: str | None = None,
+    method: bool = False,
 ) -> MagicMock:
-    """Return a mock pydoll Tab. ``page_source`` is an awaitable attribute."""
+    """Mock the pydoll 3 method or the earlier awaitable property."""
     tab = MagicMock()
     tab.go_to = AsyncMock()
     tab.set_cookies = AsyncMock()
@@ -44,9 +46,7 @@ def _make_tab(
     async def _page_source() -> str:
         return html
 
-    # In the real SDK page_source is a property whose getter is a coroutine;
-    # our engine does ``await tab.page_source`` — assign a coroutine object.
-    tab.page_source = _page_source()
+    tab.page_source = _page_source if method else _page_source()
     return tab
 
 
@@ -90,8 +90,9 @@ def _make_options_cls() -> type:
 # ---------------------------------------------------------------------------
 
 
-async def test_basic_fetch_success() -> None:
-    chrome = _make_chrome(_make_tab(html="<h1>Hi</h1><p>Content</p>"))
+@pytest.mark.parametrize("method", [False, True])
+async def test_basic_fetch_success(method: bool) -> None:
+    chrome = _make_chrome(_make_tab(html="<h1>Hi</h1><p>Content</p>", method=method))
     opts_cls = _make_options_cls()
 
     with (
@@ -316,7 +317,7 @@ async def test_sdk_exception_wrapped_in_engine_error() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true() -> None:
+def test_is_available_true(installed_sdk: None) -> None:
     assert PydollEngine().is_available() is True
 
 

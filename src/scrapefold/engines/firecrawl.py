@@ -186,6 +186,7 @@ class FirecrawlEngine(ScrapeEngine):
     """
 
     NAME = "firecrawl"
+    REQUIRES_MODULES = ("firecrawl",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,

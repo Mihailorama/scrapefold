@@ -156,6 +156,7 @@ class Crawl4AIEngine(ScrapeEngine):
     """
 
     NAME = "crawl4ai"
+    REQUIRES_MODULES = ("crawl4ai",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=False,
@@ -188,10 +189,6 @@ class Crawl4AIEngine(ScrapeEngine):
     def __init__(self, api_key: str | None = None) -> None:
         # No API key needed; accept it for interface consistency only.
         super().__init__(api_key)
-
-    def is_available(self) -> bool:
-        """crawl4ai requires no API key — always available if SDK is installed."""
-        return True
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Call crawl4ai and map the response to ScrapeResult."""

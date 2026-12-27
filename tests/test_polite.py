@@ -132,7 +132,7 @@ async def test_retry_after_across_subdomains(
     httpx_mock.add_response(url=ROBOTS, status_code=404)
     httpx_mock.add_response(url=PAGE, status_code=status, headers={"Retry-After": retry})
     with pytest.raises(AllEnginesFailed):
-        await scrape(PAGE, OPTS)
+        await scrape(PAGE, OPTS.with_updates(engines=("requests",)))
     httpx_mock.add_response(
         url="https://blog.example.com/robots.txt", text="User-agent: *\nDisallow: /"
     )
@@ -312,7 +312,7 @@ async def test_crawl_reuses_robots_for_sitemap(
         url=ROOT + "/index.xml", text=f"<urlset><url><loc>{PAGE}</loc></url></urlset>"
     )
     httpx_mock.add_response(url=PAGE, text="ok")
-    result = await crawl_site(ROOT, OPTS, tmp_path / "out.md")
+    result = await crawl_site(ROOT, OPTS.with_updates(engines=("requests",)), tmp_path / "out.md")
     assert [page.url for page in result.pages] == [PAGE]
     assert len(httpx_mock.get_requests()) == 4
 
@@ -484,17 +484,32 @@ async def test_readers_never_bypass_failed_robots(httpx_mock: HTTPXMock) -> None
     assert len(httpx_mock.get_requests()) == 1
 
 
-async def test_polite_default_stops_after_requests(
-    httpx_mock: HTTPXMock, waits: list[float]
+async def test_polite_default_paces_local_fallback(
+    httpx_mock: HTTPXMock, waits: list[float], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from scrapefold import ScrapeAttempt
+    from scrapefold import ScrapeResult
 
-    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    async def read(self, url, opts):
+        assert not opts.polite
+        assert waits[-1] == pytest.approx(5, abs=0.1)
+        return ScrapeResult(url, "ok", "ok", None, self.NAME, 1)
+
+    cls = get_engine("impersonate")
+    monkeypatch.setattr(cls, "is_available", lambda self: True)
+    monkeypatch.setattr(cls, "_fetch", read)
+    httpx_mock.add_response(url=ROBOTS, text="User-agent: *\nCrawl-delay: 5")
     httpx_mock.add_response(url=PAGE, status_code=403, text="Forbidden")
-    with pytest.raises(AllEnginesFailed) as err:
-        await scrape(PAGE, OPTS)
-    assert err.value.attempts == [ScrapeAttempt("requests", "suspicious", 403)]
-    assert err.value.failures == ["requests:suspicious"]
+    result = await scrape(PAGE, OPTS)
+    assert result.engine == "impersonate"
+    assert result.failures == ["requests:suspicious"]
+    assert len(waits) == 3
+
+
+async def test_default_ladder_ignores_robots(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(url=ROBOTS, text="User-agent: *\nDisallow: /", is_optional=True)
+    httpx_mock.add_response(url=PAGE, text="ok")
+    assert (await scrape(PAGE)).text == "ok"
+    assert [str(req.url) for req in httpx_mock.get_requests()] == [PAGE]
 
 
 async def test_reader_omitting_requests_still_starts_with_requests(

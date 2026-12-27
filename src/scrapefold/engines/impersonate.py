@@ -49,6 +49,7 @@ class ImpersonateEngine(ScrapeEngine):
     """Safari-fingerprinted HTTP GET with link-preview User-Agent fallbacks."""
 
     NAME = "impersonate"
+    REQUIRES_MODULES = ("curl_cffi",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=False,
         stealth=True,
@@ -63,13 +64,6 @@ class ImpersonateEngine(ScrapeEngine):
     SUPPORTED_OPTIONS = frozenset(
         {"language", "country", "custom_headers", "cookies", "proxy", "timeout_s", "extra"}
     )
-
-    def is_available(self) -> bool:
-        try:
-            _session_class()
-        except ImportError:
-            return False
-        return True
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         extra = opts.extra or {}
