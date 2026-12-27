@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Stream completed pages and failures with `scrape_many` or `scrapefold batch FILE`, with separate HTTP, browser and provider limits and per-run cooldowns (SCRAPEFOLD-97).
+
 - Choose a general fetch ladder by mode and failure reason. Results identify live, indexed and archived content and support an age limit for copies (SCRAPEFOLD-97).
 
 - Share accepted pages across processes with the optional `scrapefold[s3]` cache, background pack uploads and byte-range reads (SCRAPEFOLD-88).

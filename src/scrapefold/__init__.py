@@ -22,6 +22,7 @@ Public API:
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, TypeVar
 
@@ -65,7 +66,7 @@ from scrapefold.ladders import (
     get_ladder,
 )
 from scrapefold.options import ScrapeOptions
-from scrapefold.pool import EnginePool
+from scrapefold.pool import EnginePool, _BatchPool
 from scrapefold.result import ScrapeAttempt, ScrapeResult
 from scrapefold.router import walk as _walk
 from scrapefold.search import (
@@ -154,6 +155,7 @@ __all__ = [
     "normalize_social",
     "reciprocal_rank_fusion",
     "scrape",
+    "scrape_many",
     "scrape_sync",
     "search",
 ]
@@ -188,6 +190,39 @@ async def scrape(
     if cache is not None:
         cache.enqueue(url, result)
     return result
+
+
+async def scrape_many(
+    urls: Iterable[str],
+    opts: ScrapeOptions | None = None,
+    concurrency: int = 100,
+    *,
+    limits: dict[str, int] | None = None,
+) -> AsyncIterator[ScrapeResult | AllEnginesFailed]:
+    """Yield outcomes in completion order. Limit active calls, not waiting URLs."""
+    pool = _BatchPool(concurrency, limits)
+
+    async def one(url: str) -> ScrapeResult | AllEnginesFailed:
+        try:
+            return await scrape(url, opts, pool=pool)
+        except AllEnginesFailed as exc:
+            return exc
+        except EngineError as exc:
+            return AllEnginesFailed(url, [str(exc)])
+
+    tasks: set[asyncio.Task[ScrapeResult | AllEnginesFailed]] = set()
+    try:
+        for url in urls:
+            task = asyncio.create_task(one(url))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        for done in asyncio.as_completed(tasks):
+            yield await done
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await pool.aclose()
 
 
 async def crawl_site(

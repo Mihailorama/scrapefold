@@ -39,6 +39,36 @@ indexed copy only. Use `extra={"keenable_max_age_hours": 0}` for a live read
 reports the source in `statuses`. On failure, `AllEnginesFailed.reason` and
 `.message` summarize the outcome. Inspect `.attempts` for per-engine details.
 
+## Batch fetches
+
+Use `scrapefold batch urls.txt --concurrency 100 --mode balanced` with one URL
+per line. Each completed URL emits one JSON line. Failed rows include
+`url`, `error`, `reason` and `failures`. The command exits 1 after the last row
+if any URL failed.
+
+```python
+from scrapefold import AllEnginesFailed, ScrapeOptions, scrape_many
+
+async def read_pages(urls):
+    async for outcome in scrape_many(
+        urls, ScrapeOptions(mode="quality"), concurrency=100,
+        limits={"browsers": 2, "firecrawl": 1, "jina": 4},
+    ):
+        if isinstance(outcome, AllEnginesFailed):
+            print(outcome.url, outcome.reason, outcome.message)
+        else:
+            print(outcome.url, outcome.engine, outcome.meta["content_source"])
+```
+
+The iterator starts one task per input URL and yields in completion order.
+Requests and Impersonate share the HTTP limit (`concurrency`). Local browsers
+share three slots. Firecrawl gets two, Scrapingdog five, and other remote
+providers ten each. Override a group with `limits={"http": 50, "browsers": 1}`
+or use a provider name. Waiting for one provider leaves HTTP slots available.
+A provider rate limit sends that page to the next engine immediately. The
+batch skips that provider for Retry-After or 30 seconds if unspecified.
+These cooldowns end with the batch. Existing provider pacing still applies.
+
 ## Fetch deadlines and body size
 
 `timeout_s` bounds the entire async fetch, including redirects and body reads,

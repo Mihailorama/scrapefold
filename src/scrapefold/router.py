@@ -30,6 +30,7 @@ import logging
 import os
 import socket
 import ssl
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 
 import httpx
@@ -64,7 +65,7 @@ from scrapefold.ladders import (
     get_ladder,
 )
 from scrapefold.options import ScrapeOptions
-from scrapefold.pool import EnginePool
+from scrapefold.pool import EnginePool, _BatchPool
 from scrapefold.proxy import SessionPool, build_pool_from_options
 from scrapefold.result import ScrapeAttempt, ScrapeResult
 
@@ -192,6 +193,7 @@ class _AttemptResult:
 @dataclass
 class _Route:
     url: str
+    pool: EnginePool
     dns_retried: bool = False
     connection_failures: set[str] = field(default_factory=set)
     missing: bool = False
@@ -495,7 +497,8 @@ async def _attempt_engine(
     # Unavailable engines are added to dedup_seen (so duplicates in the list
     # are still collapsed), but NOT to budget_engines_tried — max_engines counts
     # only engines that are actually invoked, not ones that never ran.
-    engine = engine_cls()
+    batch = route.pool if isinstance(route.pool, _BatchPool) else None
+    engine = route.pool.get(engine_name)
     if not engine.is_available():
         logger.debug("router: skip engine=%s not available", canonical)
         dedup_seen.add(canonical)
@@ -578,13 +581,22 @@ async def _attempt_engine(
             call_opts = call_opts.with_updates(
                 timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
             )
+        group = "http" if canonical in _HTTP else "browsers" if local_browser else canonical
         try:
-            if polite_fallback and canonical in _LOCAL:
-                from scrapefold.crawler.polite import paced_reader
+            async with batch.slot(group) if batch else nullcontext():
+                if batch and batch.cooling(canonical):
+                    budget_engines_tried.discard(canonical)
+                    return skip(canonical, "provider_cooldown")
+                if batch and canonical == "flowda":
+                    call_opts = call_opts.with_updates(extra={**call_opts.extra, "_batch": True})
+                if polite_fallback and canonical in _LOCAL:
+                    from scrapefold.crawler.polite import paced_reader
 
-                result = await paced_reader(engine, url, call_opts)
-            else:
-                result = await engine.scrape(url, call_opts)
+                    result = await paced_reader(engine, url, call_opts)
+                else:
+                    result = await engine.scrape(url, call_opts)
+                if batch and canonical not in _LOCAL and result.status_code == 429:
+                    batch.cool(canonical, None)
         except (RobotsDisallowed, PoliteWaitTooLong):
             raise
         except RedirectScopeViolation as exc:
@@ -651,8 +663,20 @@ async def _attempt_engine(
                 if failure == "connect":
                     route.connection_failures.add(canonical)
             provider_overloaded = exc.status_code in (429, 503)
+            if batch and canonical not in _LOCAL:
+                cause = exc.cause or exc.__cause__
+                if (
+                    exc.status_code == 429
+                    or getattr(cause, "status_code", None) == 429
+                    or (exc.status_code == 503 and exc.retry_after_s is not None)
+                    or "rate limit" in exc.message.lower()
+                    or "http 429" in exc.message.lower()
+                ):
+                    batch.cool(canonical, exc.retry_after_s)
+                    provider_overloaded = True
             if (
                 provider_overloaded
+                and not batch
                 and canonical != "wayback"
                 and not route.missing
                 and provider_retries < 2
@@ -806,9 +830,9 @@ async def walk(
     if pool is None:
         pool = EnginePool()
     opts = opts or ScrapeOptions()
-    route = _Route(url)
+    route = _Route(url, pool)
     try:
-        return await _walk_inner(url, opts, pool, route)
+        return await _walk_inner(url, opts, route)
     except AllEnginesFailed as exc:
         exc.reason = route.reason
         if route.missing:
@@ -826,7 +850,6 @@ async def walk(
 async def _walk_inner(
     url: str,
     opts: ScrapeOptions,
-    pool: EnginePool,
     route: _Route,
 ) -> ScrapeResult:
     """Internal walk implementation; pool lifecycle managed by caller (``walk``)."""

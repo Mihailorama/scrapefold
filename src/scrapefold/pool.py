@@ -63,3 +63,33 @@ class EnginePool:
 
 
 __all__ = ["EnginePool"]
+
+
+class _BatchPool(EnginePool):
+    """Admission and cooldowns belong to one scrape_many call."""
+
+    def __init__(self, concurrency: int, limits: dict[str, int] | None) -> None:
+        super().__init__()
+        self.limits = {
+            "http": concurrency,
+            "browsers": 3,
+            "firecrawl": 2,
+            "scrapingdog": 5,
+            **(limits or {}),
+        }
+        if concurrency < 1 or any(n < 1 for n in self.limits.values()):
+            raise ValueError("Concurrency limits must be positive")
+        self.slots: dict[str, asyncio.Semaphore] = {}
+        self.until: dict[str, float] = {}
+
+    def slot(self, group: str) -> asyncio.Semaphore:
+        if group not in self.slots:
+            self.slots[group] = asyncio.Semaphore(self.limits.get(group, 10))
+        return self.slots[group]
+
+    def cooling(self, name: str) -> bool:
+        return asyncio.get_running_loop().time() < self.until.get(name, 0)
+
+    def cool(self, name: str, delay: float | None) -> None:
+        deadline = asyncio.get_running_loop().time() + (30 if delay is None else delay)
+        self.until[name] = max(deadline, self.until.get(name, 0))
