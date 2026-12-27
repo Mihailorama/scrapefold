@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
+
 - Stream completed pages and failures with `scrape_many` or `scrapefold batch FILE`, with bounded lazy intake, separate HTTP, browser and provider limits and per-run cooldowns (SCRAPEFOLD-97).
 
 - Choose a general fetch ladder by mode and failure reason, now including Selenium and Serper. Fast mode tries local HTTP first. General routes request live Exa content, label crawled and cached results, and reserve eight seconds for an available Keenable fallback. Copies support an age limit (SCRAPEFOLD-97).

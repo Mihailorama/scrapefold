@@ -232,7 +232,7 @@ def batch(
             async for result in scrapefold.scrape_many(urls, opts, concurrency):
                 if isinstance(result, AllEnginesFailed):
                     failed = True
-                    row = {
+                    row: dict[str, object] = {
                         "url": result.url,
                         "requested_url": result.requested_url,
                         "error": result.message,

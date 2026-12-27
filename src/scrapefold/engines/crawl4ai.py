@@ -243,6 +243,11 @@ class Crawl4AIEngine(ScrapeEngine):
         if opts.take_screenshot:
             screenshot_b64 = getattr(result, "screenshot", None) or None
 
+        # After a redirect status_code is the redirect's own 30x.
+        status = getattr(result, "redirected_status_code", None) or getattr(
+            result, "status_code", None
+        )
+
         return ScrapeResult(
             url=url,
             text=text,
@@ -252,6 +257,7 @@ class Crawl4AIEngine(ScrapeEngine):
             elapsed_ms=0,  # base class patches this
             cost_usd=0.0,
             screenshot_b64=screenshot_b64,
+            meta={"status_code": status} if isinstance(status, int) else {},
         )
 
 
