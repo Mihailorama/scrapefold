@@ -23,11 +23,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable
+from collections.abc import AsyncIterator, Awaitable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from importlib.util import find_spec
 from typing import ClassVar, Literal
+from weakref import WeakValueDictionary
 
 import httpx
 
@@ -42,20 +44,40 @@ logger = logging.getLogger(__name__)
 _deadline: ContextVar[asyncio.Timeout | None] = ContextVar("fetch_deadline", default=None)
 
 
-async def _queue_wait(wait: Awaitable[None]) -> None:
-    """Pause only this fetch's deadline while waiting for a pacing slot."""
+@contextmanager
+def _pause_deadline() -> Iterator[None]:
+    """Suspend this fetch's timer before yielding, even if little time remains."""
     timer = _deadline.get()
     until = timer.when() if timer else None
     if timer is None or until is None:
-        await wait
+        yield
         return
     loop = asyncio.get_running_loop()
     started = loop.time()
     timer.reschedule(None)
     try:
-        await wait
+        yield
     finally:
         timer.reschedule(until + (loop.time() - started))
+
+
+async def _queue_wait(wait: Awaitable[None]) -> None:
+    with _pause_deadline():
+        await wait
+
+
+# A contended lock retains its loop. Keep it only while parsers are using it.
+_parse_locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
+
+
+@asynccontextmanager
+async def _parse_slot() -> AsyncIterator[None]:
+    lock = _parse_locks.setdefault(id(asyncio.get_running_loop()), asyncio.Lock())
+    with _pause_deadline():
+        async with lock:
+            # Give network callbacks a turn between synchronous page conversions.
+            await asyncio.sleep(0.002)
+            yield
 
 
 BillingUnit = Literal["call", "page", "minute", "gb"]

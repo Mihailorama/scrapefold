@@ -20,6 +20,7 @@ from scrapefold.engines.base import (
     EngineError,
     RedirectScopeViolation,
     ScrapeEngine,
+    _parse_slot,
 )
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import ScrapeOptions, build_target_headers
@@ -236,7 +237,8 @@ class RequestsEngine(ScrapeEngine):
             if opts.output_format == "html":
                 text_out = markdown_out = ""
             else:
-                text_out, markdown_out = html_to_both(html_out, base_url=str(response.url))
+                async with _parse_slot():
+                    text_out, markdown_out = html_to_both(html_out, base_url=str(response.url))
 
         elif ct_base == "text/plain" or (
             opts.polite and ct_base in ("application/xml", "text/xml", "")
