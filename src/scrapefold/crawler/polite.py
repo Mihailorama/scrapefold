@@ -19,7 +19,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 import tldextract
 
-from scrapefold._host_utils import same_host
+from scrapefold._host_utils import same_host, same_hostname
 from scrapefold.crawler import sitemap
 from scrapefold.crawler.throttle import AutoThrottle, retry_after
 from scrapefold.engines.base import (
@@ -222,7 +222,9 @@ async def _rules(
                 raise RobotsUnavailable("requests", "robots.txt unavailable")
             if response.has_redirect_location:
                 target = response.url.join(response.headers["location"])
-                if target.host != response.url.host or not same_host(str(target), url, False):
+                if not same_hostname(target.host, response.url.host) or not same_host(
+                    str(target), url, False
+                ):
                     raise RedirectScopeViolation(
                         "requests", f"robots.txt redirect target={target!r}", target=str(target)
                     )
