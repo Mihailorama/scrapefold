@@ -201,11 +201,10 @@ class RequestsEngine(ScrapeEngine):
         if opts.polite and scope is None:
             scope = {"root": url}
 
+        connect = opts.extra.get("_connect_timeout_s", 8 if opts.country else opts.timeout_s)
         async with httpx.AsyncClient(
             proxy=opts.proxy,
-            timeout=httpx.Timeout(float(opts.timeout_s), connect=min(8, opts.timeout_s))
-            if opts.country
-            else float(opts.timeout_s),
+            timeout=httpx.Timeout(float(opts.timeout_s), connect=min(connect, opts.timeout_s)),
             follow_redirects=scope is None,  # manual loop when scope is set
             cookies=opts.cookies or {},
         ) as client:

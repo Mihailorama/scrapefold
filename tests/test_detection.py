@@ -488,6 +488,16 @@ def test_article_discussing_block_pages() -> None:
 @pytest.mark.parametrize(
     "message",
     [
+        '{"code":467,"message":"Request could not be processed"}',
+        '{"status":"500"}',
+        '{"statusCode":400}',
+        '{"error":"no_items","errorDescription":"Empty or private data"}',
+        "500 - Error interno del servidor.",
+        "509 Bandwidth Limit Exceeded\nDetails",
+        "There has been a critical error on your website",
+        "This page isn't working",
+        "This page isn\u2019t working",
+        "This site can't be reached",
         "Request unavailable",
         "The requested URL was rejected",
         "人机验证",
@@ -499,3 +509,24 @@ def test_article_discussing_block_pages() -> None:
 def test_stub_only_on_short_page(message):
     assert is_suspicious(_result(text=message))
     assert not is_suspicious(_result(text="Troubleshooting " * 90 + message))
+
+
+def test_short_privacy_stub_requires_link():
+    text = "Powered and protected by Akamai Privacy"
+    assert is_suspicious(
+        _result(text=text, html='<a href="https://www.akamai.com/privacy">Privacy</a>')
+    )
+    assert not is_suspicious(_result(text=text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Example Company",
+        "We serve 500 customers",
+        '{"status":"399"}',
+        '{"error":"partial","data":[1]}',
+    ],
+)
+def test_short_valid_page(text):
+    assert not is_suspicious(_result(text=text))

@@ -100,9 +100,22 @@ _RE_SCRIPT_BODY = re.compile(r"<script[^>]*>(.*?)</script>", re.IGNORECASE | re.
 # ---------------------------------------------------------------------------
 
 
-def _short_block(text: str) -> bool:
+def _short_block(text: str, html: str, markdown: str) -> bool:
+    heading = text.split("\n", 1)[0].strip("# ")
+    if re.fullmatch(r"[45]\d{2}(?:\s*[-:\u2013—]\s*|\s+)[^\W\d_].{0,79}", heading):
+        return True
+    if (
+        "powered and protected by" in text.lower()
+        and "privacy" in text.lower()
+        and any(
+            re.search(r"//(?:www\.)?akamai\.com/privacy\b", source, re.I)
+            for source in (html, markdown, text)
+        )
+    ):
+        return True
     if re.search(
-        r"request unavailable|the requested url was rejected|人机验证|403\s*-\s*禁止访问|connection verification\s*\|",
+        r"request unavailable|the requested url was rejected|人机验证|403\s*-\s*禁止访问|connection verification\s*\|"
+        r"|there has been a critical error on your website|this (?:page isn['\u2019]t working|site can['\u2019]t be reached)",
         text,
         re.I,
     ):
@@ -112,7 +125,14 @@ def _short_block(text: str) -> bool:
             body = json.loads(text)
         except (ValueError, RecursionError):
             return False
-        return isinstance(body, dict) and str(body.get("code")) in {"401", "403", "429"}
+        if isinstance(body, dict):
+            for key in ("code", "status", "statusCode"):
+                value = body.get(key)
+                if isinstance(value, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value.strip()):
+                    value = float(value)
+                if isinstance(value, (int, float)) and value >= 400:
+                    return True
+            return bool(body.get("error")) and not body.get("data")
     return False
 
 
@@ -186,7 +206,7 @@ def is_suspicious(
 
     visible = text.strip()
     if len(visible) <= 500 and (
-        _short_block(visible)
+        _short_block(visible, html_without_scripts, result.markdown or "")
         or _SHORT_ERROR.match(visible.lstrip("# "))
         or _FORBIDDEN_HEADING.search(html_without_scripts)
         or ("접근 제한" in visible and "접근이 제한되었어요" in visible)

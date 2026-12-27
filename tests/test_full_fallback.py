@@ -301,6 +301,17 @@ async def test_certificate_failure_keeps_local_browsers(ladder, kind):
             "jina brightdata_unlocker_sync serper keenable",
             "connection_reset",
         ),
+        (httpx.ConnectTimeout("slow"), "jina brightdata_unlocker_sync serper keenable", "timeout"),
+        (
+            RuntimeError("curl: (28) Connection timed out after 5000 milliseconds"),
+            "jina brightdata_unlocker_sync serper keenable",
+            "timeout",
+        ),
+        (
+            RuntimeError("curl: (28) Operation timed out after 8000 milliseconds"),
+            "crawl4ai scrapingdog jina serper keenable",
+            "timeout",
+        ),
         (httpx.ReadTimeout("slow"), "crawl4ai scrapingdog jina serper keenable", "timeout"),
         (502, "crawl4ai scrapingdog jina serper keenable", "server_error"),
         (
@@ -486,3 +497,39 @@ async def test_no_reserve_when_keyed_copy_exceeds_budget(ladder, monkeypatch):
     replies.update(requests=(403, 8000), impersonate=(403, 8000), jina=200)
     await scrape(URL, ScrapeOptions(timeout_s=30, extra={"max_cost_usd": 0}))
     assert calls[-1] == ("jina", URL, 14)
+
+
+@pytest.mark.parametrize("blocked", [401, 403, 429])
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_mixed_http_block_and_404(ladder, blocked, reverse):
+    calls, replies, _ = ladder
+    replies["requests"], replies["impersonate"] = (404, blocked) if reverse else (blocked, 404)
+    with pytest.raises(AllEnginesFailed) as err:
+        await scrape(URL)
+    assert err.value.reason == "blocked"
+    assert [name for name, *_ in calls[2:]] == [
+        "exa",
+        "jina",
+        "firecrawl",
+        "brightdata_unlocker_sync",
+        "serper",
+        "keenable",
+        "wayback",
+    ]
+
+
+async def test_general_connect_limits(monkeypatch, httpx_mock):
+    timeouts = []
+
+    def session(**kwargs):
+        timeouts.append(kwargs["timeout"])
+        raise RuntimeError("offline")
+
+    httpx_mock.add_exception(httpx.ConnectTimeout("connect"), url=URL)
+    monkeypatch.setattr(get_engine("impersonate"), "is_available", lambda self: True)
+    monkeypatch.setattr("scrapefold.engines.impersonate._session_class", lambda: session)
+    with pytest.raises(AllEnginesFailed):
+        await scrape(URL, ScrapeOptions(extra={"max_engines": 2}))
+    timeout = httpx_mock.get_request().extensions["timeout"]
+    assert (timeout["connect"], timeout["read"]) == (5, 8)
+    assert timeouts == [(5, 3)]

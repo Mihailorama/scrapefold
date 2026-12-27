@@ -201,7 +201,7 @@ class _Route:
     category: str = "other"
     reason: str = "unknown"
     copies_only: bool = False
-    http_attempted: bool = False
+    http_statuses: dict[str, int | None] = field(default_factory=dict)
 
     def record(
         self,
@@ -221,8 +221,15 @@ class _Route:
         ):
             self.copies_only = True
         if name in _HTTP:
-            self.http_attempted = True
-        elif self.http_attempted or self.reason != "unknown":
+            self.http_statuses[name] = status
+            statuses = set(self.http_statuses.values())
+            if 404 in statuses and statuses.intersection((401, 403, 429)):
+                self.missing = False
+                self.category = self.reason = "blocked"
+                return
+        if name in _LOCAL and status in (404, 410):
+            self.missing = True
+        if name not in _HTTP and (self.http_statuses or self.reason != "unknown"):
             return
         if status in (404, 410):
             self.reason = "not_found"
@@ -240,7 +247,11 @@ class _Route:
             self.category = "no_connection"
             if isinstance(cause, ConnectionResetError) or "reset" in message:
                 self.reason = "connection_reset"
-            elif isinstance(cause, TimeoutError | httpx.ConnectTimeout) or "timeout" in message:
+            elif (
+                isinstance(cause, TimeoutError | httpx.ConnectTimeout)
+                or "timeout" in message
+                or "timed out" in message
+            ):
                 self.reason = "timeout"
             elif isinstance(cause, ssl.SSLError) or any(
                 t in message for t in ("ssl", "tls", "handshake")
@@ -305,6 +316,10 @@ def _network_failure(exc: EngineError) -> str | None:
             for s in (
                 "connection reset",
                 "failed to connect",
+                "connection timed out",
+                "connection timeout",
+                "connect timeout",
+                "resolving timed out",
                 "connection refused",
                 "ssl connect error",
                 "tls handshake",
@@ -676,8 +691,6 @@ async def _attempt_engine(
                 raise AllEnginesFailed(url, failures, attempts=attempts) from exc
             if local_browser:
                 route.browser_tried = True
-            if canonical in _LOCAL and exc.status_code in (404, 410):
-                route.missing = True
             if canonical in _HTTP and not opts.proxy and proxy_pool is None:
                 failure = _network_failure(exc)
                 if failure == "dns":
@@ -778,8 +791,6 @@ async def _attempt_engine(
                 ScrapeAttempt(canonical, reason, status, result.meta.get("target_warning", ""))
             )
             route.record(canonical, status, page=result)
-            if status in (404, 410) and canonical in _LOCAL:
-                route.missing = True
             # A local 404 may be a block. Allow just one paid confirmation.
             if route.missing and engine_cost > 0:
                 failures.append(f"{canonical}:{reason}")
@@ -1047,6 +1058,8 @@ async def _walk_inner(
                 cap_s=step_cap_s,
                 reserve=engine_name == "requests" and step_index < len(ladder_steps),
             )
+            if general and engine_name in _HTTP:
+                call_opts = call_opts.with_updates(extra={**opts.extra, "_connect_timeout_s": 5})
             routed = general or site_class.endswith("_protected")
             if (
                 routed

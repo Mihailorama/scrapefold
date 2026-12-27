@@ -38,6 +38,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Reject short error pages and JSON error responses. General HTTP readers now allow five seconds to connect, route connect and read timeouts separately, and treat a 404 paired with a 401, 403 or 429 as a block (SCRAPEFOLD-97).
+
 - Try available local engines and keyless Jina before paid providers on general pages. Reserve half the timeout for remote readers, reject short proxy errors, and limit paid checks for missing pages. Python callers now load private provider keys and polite fetches can use the default ladder after robots approval (SCRAPEFOLD-93).
 
 - Follow polite page and robots.txt redirects between a bare host and its `www` alias while checking each destination’s robots rules (SCRAPEFOLD-92).

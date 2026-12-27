@@ -73,9 +73,13 @@ class ImpersonateEngine(ScrapeEngine):
         base_headers.pop("User-Agent", None)  # a foreign UA would contradict the TLS fingerprint
 
         result: ScrapeResult | None = None
+        # curl_cffi sets its total timeout to the sum of the pair.
+        connect = extra.get("_connect_timeout_s", opts.timeout_s)
         async with _session_class()(
             impersonate="safari",
-            timeout=float(opts.timeout_s),
+            timeout=(connect, opts.timeout_s - connect)
+            if connect < opts.timeout_s
+            else float(opts.timeout_s),
             cookies=opts.cookies or {},
             proxy=opts.proxy,
         ) as session:
