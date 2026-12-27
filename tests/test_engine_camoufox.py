@@ -256,7 +256,7 @@ async def test_sdk_exception_wrapped_in_engine_error() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true() -> None:
+def test_is_available_true(installed_sdk: None) -> None:
     assert CamoufoxEngine().is_available() is True
 
 

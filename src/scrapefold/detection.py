@@ -56,6 +56,15 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
     "To scrape Google use our Google Search API",  # Scrapingdog's refusal JSON
 )
 
+_SHORT_ERROR = re.compile(
+    r"^(?:proxy error:\s*(?:error creating ext request|socket hang up)|"
+    r"\[403\]\s*forbidden error|403\s+forbidden\b|522:\s*connection timed out\b)",
+    re.I,
+)
+_TIMEOUT_HEADING = re.compile(
+    r"<(?:title|h1)\b[^>]*>\s*(?:error\s+)?522:\s*connection timed out\s*</(?:title|h1)>", re.I
+)
+
 # A JS-app shell: little visible text while scripts dominate the document.
 # Measured 2026-11-01: quotes.toscrape.com/js shell = 262 chars text, scripts
 # 78% of HTML; example.com (172 chars, 5% scripts), HN, python.org, react.dev
@@ -132,6 +141,15 @@ def is_suspicious(
 
     if len(text) < min_text_chars and not text.strip():
         logger.debug("is_suspicious: short empty text (%d < %d chars)", len(text), min_text_chars)
+        return True
+
+    visible = text.strip()
+    if len(visible) <= 500 and _SHORT_ERROR.match(visible):
+        return True
+    if (
+        _TIMEOUT_HEADING.search(html_without_scripts)
+        or visible.split("\n", 1)[0].strip("# ").lower() == "522: connection timed out"
+    ):
         return True
 
     if html and len(text.strip()) < min_text_chars:

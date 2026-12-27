@@ -179,7 +179,7 @@ async def test_extra_passthrough_to_sdk_kwargs() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true_with_key() -> None:
+def test_is_available_true_with_key(installed_sdk: None) -> None:
     engine = OutscraperEngine(api_key="os-key")
     assert engine.is_available() is True
 

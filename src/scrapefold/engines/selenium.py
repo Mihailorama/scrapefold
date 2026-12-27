@@ -100,6 +100,7 @@ class SeleniumEngine(ScrapeEngine):
     """
 
     NAME = "selenium"
+    REQUIRES_MODULES = ("selenium", "webdriver_manager")
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=False,

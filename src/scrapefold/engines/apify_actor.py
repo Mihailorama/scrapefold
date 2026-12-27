@@ -174,6 +174,7 @@ class ApifyActorEngine(ScrapeEngine):
     """
 
     NAME = "apify_actor"
+    REQUIRES_MODULES = ("apify_client",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,

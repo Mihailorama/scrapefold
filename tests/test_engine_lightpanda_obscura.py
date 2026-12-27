@@ -55,7 +55,7 @@ def test_registered() -> None:
     "engine_cls,env", [(LightpandaEngine, "LIGHTPANDA_BIN"), (ObscuraEngine, "OBSCURA_BIN")]
 )
 def test_availability_follows_binary(
-    engine_cls: type, env: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    installed_sdk: None, engine_cls: type, env: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.delenv(env, raising=False)

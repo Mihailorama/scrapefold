@@ -432,3 +432,29 @@ class TestShortNonEmptyPages:
             "\n\nMarkdown Content:"
         )
         assert is_suspicious(_result(text=text)) is True
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Proxy Error: Error creating ext request: Destination unreachable",
+        "Proxy Error: socket hang up",
+        "[403] Forbidden Error",
+        "403 Forbidden — Access to this resource is restricted",
+        "522: Connection timed out",
+    ],
+)
+def test_short_error_body(message: str) -> None:
+    assert is_suspicious(_result(text=message, meta={"status_code": 200}))
+    assert is_suspicious(_result(html=f"<p>{message}</p>"))
+    assert not is_suspicious(_result(text=f"How to diagnose {message}"))
+    assert not is_suspicious(_result(text=message + " explained in this article." * 40))
+
+
+def test_long_522_heading() -> None:
+    text = "Diagnostic details " * 75
+    assert is_suspicious(_result(text=text, html="<title>522: Connection timed out</title>"))
+    assert is_suspicious(_result(text="# 522: Connection timed out\n" + text))
+    assert not is_suspicious(
+        _result(text=text, html="<h1>How to fix 522: Connection timed out</h1>")
+    )

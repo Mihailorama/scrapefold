@@ -158,16 +158,23 @@ Race semantics are encoded as data on the step, not as router convention.
 
 ### General ladder (for `static_general`)
 
-| Step | Engines | Cost | Notes |
-|---|---|---|---|
-| 1 | `requests` (SequentialStep) | $0 | Cheapest first |
-| 2 | `lightpanda` (SequentialStep) | $0 | ~1 s JS render, no stealth |
-| 3 | `obscura` (SequentialStep) | $0 | JS render with a Chrome UA and fingerprint |
-| 4 | `scrapling_stealth`, `cloakbrowser` (RaceStep) | $0 | Heavy stealth browsers |
-| 5 | `firecrawl`, `scrapingbee`, `scrapingdog`, `cloudflare`, `jina` (RaceStep, **sum_all**) | $0.50-1.50 / 1k | Paid fan-out; every attempt billed |
-| 6 | `brightdata_unlocker_sync` | $1.50 / 1k | Last-resort unlock |
+The router tries each available engine in order and stops at the first usable page (SCRAPEFOLD-93).
 
-The five free engines before the paid step fit under the default `max_engines=8`, so the paid fan-out stays reachable. `crawl4ai`, `pydoll`, and `camoufox` remain in the social and anti-bot-vendor ladders.
+| Step | Engines | Cost |
+|---|---|---|
+| Local HTTP | `requests`, `impersonate` | Free |
+| Local browsers | `lightpanda`, `obscura` | Free |
+| Stealth browsers | `scrapling_stealth`, `cloakbrowser`, `camoufox`, `pydoll` | Free |
+| Local rendering | `crawl4ai` | Free |
+| Remote reader | `jina` (keyless) | Free |
+| Remote providers | `firecrawl`, `brightdata_unlocker_sync`, `flowda`, `scrapingbee`, `scrapingdog`, `cloudflare` | Paid |
+
+The default `max_engines` is 24. Missing packages, credentials and browser builds do not consume slots.
+When a remote engine is available, local steps share half of `timeout_s`. The remaining time goes to remote readers.
+
+Without a proxy, a DNS failure gets one retry with the other www spelling. If neither name resolves, the walk ends.
+If both local HTTP engines fail to connect, the router skips local browsers (`same_ip_failure`) and tries Jina before paid providers.
+A local 404 or 410 can be a block. After Requests returns one, the router tries Impersonate, one available free browser, Jina and at most one paid provider.
 
 ### LinkedIn (specialized — never starts with `requests`)
 
@@ -241,7 +248,7 @@ The walk stops when any of:
 | Step returns a non-suspicious response | — | `opts.extra["accept_first_success"]=False` to keep trying |
 | `walk.elapsed_ms / 1000 >= opts.timeout_s` | 60 s | `opts.timeout_s=N` |
 | `walk.cost_usd + step_cost > max_cost_usd` | 0.05 USD | `opts.extra["max_cost_usd"]=N` |
-| `len(walk.engines_tried) + step_fanout > max_engines` | 8 | `opts.extra["max_engines"]=N` |
+| `len(walk.engines_tried) + step_fanout > max_engines` | 24 | `opts.extra["max_engines"]=N` |
 | `walk.reclassifications >= MAX_RECLASSIFICATIONS` | 3 | (class invariant) |
 | Explicit `opts.engines=[…]` was passed | — | router uses only that list |
 

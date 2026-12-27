@@ -455,3 +455,17 @@ def test_places_routes_to_public_api(runner: CliRunner, monkeypatch: pytest.Monk
     places.assert_awaited_once_with(
         "cafe", 52.52, 13.405, 500, provider="scrapingdog", max_requests=1, language=None
     )
+
+
+def test_doctor_general_readiness(runner, monkeypatch):
+    from scrapefold.ladders import flatten_ladder, get_ladder
+
+    monkeypatch.setattr("scrapefold.engines.base.find_spec", lambda name: None)
+    monkeypatch.delenv("FLOWDA_API_KEY", raising=False)
+    data = json.loads(runner.invoke(app, ["doctor", "--json"]).stdout)["general"]
+    assert tuple(data) == flatten_ladder(get_ladder("static_general"))
+    assert data["requests"]["status"] == "ready"
+    assert data["flowda"]["status"] == "no key"
+    assert data["camoufox"]["status"] == "not installed"
+    assert "scrapefold[camoufox]" in data["camoufox"]["install"]
+    assert all(info["install"] for info in data.values())

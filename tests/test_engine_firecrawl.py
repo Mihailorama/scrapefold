@@ -358,7 +358,7 @@ async def test_timeout_s_maps_to_timeout_ms() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true_when_api_key_set() -> None:
+def test_is_available_true_when_api_key_set(installed_sdk: None) -> None:
     assert FirecrawlEngine(api_key="fc-test-key").is_available() is True
 
 

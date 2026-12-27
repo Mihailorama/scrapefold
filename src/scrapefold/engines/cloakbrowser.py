@@ -29,6 +29,7 @@ import asyncio
 import base64
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -226,8 +227,8 @@ def _adapt(opts: ScrapeOptions) -> dict[str, Any]:
 class CloakBrowserEngine(ScrapeEngine):
     """Stealth browser engine powered by the cloakbrowser SDK.
 
-    Runs a local Chromium instance with fingerprint-hardening args. No API
-    key is required; cost per call is 0 unless 2Captcha is enabled.
+    Runs a local Chromium instance with fingerprint-hardening args. Version 0.8
+    requires a license key or a saved login.
 
     Ideal for Cloudflare-protected pages and sites that detect headless
     browsers via standard CDP/navigator fingerprints.
@@ -237,6 +238,7 @@ class CloakBrowserEngine(ScrapeEngine):
     """
 
     NAME = "cloakbrowser"
+    REQUIRES_MODULES = ("cloakbrowser",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,
@@ -272,6 +274,17 @@ class CloakBrowserEngine(ScrapeEngine):
         # api_key accepted for API compatibility but not used
         super().__init__(api_key)
 
+    def is_available(self) -> bool:
+        if not self.is_installed():
+            return False
+        if os.getenv("CLOAKBROWSER_LICENSE_KEY", "").strip():
+            return True
+        cache = Path(os.getenv("CLOAKBROWSER_CACHE_DIR") or Path.home() / ".cloakbrowser")
+        try:
+            return bool((cache / "license.key").read_text().strip())
+        except (OSError, UnicodeError):
+            return False
+
     # ------------------------------------------------------------------
     # Engine implementation
     # ------------------------------------------------------------------
@@ -299,7 +312,7 @@ class CloakBrowserEngine(ScrapeEngine):
             }
             await page.goto(url, **goto_kwargs)
 
-            captcha_key = opts.extra.get("2captcha_api_key") or os.getenv("TWOCAPTCHA_API_KEY")
+            captcha_key = opts.extra.get("2captcha_api_key", os.getenv("TWOCAPTCHA_API_KEY"))
             captcha_cost = 0.0
             if isinstance(captcha_key, str) and captcha_key.strip():
                 try:

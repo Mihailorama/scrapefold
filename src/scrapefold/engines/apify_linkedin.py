@@ -100,6 +100,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
     """
 
     NAME = "apify_linkedin"
+    REQUIRES_MODULES = ("apify_client",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,

@@ -90,6 +90,7 @@ class ScraplingFastEngine(ScrapeEngine):
     """
 
     NAME = "scrapling_fast"
+    REQUIRES_MODULES = ("scrapling", "curl_cffi")
     CAPABILITIES = EngineCapabilities(
         js_rendering=False,
         stealth=False,
@@ -112,10 +113,6 @@ class ScraplingFastEngine(ScrapeEngine):
             "extra",
         }
     )
-
-    def is_available(self) -> bool:
-        """Always available — scrapling requires no API key."""
-        return True
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Call AsyncFetcher.get (awaitable), map response to ScrapeResult."""

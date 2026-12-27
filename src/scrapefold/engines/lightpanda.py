@@ -96,8 +96,8 @@ class LightpandaEngine(ScrapeEngine):
         extra = opts.extra if opts else {}
         return resolve_binary(extra.get("lightpanda_binary"), "LIGHTPANDA_BIN", "lightpanda")
 
-    def is_available(self) -> bool:
-        return self._binary() is not None
+    def is_installed(self) -> bool:
+        return super().is_installed() and self._binary() is not None
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         binary = self._binary(opts)

@@ -397,14 +397,20 @@ async def test_sdk_exception_wrapped_in_engine_error() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 10. is_available — no API key required
+# 10. CloakBrowser 0.8 license sources
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true_no_key_required() -> None:
-    """CloakBrowserEngine requires no API key, so is_available() is always True."""
+def test_license_sources(installed_sdk, monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("CLOAKBROWSER_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv("CLOAKBROWSER_LICENSE_KEY", raising=False)
     engine = CloakBrowserEngine()
-    assert engine.is_available() is True
+    assert not engine.is_available()
+    monkeypatch.setenv("CLOAKBROWSER_LICENSE_KEY", "test")
+    assert engine.is_available()
+    monkeypatch.delenv("CLOAKBROWSER_LICENSE_KEY")
+    (tmp_path / "license.key").write_text("test")
+    assert engine.is_available()
 
 
 # ---------------------------------------------------------------------------

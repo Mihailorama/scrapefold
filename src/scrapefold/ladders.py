@@ -417,7 +417,9 @@ _GENERAL_LADDER: Ladder = (
     # fingerprint; got Amazon + LinkedIn public pages in the 2026-11-01 check).
     _seq("lightpanda", max_timeout_s=_BROWSER_CAP_S),
     _seq("obscura", max_timeout_s=_BROWSER_CAP_S),
-    _race("scrapling_stealth", "cloakbrowser", max_timeout_s=_BROWSER_CAP_S),  # T2 free stealth
+    _race("scrapling_stealth", "cloakbrowser", "camoufox", "pydoll", max_timeout_s=_BROWSER_CAP_S),
+    _seq("crawl4ai", max_timeout_s=_BROWSER_CAP_S),
+    _seq("jina", cost=_FREE),
     _race(
         "firecrawl",
         "brightdata_unlocker_sync",
@@ -425,7 +427,6 @@ _GENERAL_LADDER: Ladder = (
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
-        "jina",
         budget_accounting="sum_all",  # paid engines: each attempted req is billed
     ),  # T3: Firecrawl and Bright Data cover different sites (2026-12-08 bench)
 )

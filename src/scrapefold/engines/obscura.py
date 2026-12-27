@@ -120,6 +120,7 @@ class ObscuraEngine(ScrapeEngine):
     """Local Obscura browser over CDP — free JS rendering with a Chrome-like fingerprint."""
 
     NAME = "obscura"
+    REQUIRES_MODULES = ("playwright",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,
@@ -151,8 +152,8 @@ class ObscuraEngine(ScrapeEngine):
         extra = opts.extra if opts else {}
         return resolve_binary(extra.get("obscura_binary"), "OBSCURA_BIN", "obscura")
 
-    def is_available(self) -> bool:
-        return self._binary() is not None
+    def is_installed(self) -> bool:
+        return super().is_installed() and self._binary() is not None
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         async_playwright = _load_playwright()

@@ -240,7 +240,7 @@ def test_adapt_extra_scrapingbee_prefix_stripped_and_forwarded() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_with_and_without_key() -> None:
+def test_is_available_with_and_without_key(installed_sdk: None) -> None:
     eng_with = ScrapingbeeEngine(api_key="some-key")
     assert eng_with.is_available() is True
 

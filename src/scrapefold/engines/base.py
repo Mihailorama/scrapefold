@@ -26,6 +26,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
+from importlib.util import find_spec
 from typing import ClassVar, Literal
 
 import httpx
@@ -127,6 +128,7 @@ class ScrapeEngine(ABC):
     """Abstract base for every scrape engine."""
 
     NAME: ClassVar[str] = ""
+    REQUIRES_MODULES: ClassVar[tuple[str, ...]] = ()
     CAPABILITIES: ClassVar[EngineCapabilities] = EngineCapabilities()
     SUPPORTED_OPTIONS: ClassVar[frozenset[str]] = frozenset()
     """Names of ``ScrapeOptions`` fields the engine honors. Other fields
@@ -241,9 +243,15 @@ class ScrapeEngine(ABC):
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Engine-specific fetch. Receives only supported options."""
 
+    def is_installed(self) -> bool:
+        """Check optional top-level packages without importing their SDKs."""
+        return all(find_spec(name) is not None for name in self.REQUIRES_MODULES)
+
     def is_available(self) -> bool:
         """Whether this engine can run right now (vendor SDK installed, key present)."""
-        return not self.CAPABILITIES.requires_api_key or bool(self.api_key)
+        return self.is_installed() and (
+            not self.CAPABILITIES.requires_api_key or bool(self.api_key)
+        )
 
     # ------------------------------------------------------------------
     # Internals

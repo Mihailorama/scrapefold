@@ -27,10 +27,12 @@ from scrapefold.engines.base import (
     RedirectScopeViolation,
     RobotsDisallowed,
     RobotsUnavailable,
+    ScrapeEngine,
     _deadline,
     _queue_wait,
 )
 from scrapefold.options import ScrapeOptions
+from scrapefold.result import ScrapeResult
 
 _extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 _ROBOTS_TTL = 86400
@@ -325,5 +327,24 @@ async def polite_get(
 
             slot.response = await _get(client, url, headers, opts)
             return slot.response
+    finally:
+        finish()
+
+
+async def paced_reader(engine: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+    """Take a local fallback turn after Requests has checked this origin's rules."""
+    page = httpx.URL(url)
+    domain = _domain(page.host)
+    state, finish = await _turn(domain, opts.polite_max_wait_s, _MIN_DELAY)
+    try:
+        robots_url = str(
+            page.copy_with(path="/robots.txt", query=None, fragment=None, username="", password="")
+        )
+        rules = state.robots.get(robots_url)
+        delay = rules.delay(opts.user_agent or "scrapefold-requests/0.1") if rules else _MIN_DELAY
+        async with _Slot(state, domain, opts, delay) as slot:
+            result = await engine.scrape(url, opts)
+            slot.response = httpx.Response(result.status_code or 200)
+            return result
     finally:
         finish()

@@ -234,7 +234,7 @@ async def test_apify_extra_passthrough() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true_with_token() -> None:
+def test_is_available_true_with_token(installed_sdk: None) -> None:
     from scrapefold.engines.apify_linkedin import ApifyLinkedInEngine
 
     assert ApifyLinkedInEngine(api_key="apify-token").is_available() is True

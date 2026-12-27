@@ -189,11 +189,11 @@ def test_regression_kwargs_match_sdk_signature() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 8. is_available() is always True (no API key required)
+# 8. is_available() is with installed SDK (no API key required)
 # ---------------------------------------------------------------------------
 
 
-def test_is_available_true() -> None:
+def test_is_available_true(installed_sdk: None) -> None:
     eng = ScraplingStealthEngine()
     assert eng.is_available() is True
 

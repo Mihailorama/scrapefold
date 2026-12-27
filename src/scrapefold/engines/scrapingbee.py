@@ -98,6 +98,7 @@ class ScrapingbeeEngine(ScrapeEngine):
     """
 
     NAME = "scrapingbee"
+    REQUIRES_MODULES = ("scrapingbee",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,

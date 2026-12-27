@@ -28,7 +28,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from dataclasses import dataclass, replace
+import socket
+import ssl
+from dataclasses import dataclass, field, replace
 
 import httpx
 import tldextract
@@ -43,6 +45,7 @@ from scrapefold.engines.base import (
     RobotsUnavailable,
     ScrapeEngine,
 )
+from scrapefold.envfile import ensure_env_loaded
 from scrapefold.ladders import (
     AllEnginesFailed,
     BudgetMode,
@@ -53,6 +56,7 @@ from scrapefold.ladders import (
     WalkBudget,
     classify_url,
     estimate_step_cost,
+    flatten_ladder,
     get_default_policy,
     get_ladder,
 )
@@ -63,10 +67,26 @@ from scrapefold.result import ScrapeAttempt, ScrapeResult
 
 logger = logging.getLogger(__name__)
 
-# 8 = the free tiers of the general ladder (requests, lightpanda, obscura, two
-# stealth browsers) still leave room for the paid fan-out. At 4 the walk halted
-# before any paid engine once the free extras were installed.
-_DEFAULT_MAX_ENGINES = 8
+_DEFAULT_MAX_ENGINES = 24
+_LOCAL = frozenset(
+    {
+        "requests",
+        "impersonate",
+        "lightpanda",
+        "obscura",
+        "scrapling_fast",
+        "scrapling_stealth",
+        "cloakbrowser",
+        "camoufox",
+        "pydoll",
+        "crawl4ai",
+        "selenium",
+        "pixelrag",
+        "telegram",
+        "linkedin_public",
+    }
+)
+_HTTP = {"requests", "impersonate"}
 _DEFAULT_MAX_COST_USD = 0.05
 _DEFAULT_AVG_RESPONSE_MB = 2.0
 _DEFAULT_PROXY_ROTATIONS = 2
@@ -166,6 +186,92 @@ class _AttemptResult:
     """Last empty/suspicious result, kept for response-signature reclassification."""
 
 
+@dataclass
+class _Route:
+    url: str
+    dns_retried: bool = False
+    connection_failures: set[str] = field(default_factory=set)
+    missing: bool = False
+    browser_tried: bool = False
+
+
+def _network_failure(exc: EngineError) -> str | None:
+    """Recognize httpx/socket causes and curl's connection error codes."""
+    cause = exc.cause or exc.__cause__
+    if exc.status_code is not None or getattr(
+        getattr(cause, "response", None), "status_code", None
+    ):
+        return None
+    if (
+        isinstance(cause, socket.gaierror)
+        or isinstance(getattr(cause, "__cause__", None), socket.gaierror)
+        or getattr(cause, "code", None) == 6
+    ):
+        return "dns"
+    message = exc.message.lower()
+    if any(
+        s in message
+        for s in (
+            "name or service not known",
+            "nodename nor servname",
+            "could not resolve host",
+            "getaddrinfo failed",
+            "temporary failure in name resolution",
+        )
+    ):
+        return "dns"
+    if (
+        isinstance(cause, (httpx.ConnectError, httpx.ConnectTimeout, ConnectionError, ssl.SSLError))
+        or getattr(cause, "code", None) in (7, 35, 60)
+        or any(
+            s in message
+            for s in (
+                "connection reset",
+                "failed to connect",
+                "connection refused",
+                "ssl connect error",
+                "tls handshake",
+            )
+        )
+    ):
+        return "connect"
+    return None
+
+
+def _missing_browser(exc: EngineError) -> bool:
+    return isinstance(exc.cause or exc.__cause__, FileNotFoundError) or any(
+        marker in exc.message.lower()
+        for marker in (
+            "executable doesn't exist",
+            "executable does not exist",
+            "cannot find chrome binary",
+            "browser executable not found",
+            "browser not found",
+            "chrome not found",
+            "browser is not installed",
+            "playwright install",
+            "camoufox fetch",
+            "binary not found",
+        )
+    )
+
+
+def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: float) -> bool:
+    for name in names:
+        if name in _LOCAL:
+            continue
+        try:
+            cls = get_engine(name)
+        except (KeyError, ImportError):
+            continue
+        caps = cls.CAPABILITIES
+        if not policy.paid_allowed and (caps.requires_api_key or caps.estimated_cost_usd):
+            continue
+        if (caps.estimated_cost_usd or 0) <= remaining_cost and cls().is_available():
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Unified per-engine gate helper
 # ---------------------------------------------------------------------------
@@ -173,7 +279,7 @@ class _AttemptResult:
 
 async def _attempt_engine(
     engine_name: str,
-    url: str,
+    route: _Route,
     opts: ScrapeOptions,
     policy: Policy,
     budget_cost_usd: float,
@@ -218,6 +324,7 @@ async def _attempt_engine(
         failures.append(f"{name}:{kind}" + (f":{message}" if message else ""))
         return _AttemptResult(result=None, keep_walking=True)
 
+    url = route.url
     # 1. Registry lookup
     try:
         engine_cls = get_engine(engine_name)
@@ -232,8 +339,16 @@ async def _attempt_engine(
         logger.debug("router: skip already-tried engine=%s", canonical)
         return _AttemptResult(result=None, keep_walking=True)
 
+    local_browser = canonical in _LOCAL - _HTTP
+    if local_browser and route.connection_failures == _HTTP:
+        return skip(canonical, "same_ip_failure")
+    if local_browser and route.missing and route.browser_tried:
+        return skip(canonical, "checking_not_found")
+
     # 3. Policy gate — check per-engine capabilities, not step metadata
-    if not policy.paid_allowed and engine_cls.CAPABILITIES.requires_api_key:
+    if not policy.paid_allowed and (
+        engine_cls.CAPABILITIES.requires_api_key or engine_cls.CAPABILITIES.estimated_cost_usd
+    ):
         logger.debug("router: skip engine=%s reason=paid_not_allowed", canonical)
         return skip(canonical, "skipped", "paid_not_allowed")
 
@@ -318,6 +433,18 @@ async def _attempt_engine(
     dedup_seen.add(canonical)
     budget_engines_tried.add(canonical)
 
+    polite_fallback = opts.polite and canonical != "requests"
+    if polite_fallback:
+        opts = opts.with_updates(
+            polite=False, extra={"same_host_redirect_scope": {"root": url}, **opts.extra}
+        )
+    # Automatic free steps must stay free even with credentials in the env file.
+    if not policy.paid_allowed or not opts.engines or max_cost_usd <= budget_cost_usd:
+        if canonical == "jina":
+            opts = opts.with_updates(extra={**opts.extra, "jina_keyless": True})
+        elif canonical == "cloakbrowser":
+            opts = opts.with_updates(extra={**opts.extra, "2captcha_api_key": None})
+
     # 7-9. Invoke (optionally rotating exit IPs) + quality gate.
     #
     # When a proxy rotation pool is active AND the engine reads the unified
@@ -356,12 +483,17 @@ async def _attempt_engine(
             call_opts = opts.with_updates(proxy=session.proxy)
 
         # 7. The engine deadline pauses for pacing. Retry backoff still costs time.
-        if provider_retries:
+        if provider_retries or (route.dns_retried and total_elapsed):
             call_opts = call_opts.with_updates(
                 timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
             )
         try:
-            result = await engine.scrape(url, call_opts)
+            if polite_fallback and canonical in _LOCAL:
+                from scrapefold.crawler.polite import paced_reader
+
+                result = await paced_reader(engine, url, call_opts)
+            else:
+                result = await engine.scrape(url, call_opts)
         except (RobotsDisallowed, PoliteWaitTooLong):
             raise
         except RedirectScopeViolation as exc:
@@ -379,6 +511,9 @@ async def _attempt_engine(
             failures.append(f"{canonical}:error:{exc.message}")
             raise AllEnginesFailed(url, failures, attempts=attempts) from exc
         except EngineError as exc:
+            if local_browser and _missing_browser(exc):
+                budget_engines_tried.discard(canonical)
+                return skip(canonical, "unavailable", "missing_browser")
             # If the underlying cause is an ImportError the SDK is not installed.
             # Treat that as "unavailable" — no paid call was made so no cost is
             # credited and the slot is NOT consumed.
@@ -403,9 +538,30 @@ async def _attempt_engine(
             # Credit cost even on error — the paid request was made.
             total_cost += engine_cost
             total_elapsed += float(exc.elapsed_ms)
+            if route.missing and engine_cost > 0:
+                failures.append(f"{canonical}:error:{exc.message}")
+                raise AllEnginesFailed(url, failures, attempts=attempts) from exc
+            if local_browser:
+                route.browser_tried = True
+            if canonical in _LOCAL and exc.status_code in (404, 410):
+                route.missing = True
+            if canonical in _HTTP and not opts.proxy and proxy_pool is None:
+                failure = _network_failure(exc)
+                if failure == "dns":
+                    failures.append(f"{canonical}:error:{exc.message}")
+                    host = httpx.URL(url).host
+                    if route.dns_retried or not host or ":" in host:
+                        raise AllEnginesFailed(url, failures, attempts=attempts) from exc
+                    alternate = host[4:] if host.startswith("www.") else "www." + host
+                    url = route.url = str(httpx.URL(url).copy_with(host=alternate))
+                    route.dns_retried = True
+                    continue
+                if failure == "connect":
+                    route.connection_failures.add(canonical)
             provider_overloaded = exc.status_code in (429, 503)
             if (
                 provider_overloaded
+                and not route.missing
                 and provider_retries < 2
                 and budget_cost_usd + total_cost + engine_cost <= max_cost_usd
             ):
@@ -441,6 +597,8 @@ async def _attempt_engine(
                 elapsed_delta=total_elapsed,
             )
 
+        if local_browser:
+            route.browser_tried = True
         # 8. Quality checks
         actual_cost = max(engine_cost, float(result.cost_usd or 0.0))
         total_cost += actual_cost
@@ -469,6 +627,12 @@ async def _attempt_engine(
             attempts.append(
                 ScrapeAttempt(canonical, reason, status, result.meta.get("target_warning", ""))
             )
+            if status in (404, 410) and canonical in _LOCAL:
+                route.missing = True
+            # A local 404 may be a block. Allow just one paid confirmation.
+            if route.missing and engine_cost > 0:
+                failures.append(f"{canonical}:{reason}")
+                raise AllEnginesFailed(url, failures, attempts=attempts)
             if (
                 use_rotation
                 and rotation < max_rotations
@@ -535,6 +699,7 @@ async def walk(
         regardless of outcome.  When provided, the caller is responsible for
         calling ``pool.aclose()``.
     """
+    ensure_env_loaded()
     _caller_owns_pool = pool is not None
     if pool is None:
         pool = EnginePool()
@@ -554,7 +719,8 @@ async def _walk_inner(
     """Internal walk implementation; pool lifecycle managed by caller (``walk``)."""
     failures: list[str] = []
     attempts: list[ScrapeAttempt] = []
-    if opts.polite:
+    route = _Route(url)
+    if opts.polite and opts.engines:
         readers = tuple(name for name in opts.engines or () if name != "requests")
         opts = opts.with_updates(engines=("requests", *readers))
     # Proxy rotation layer ("proxy over proxy"): None unless the caller supplied
@@ -607,14 +773,11 @@ async def _walk_inner(
             call_opts = _with_remaining_timeout(
                 opts, elapsed_accum_ms, reserve=name == "requests" and index + 1 < len(opts.engines)
             )
-            if opts.polite and name != "requests":
-                # Never use a reader if a policy or availability gate skipped Requests.
-                if "requests" not in budget_tried:
-                    break
-                call_opts = call_opts.with_updates(polite=False)
+            if opts.polite and name != "requests" and "requests" not in budget_tried:
+                break
             attempt = await _attempt_engine(
                 engine_name=name,
-                url=url,
+                route=route,
                 opts=call_opts,
                 policy=policy_override,
                 budget_cost_usd=cost_accum,
@@ -650,7 +813,10 @@ async def _walk_inner(
     max_engines = int(opts.extra.get("max_engines", _DEFAULT_MAX_ENGINES))
     max_cost_usd = float(opts.extra.get("max_cost_usd", _DEFAULT_MAX_COST_USD))
 
+    general = site_class == "static_general"
     ladder_steps = list(ladder)
+    if opts.polite and flatten_ladder(ladder)[:1] != ("requests",):
+        ladder_steps.insert(0, SequentialStep(engine="requests"))
     step_index = 0
     while step_index < len(ladder_steps):
         step = ladder_steps[step_index]
@@ -674,6 +840,8 @@ async def _walk_inner(
 
         step_started_ms = budget.elapsed_ms
         for engine_name in engines_to_try:
+            if opts.polite and engine_name != "requests" and "requests" not in budget.engines_tried:
+                raise AllEnginesFailed(url, failures, attempts=attempts)
             # Elapsed-time budget check (per-engine, mirrors override path).
             if budget.elapsed_ms >= opts.timeout_s * 1000:
                 logger.info("router: walk halted budget=timeout (ladder path)")
@@ -681,7 +849,7 @@ async def _walk_inner(
                 raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
             # max_timeout_s caps the whole step, not each member: race members run one
             # after another, and five capped browsers used to eat the walk (SCRAPEFOLD-44).
-            step_cap_s = None
+            step_cap_s: float | None = None
             if step.max_timeout_s is not None:
                 step_cap_s = int(step.max_timeout_s - (budget.elapsed_ms - step_started_ms) / 1000)
                 if step_cap_s < 1:
@@ -689,9 +857,19 @@ async def _walk_inner(
                     failures.append(f"{engine_name}:step_timeout")
                     break
 
+            if engine_name in _LOCAL and _remote_available(
+                flatten_ladder(tuple(ladder_steps[step_index:])),
+                policy,
+                max_cost_usd - budget.cost_usd,
+            ):
+                local_left = opts.timeout_s / 2 - budget.elapsed_ms / 1000
+                if local_left <= 0 and engine_name != "requests":
+                    attempts.append(ScrapeAttempt(engine_name, "remote_reserve"))
+                    continue
+                step_cap_s = min(step_cap_s or opts.timeout_s, local_left)
             attempt = await _attempt_engine(
                 engine_name=engine_name,
-                url=url,
+                route=route,
                 opts=_with_remaining_timeout(
                     opts,
                     budget.elapsed_ms,
@@ -720,6 +898,8 @@ async def _walk_inner(
             # SCRAPEFOLD-2: a block page that matches an anti-bot vendor
             # signature moves the walk onto that vendor's ladder. Engines
             # already tried stay deduped; the loop guard caps the hops.
+            if route.missing:
+                continue
             new_class = _reclassify(
                 attempt.blocked,
                 budget,
@@ -731,6 +911,14 @@ async def _walk_inner(
                 site_class = new_class
                 policy = _resolve_policy(opts, site_class)
                 ladder_steps = list(get_ladder(site_class))
+                if general and new_class != "geofenced":
+                    # Keep vendor-specific free steps first, then resume all general fallbacks.
+                    ladder_steps = [
+                        step
+                        for step in ladder_steps
+                        if not step.estimated_cost_usd
+                        and not (isinstance(step, RaceStep) and step.budget_accounting == "sum_all")
+                    ] + list(ladder)
                 step_index = 0
                 break
 
@@ -738,7 +926,7 @@ async def _walk_inner(
 
 
 def _with_remaining_timeout(
-    opts: ScrapeOptions, elapsed_ms: float, *, cap_s: int | None = None, reserve: bool = False
+    opts: ScrapeOptions, elapsed_ms: float, *, cap_s: float | None = None, reserve: bool = False
 ) -> ScrapeOptions:
     """Hand the engine only what is left of the walk's ``timeout_s`` (SCRAPEFOLD-18).
 
@@ -747,7 +935,7 @@ def _with_remaining_timeout(
     already stopped the walk when nothing is left.
     """
     left = opts.timeout_s - elapsed_ms / 1000
-    remaining = max(1, int(left))
+    remaining: float = max(1, int(left))
     if cap_s is not None:
         remaining = min(remaining, cap_s)
     if reserve:

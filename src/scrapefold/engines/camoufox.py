@@ -118,6 +118,7 @@ class CamoufoxEngine(ScrapeEngine):
     """
 
     NAME = "camoufox"
+    REQUIRES_MODULES = ("camoufox",)
     CAPABILITIES = EngineCapabilities(
         js_rendering=True,
         stealth=True,
@@ -151,10 +152,6 @@ class CamoufoxEngine(ScrapeEngine):
     def __init__(self, api_key: str | None = None) -> None:
         # No API key needed; accept it for interface consistency only.
         super().__init__(api_key)
-
-    def is_available(self) -> bool:
-        """Camoufox requires no API key — always available if SDK is installed."""
-        return True
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         """Drive a stealth Firefox via Camoufox and return the rendered page."""
