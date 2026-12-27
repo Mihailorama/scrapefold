@@ -590,3 +590,14 @@ def test_redirect_scope_ports(subdomains: bool) -> None:
     assert not same_host("https://libatape.jp:80/", root, subdomains)
     assert not same_host("http://libatape.jp:443/", root, subdomains)
     assert not same_host("https://libatape.jp:bad/", root, subdomains)
+
+
+def test_same_host_ignores_only_one_www_prefix() -> None:
+    apex = "https://example.com"
+    www = "https://www.example.com"
+    assert same_host(www, apex, False)
+    assert same_host(apex, www, False)
+    assert not same_host("https://www.www.example.com", www, False)
+    assert not same_host("https://store.example.com", www, False)
+    assert not same_host("https://www.example.com:8443", apex, False)
+    assert not same_host("ftp://www.example.com", apex, False)

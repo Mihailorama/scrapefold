@@ -32,6 +32,11 @@ def _custom_port(parsed: ParseResult) -> int | None:
     return None if port == _DEFAULT_PORTS[parsed.scheme] else port
 
 
+def same_hostname(host: str, other: str) -> bool:
+    """Compare parsed hostnames, ignoring a single leading www label."""
+    return host.removeprefix("www.") == other.removeprefix("www.")
+
+
 def same_host(url: str, root: str, follow_subdomains: bool) -> bool:
     """Return True if *url* is on the same host as *root*.
 
@@ -59,7 +64,7 @@ def same_host(url: str, root: str, follow_subdomains: bool) -> bool:
             return f"{ext.domain}.{ext.suffix}" if ext.suffix else ext.domain
 
         return _reg_domain(url) == _reg_domain(root)
-    return url_host.removeprefix("www.") == root_host.removeprefix("www.")
+    return same_hostname(url_host, root_host)
 
 
-__all__ = ["_is_invalid_location_error", "same_host"]
+__all__ = ["_is_invalid_location_error", "same_host", "same_hostname"]

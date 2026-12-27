@@ -13,7 +13,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-from scrapefold._host_utils import _is_invalid_location_error
+from scrapefold._host_utils import _is_invalid_location_error, same_hostname
 from scrapefold._host_utils import same_host as _same_host
 from scrapefold.engines.base import (
     EngineCapabilities,
@@ -124,9 +124,9 @@ async def _fetch_with_same_host_redirects(
                 elapsed_ms=0,
                 target=location,
             ) from None
-        if (opts.polite and httpx.URL(target).host != httpx.URL(url).host) or not _same_host(
-            target, root, follow_subdomains
-        ):
+        if (
+            opts.polite and not same_hostname(httpx.URL(target).host, httpx.URL(url).host)
+        ) or not _same_host(target, root, follow_subdomains):
             raise RedirectScopeViolation(
                 engine="requests",
                 message=(

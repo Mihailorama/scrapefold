@@ -34,6 +34,7 @@ from scrapefold.crawler.throttle import AutoThrottle
 from scrapefold.engines import get_engine
 
 ROOT = "https://example.com"
+WWW = "https://www.example.com"
 ROBOTS = ROOT + "/robots.txt"
 PAGE = ROOT + "/news"
 OPTS = ScrapeOptions(polite=True)
@@ -155,16 +156,52 @@ async def test_per_agent_delay_and_redirect_disallow(
     assert "cookie" not in first.headers
 
 
+@pytest.mark.parametrize("source,destination", [(ROOT, WWW), (WWW, ROOT)])
+async def test_www_page_redirect_checks_destination_robots(
+    source: str, destination: str, httpx_mock: HTTPXMock, waits: list[float]
+) -> None:
+    target = destination + "/news"
+    httpx_mock.add_response(url=source + "/robots.txt", status_code=404)
+    httpx_mock.add_response(url=source + "/news", status_code=301, headers={"Location": target})
+    httpx_mock.add_response(url=destination + "/robots.txt", status_code=404)
+    httpx_mock.add_response(url=target, text="ok")
+    assert (await scrape(source + "/news", OPTS)).url == target
+    assert [str(req.url) for req in httpx_mock.get_requests()] == [
+        source + "/robots.txt",
+        source + "/news",
+        destination + "/robots.txt",
+        target,
+    ]
+
+
+async def test_www_page_redirect_respects_new_disallow(
+    httpx_mock: HTTPXMock, waits: list[float]
+) -> None:
+    httpx_mock.add_response(url=ROBOTS, status_code=404)
+    httpx_mock.add_response(url=PAGE, status_code=302, headers={"Location": WWW + "/news"})
+    httpx_mock.add_response(url=WWW + "/robots.txt", text="User-agent: *\nDisallow: /news")
+    with pytest.raises(RobotsDisallowed):
+        await scrape(PAGE, OPTS)
+
+
+async def test_www_robots_redirect(httpx_mock: HTTPXMock, waits: list[float]) -> None:
+    httpx_mock.add_response(url=ROBOTS, status_code=301, headers={"Location": WWW + "/robots.txt"})
+    httpx_mock.add_response(url=WWW + "/robots.txt", text="User-agent: *\nDisallow: /news")
+    with pytest.raises(RobotsDisallowed):
+        await scrape(PAGE, OPTS)
+
+
 @pytest.mark.parametrize("routed", [False, True])
 async def test_off_host_stops_before_new_origin(
     routed: bool, httpx_mock: HTTPXMock, waits: list[float]
 ) -> None:
-    target = "https://www.example.com/news"
-    httpx_mock.add_response(url=ROBOTS, status_code=404)
-    httpx_mock.add_response(url=PAGE, status_code=301, headers={"Location": target})
+    target = "https://store.example.com/news"
+    httpx_mock.add_response(url=WWW + "/robots.txt", status_code=404)
+    httpx_mock.add_response(url=WWW + "/news", status_code=301, headers={"Location": target})
+    scope = {"root": WWW, "follow_subdomains": True}
     fetch = scrape if routed else get_engine("requests")().scrape
     with pytest.raises(AllEnginesFailed if routed else RedirectScopeViolation) as err:
-        await fetch(PAGE, OPTS)
+        await fetch(WWW + "/news", OPTS.with_updates(extra={"same_host_redirect_scope": scope}))
     assert err.value.target == target
     assert len(httpx_mock.get_requests()) == 2
 

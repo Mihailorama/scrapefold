@@ -34,6 +34,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Follow polite page and robots.txt redirects between a bare host and its `www` alias while checking each destination’s robots rules (SCRAPEFOLD-92).
+
 - Bound trickling responses with a total fetch deadline, excluding pacing waits. Requests caps decoded page bodies at 20 MiB by default, configurable via `extra["max_body_bytes"]` (SCRAPEFOLD-91).
 
 - Accept screenshot-only results in the engine walk and S3 cache while still rejecting HTTP 202 and error responses (SCRAPEFOLD-90).
