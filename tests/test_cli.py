@@ -28,6 +28,7 @@ def stub_scrape(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     captured: dict[str, Any] = {"called_with": None}
 
     async def _fake_scrape(url: str, opts: ScrapeOptions | None = None) -> ScrapeResult:
+        captured["mode"] = opts.mode if opts else None
         captured["called_with"] = {
             "url": url,
             "engines": list(opts.engines) if opts and opts.engines else None,
@@ -469,3 +470,8 @@ def test_doctor_general_readiness(runner, monkeypatch):
     assert data["camoufox"]["status"] == "not installed"
     assert "scrapefold[camoufox]" in data["camoufox"]["install"]
     assert all(info["install"] for info in data.values())
+
+
+def test_fetch_mode(runner, stub_scrape):
+    assert runner.invoke(app, ["fetch", "https://example.com/", "--mode", "fast"]).exit_code == 0
+    assert stub_scrape["mode"] == "fast"

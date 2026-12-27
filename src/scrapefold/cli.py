@@ -165,6 +165,9 @@ def classifieds(
 @app.command()
 def scrape(
     url: str = typer.Argument(..., help="URL to scrape."),
+    mode: str = typer.Option(
+        "balanced", "--mode", help="balanced, quality, fast, free or copy_first"
+    ),
     engines: str | None = typer.Option(
         None,
         "--engines",
@@ -183,7 +186,10 @@ def scrape(
     ),
 ) -> None:
     """Scrape a single URL and print the markdown (or full JSON with --json)."""
-    opts = ScrapeOptions(engines=_engines_arg(engines))
+    try:
+        opts = ScrapeOptions(engines=_engines_arg(engines), mode=mode)  # type: ignore[arg-type]
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
     try:
         result: ScrapeResult = asyncio.run(scrapefold.scrape(url, opts))

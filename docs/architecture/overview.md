@@ -158,20 +158,18 @@ Race semantics are encoded as data on the step, not as router convention.
 
 ### General ladder (for `static_general`)
 
-The router tries each available engine in order and stops at the first usable page (SCRAPEFOLD-93).
+For general pages, `balanced` starts with Requests and Impersonate (eight seconds each). The last recognized HTTP failure selects a row in `ladders.ROUTES` (SCRAPEFOLD-97). Each subsequent attempt gets up to 25 seconds within the remaining page budget.
 
-| Step | Engines | Cost |
-|---|---|---|
-| Local HTTP | `requests`, `impersonate` | Free |
-| Local browsers | `lightpanda`, `obscura` | Free |
-| Stealth browsers | `scrapling_stealth`, `camoufox`, `pydoll`, `cloakbrowser` | Free |
-| Local rendering | `crawl4ai` | Free |
-| Remote reader | `jina` (keyless) | Free |
-| Remote providers | `firecrawl`, `brightdata_unlocker_sync`, `flowda`, `scrapingbee`, `scrapingdog`, `cloudflare` | Paid |
+| Reason | Fallbacks in order |
+|---|---|
+| Block or known protection | Jina, Scrapingdog, Bright Data, Keenable, Exa |
+| Robot check (202) | Jina, Scrapingdog, Keenable |
+| Certificate verification | Crawl4AI, Scrapling Stealth, Keenable |
+| No connection | Jina, Bright Data, Keenable |
+| Read timeout or server error | Crawl4AI, Scrapingdog, Keenable |
+| Script shell or other failure | Lightpanda, Crawl4AI, Jina, Scrapingdog, Keenable |
 
-The default `max_engines` is 24. Missing packages, credentials and browser builds do not consume slots.
-When a remote engine is available, local steps share half of `timeout_s`. The remaining time goes to remote readers.
-Each stealth browser has its own 25-second cap. For bulk jobs that should try every available free browser, pass `timeout_s=120` or more. Slow local steps can still exhaust their half of the budget.
+The static general ladder lists the engines available to `quality`. The [mode guide](../tools/agent-mode.md#ladder-modes) covers overrides and archive fallback. The default `max_engines` is 24. Missing packages, credentials and browser builds do not consume slots.
 
 Install the paired Camoufox build separately with `python -m camoufox fetch`.
 The engine skips missing builds without downloading during a scrape.
@@ -179,7 +177,7 @@ Set `extra={"camoufox_executable_path": "/path/to/browser"}` to supply a binary 
 Scrapefold disables Camoufox usage telemetry when supported. To enable it, pass `extra={"camoufox_telemetry": True}`.
 
 Without a proxy, a DNS failure gets one retry with the other www spelling. If neither name resolves, the walk ends.
-If both local HTTP engines fail to connect, the router skips local browsers (`same_ip_failure`) and tries Jina before paid providers.
+If both local HTTP engines fail to connect, the router skips local browsers. If one remote live reader also cannot connect, only copies and archives remain eligible.
 A local 404 or 410 can be a block. After Requests returns one, the router tries Impersonate, one available free browser, Jina and at most one paid provider.
 
 ### LinkedIn (specialized — never starts with `requests`)

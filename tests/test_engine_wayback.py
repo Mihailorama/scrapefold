@@ -60,6 +60,8 @@ async def test_fetch_returns_archived_snapshot_marked_honestly(httpx_mock: HTTPX
     assert result.json["snapshot_timestamp"] == "20260101000000"
     assert result.json["snapshot_url"] == _SNAPSHOT_URL
     assert result.meta["archived"] is True
+    assert result.meta["content_source"] == "archive"
+    assert result.meta["copy_date"] == "20260101000000"
     assert result.cost_usd == 0.0
 
 

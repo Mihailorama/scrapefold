@@ -15,9 +15,8 @@ Native parameter surface:
 | request headers | ``custom_headers`` | — | forwarded to both API and snapshot fetch |
 | HTTP timeout | ``timeout_s`` | 60 | per request |
 
-Intended use: explicit last-resort (``opts.engines=("wayback",)``) or as the
-tail of a ladder for 404-class failures. Live-page engines should always be
-preferred first.
+Last resort in automatic general modes unless ``allow_archive=False``.
+An explicit list can request ``engines=("wayback",)``.
 """
 
 from __future__ import annotations
@@ -26,6 +25,7 @@ import logging
 
 import httpx
 
+from scrapefold.crawler.polite import pace_provider
 from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import ScrapeOptions
@@ -76,9 +76,12 @@ class WaybackEngine(ScrapeEngine):
         default_timeout_s=60,
         avg_response_mb_estimate=1.0,
     )
-    SUPPORTED_OPTIONS = frozenset({"custom_headers", "timeout_s", "extra"})
+    SUPPORTED_OPTIONS = frozenset(
+        {"custom_headers", "timeout_s", "extra", "polite_state_dir", "polite_max_wait_s"}
+    )
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        await pace_provider(self.NAME, 1.0, opts)
         headers = dict(opts.custom_headers or {})
         params: dict[str, str] = {"url": url}
         pinned = opts.extra.get("wayback_timestamp")
@@ -115,5 +118,10 @@ class WaybackEngine(ScrapeEngine):
             },
             engine=self.NAME,
             elapsed_ms=0,
-            meta={"status": page.status_code, "archived": True},
+            meta={
+                "status": page.status_code,
+                "archived": True,
+                "content_source": "archive",
+                "copy_date": snapshot.get("timestamp"),
+            },
         )

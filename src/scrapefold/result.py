@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -97,6 +98,23 @@ class ScrapeResult:
         """HTTP status code stored under ``meta["status_code"]`` by the engine."""
         code = self.meta.get("status_code")
         return code if isinstance(code, int) else None
+
+    def copy_too_old(self, days: int | None) -> bool:
+        stamp = self.meta.get("copy_date")
+        if days is None or not stamp or self.meta.get("content_source") not in {"index", "archive"}:
+            return False
+        try:
+            value = str(stamp)
+            date = (
+                datetime.strptime(value, "%Y%m%d%H%M%S")
+                if value.isdigit() and len(value) == 14
+                else datetime.fromisoformat(value)
+            )
+        except ValueError:
+            return False
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=UTC)
+        return (datetime.now(UTC) - date).total_seconds() > days * 86400
 
     def is_empty(self) -> bool:
         return (

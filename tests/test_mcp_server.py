@@ -115,6 +115,7 @@ async def test_scrape_url_tool_returns_markdown_payload(
         captured["url"] = url
         captured["engines"] = opts.engines
         captured["stealth"] = opts.stealth
+        captured["mode"] = opts.mode
         return ScrapeResult(
             url=url,
             text="hello",
@@ -130,12 +131,18 @@ async def test_scrape_url_tool_returns_markdown_payload(
     structured = await _call(
         server,
         "scrape_url",
-        {"url": "https://example.com/", "engines": "jina,firecrawl", "stealth": True},
+        {
+            "url": "https://example.com/",
+            "engines": "jina,firecrawl",
+            "stealth": True,
+            "mode": "fast",
+        },
     )
 
     assert captured["url"] == "https://example.com/"
     assert captured["engines"] == ("jina", "firecrawl")
     assert captured["stealth"] is True
+    assert captured["mode"] == "fast"
     assert structured["markdown"] == "# hello"
     assert structured["engine"] == "stub"
 

@@ -164,6 +164,16 @@ class ScrapeOptions:
     polite_max_wait_s: float | None = None
     """Raise PoliteWaitTooLong before a longer polite wait. None allows any wait."""
 
+    mode: Literal["balanced", "quality", "fast", "free", "copy_first"] = "balanced"
+    max_copy_age_days: int | None = 365
+    allow_archive: bool = True
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("balanced", "quality", "fast", "free", "copy_first"):
+            raise ValueError(f"Unknown ladder mode: {self.mode}")
+        if self.max_copy_age_days is not None and self.max_copy_age_days < 0:
+            raise ValueError("max_copy_age_days must be nonnegative")
+
     def with_updates(self, **changes: Any) -> ScrapeOptions:
         """Return a new ScrapeOptions with the given fields updated. Frozen-safe."""
         from dataclasses import replace

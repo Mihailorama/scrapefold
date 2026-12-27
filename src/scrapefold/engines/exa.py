@@ -239,6 +239,9 @@ def _page_text(payload: dict[str, Any]) -> str:
 
 def _result_from_payload(url: str, payload: dict[str, Any], mode: str = "") -> ScrapeResult:
     page = _page_text(payload) if mode == "contents" else ""
+    status = (payload.get("statuses") or [{}])[0]
+    item = (payload.get("results") or [{}])[0]
+    source = "live" if status.get("source") in {"live", "livecrawl"} else "index"
     text_out, markdown_out = (page, page) if page else json_to_scrape_text(payload)
     return ScrapeResult(
         url=url,
@@ -249,7 +252,12 @@ def _result_from_payload(url: str, payload: dict[str, Any], mode: str = "") -> S
         engine=ExaEngine.NAME,
         elapsed_ms=0,
         cost_usd=_cost_from_payload(payload),
-        meta={"status_code": 200, "request_id": payload.get("requestId")},
+        meta={
+            "status_code": 200,
+            "request_id": payload.get("requestId"),
+            "content_source": source,
+            "copy_date": status.get("crawlDate") or item.get("crawlDate") or item.get("crawledAt"),
+        },
     )
 
 

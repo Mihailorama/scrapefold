@@ -7,10 +7,10 @@ Native parameter surface
 Keenable field            Unified source                     Notes
 ========================  =================================  =============================
 ``X-API-Key``             ``KEENABLE_API_KEY`` / constructor  Optional; raises rate limits
-``url``                   target URL                          Fetch mode (default)
-``max_chars``             ``keenable_max_chars``              Fetch mode
-``live``                  ``keenable_live``                   Fetch mode
-``prompt``                ``keenable_prompt``                 Fetch mode
+``urls``                  target URL                          POST /v1/fetch
+retrieval.max_age_hours   ``keenable_max_age_hours``          keenable_live=True maps to 0
+content.max_chars         ``keenable_max_chars``              Fetch mode
+content.prompt                ``keenable_prompt``                 Fetch mode
 ``query``                 target / ``keenable_query``          Search mode
 search filters            matching ``keenable_*`` extras      Search mode
 ========================  =================================  =============================
@@ -52,9 +52,14 @@ def _build_request(url: str, opts: ScrapeOptions) -> tuple[str, dict[str, Any]]:
     extra = strip_extra_prefix(opts.extra, "keenable_")
     mode = str(extra.get("mode", "fetch"))
     if mode == "fetch":
-        return mode, {"url": url} | {
-            key: extra[key] for key in ("max_chars", "live", "prompt") if key in extra
-        }
+        payload: dict[str, Any] = {"urls": [url]}
+        content = {key: extra[key] for key in ("max_chars", "prompt") if key in extra}
+        if content:
+            payload["content"] = content
+        age = extra.get("max_age_hours", 0 if extra.get("live") else None)
+        if age is not None:
+            payload["retrieval"] = {"max_age_hours": age}
+        return mode, payload
     if mode == "search":
         return mode, {"query": str(extra.get("query", url))} | {
             key: extra[key] for key in _SEARCH_FIELDS if key in extra
@@ -82,19 +87,19 @@ class KeenableEngine(ScrapeEngine):
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
         mode, payload = _build_request(url, opts)
-        suffix = "" if self.api_key else "/public"
-        headers = (
-            {"X-API-Key": self.api_key} if self.api_key else {"X-Keenable-Title": "scrapefold"}
-        )
+        key = None if opts.extra.get("keenable_keyless") else self.api_key
+        suffix = "" if key else "/public"
+        headers = {"X-API-Key": key} if key else {"X-Keenable-Title": "scrapefold"}
 
         async with httpx.AsyncClient(
             base_url=self.base_url, timeout=float(opts.timeout_s)
         ) as client:
             if mode == "fetch":
                 await pace_provider(self.NAME, self.FETCH_INTERVAL_S, opts)
-                response = await client.get(f"/v1/fetch{suffix}", params=payload, headers=headers)
-            else:
-                response = await client.post(f"/v1/search{suffix}", json=payload, headers=headers)
+                # Keyless responses omit usage.sku. Request an unambiguous source.
+                if not key:
+                    payload.setdefault("retrieval", {"max_age_hours": -1})
+            response = await client.post(f"/v1/{mode}{suffix}", json=payload, headers=headers)
             if response.is_error:
                 try:
                     error = response.json()
@@ -116,11 +121,19 @@ class KeenableEngine(ScrapeEngine):
             data = response.json()
 
         if mode == "fetch":
+            data = data["results"][0] if data.get("results") else data
+            if data.get("error"):
+                error = data["error"]
+                raise EngineError(self.NAME, str(error), status_code=error.get("status"))
             markdown = str(data.get("content") or "")
             text = markdown_to_text(markdown)
         else:
             text, markdown = json_to_scrape_text(data)
 
+        usage = data.get("usage") or {}
+        live = usage.get("sku") == "fetch.live" or (
+            not usage and payload.get("retrieval", {}).get("max_age_hours") == 0
+        )
         return ScrapeResult(
             url=str(data.get("url") or url),
             text=text,
@@ -129,10 +142,12 @@ class KeenableEngine(ScrapeEngine):
             json=data,
             engine=self.NAME,
             elapsed_ms=0,
-            cost_usd=_COST_PER_CALL_USD if self.api_key else 0.0,
+            cost_usd=_COST_PER_CALL_USD if key and usage.get("paid", True) else 0.0,
             meta={
                 "status_code": response.status_code,
                 "keenable_mode": mode,
+                "content_source": "live" if live and not data.get("stale") else "index",
+                "copy_date": data.get("acquired_at"),
                 **{
                     key: data[key]
                     for key in ("title", "description", "author", "published_at")

@@ -178,7 +178,11 @@ async def scrape(
         from scrapefold.s3_cache import lookup
 
         cache, hit = await asyncio.to_thread(lookup, url, opts.extra["s3_cache"])
-        if hit is not None:
+        if (
+            hit is not None
+            and not hit.copy_too_old(opts.max_copy_age_days)
+            and (opts.allow_archive or hit.meta.get("content_source") != "archive")
+        ):
             return hit
     result = await _walk(url, opts, pool=pool)
     if cache is not None:

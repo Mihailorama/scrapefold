@@ -13,13 +13,39 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 1. **CLI** — `scrapefold` console script, Typer-based, `--json` flag everywhere.
 2. **MCP server** — `scrapefold-mcp` console script, stdio transport by default.
 
+## Ladder modes
+
+For general pages set `ScrapeOptions(mode="quality")`, pass `--mode quality` to
+`fetch` or `scrape`, or supply `mode` to the MCP `scrape_url` tool. An explicit
+`engines` list takes precedence. Site-specific routes keep their specialized providers.
+
+- `balanced` (default) chooses [fallbacks by failure](../architecture/overview.md#general-ladder-for-static_general).
+- `quality` then tries the remaining general engines within the time and cost budgets.
+- `fast` tries Exa, Keenable and Jina.
+- `free` skips paid engines and uses public Keenable and Jina even if keys are set.
+- `copy_first` asks Keenable and Exa for indexed versions before contacting the site.
+
+Each mode makes one paced Wayback attempt at the end if time remains.
+Set `allow_archive=False` to disable it. DNS and confirmed missing pages retain
+their stop rules. Explicit polite mode always starts with Requests.
+
+Read `result.meta["content_source"]` for `live`, `index` or `archive`.
+`max_copy_age_days` defaults to 365. Use `None` to accept any age. Undated copies
+carry `copy_undated=True`. A publication date does not establish copy age.
+[Keenable](https://docs.keenable.ai/api-reference/fetch-post) uses POST and
+`usage.sku`. The keyless endpoint omits usage, so by default we request an
+indexed copy only. Use `extra={"keenable_max_age_hours": 0}` for a live read
+(the legacy `keenable_live=True` maps to zero). [Exa Contents](https://exa.ai/docs/reference/get-contents)
+reports the source in `statuses`. On failure, `AllEnginesFailed.reason` and
+`.message` summarize the outcome. Inspect `.attempts` for per-engine details.
+
 ## Fetch deadlines and body size
 
 `timeout_s` bounds the entire async fetch, including redirects and body reads,
 even for direct calls to `get_engine("requests")().scrape()`. Domain and provider
 queue waits pause the timer. The router shares the time budget across engines.
 The [general ladder](../architecture/overview.md#general-ladder-for-static_general)
-reserves half the budget for available remote readers. With explicit engines,
+caps the first two HTTP engines at eight seconds each. With explicit engines,
 Requests leaves up to five seconds (at most half the remaining budget) for fallbacks.
 
 Run `scrapefold doctor` for the general ladder's readiness and install commands.

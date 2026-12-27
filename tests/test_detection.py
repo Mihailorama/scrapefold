@@ -483,3 +483,19 @@ def test_article_discussing_block_pages() -> None:
         "Attention Required! | Cloudflare, Error 403 Forbidden, 403 Forbidden, 접근 제한, 접근이 제한되었어요"
     )
     assert not is_suspicious(_result(text=text, html=f"<h1>Error 403 Forbidden</h1><p>{text}</p>"))
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Request unavailable",
+        "The requested URL was rejected",
+        "人机验证",
+        "403 - 禁止访问",
+        "Connection Verification | Example",
+        '{"code":401,"msg":"login"}',
+    ],
+)
+def test_stub_only_on_short_page(message):
+    assert is_suspicious(_result(text=message))
+    assert not is_suspicious(_result(text="Troubleshooting " * 90 + message))
