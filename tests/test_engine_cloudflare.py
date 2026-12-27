@@ -297,36 +297,14 @@ async def test_fallback_raises_when_timeout_exhausted(
     httpx_mock: HTTPXMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """If /markdown consumes nearly all timeout_s, /content is NOT called and EngineError
-    is raised (remaining <= 1.0s guard).
+    """Exhaust the engine budget after /markdown without changing asyncio's clock."""
+    from types import SimpleNamespace
 
-    Strategy A (behavioral): monkeypatch time.monotonic so that by the time the deadline
-    check runs the remaining time is 0 s (i.e. deadline has already passed).
-    Only /markdown is mocked; if /content were called the httpx_mock fixture would raise
-    an un-mocked request error, making the assertion doubly enforced.
-    """
     import scrapefold.engines.cloudflare as cf_module
 
-    # time.monotonic() is called by:
-    #   base.scrape:  call 1 → started
-    #   cloudflare._fetch: call 2 → deadline = t0 + timeout_s
-    #   cloudflare._fetch: call 3 → remaining check (post-/markdown) — must be >= deadline
-    #   base.scrape:  call 4 → elapsed calculation after EngineError
-    # We want remaining = deadline - call3 <= 0, so call3 >= t0 + timeout_s.
-    t0 = 1_000.0
-    timeout_s = 10.0
-    # call1=t0, call2=t0 (deadline set), call3=t0+timeout_s (no remaining), call4=t0+timeout_s
-    call_values: list[float] = [t0, t0, t0 + timeout_s, t0 + timeout_s]
-    call_index = {"i": 0}
-
-    def _mock_monotonic() -> float:
-        idx = call_index["i"]
-        call_index["i"] += 1
-        if idx < len(call_values):
-            return call_values[idx]
-        return call_values[-1]  # any extra calls get the last value
-
-    monkeypatch.setattr(cf_module.time, "monotonic", _mock_monotonic)
+    timeout_s = 10
+    ticks = iter((0, timeout_s))
+    monkeypatch.setattr(cf_module, "time", SimpleNamespace(monotonic=ticks.__next__))
 
     # Only /markdown is registered; /content must NOT be called.
     httpx_mock.add_response(url=_MD_URL, method="POST", json={"result": ""})
