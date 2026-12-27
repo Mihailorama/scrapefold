@@ -147,6 +147,9 @@ class ScrapeOptions:
     extra: dict[str, Any] = field(default_factory=dict)
     """Engine-prefixed override keys, e.g. ``{"firecrawl_replaceAllPathsWithAbsolutePaths": True}``.
 
+    Requests limits decoded page bodies to 20 MiB by default. Override with
+    ``extra["max_body_bytes"]`` in bytes.
+
     Also the home for walk-level policy: set ``extra["policy"]`` to a
     ``scrapefold.ladders.Policy`` instance to override the per-class
     default in ``DEFAULT_POLICY``.

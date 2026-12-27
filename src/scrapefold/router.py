@@ -67,7 +67,6 @@ logger = logging.getLogger(__name__)
 # stealth browsers) still leave room for the paid fan-out. At 4 the walk halted
 # before any paid engine once the free extras were installed.
 _DEFAULT_MAX_ENGINES = 8
-_DEADLINE_GRACE_S = 5
 _DEFAULT_MAX_COST_USD = 0.05
 _DEFAULT_AVG_RESPONSE_MB = 2.0
 _DEFAULT_PROXY_ROTATIONS = 2
@@ -341,7 +340,6 @@ async def _attempt_engine(
     rotation = 0
     provider_retries = 0
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + opts.timeout_s
     while True:
         session = None
         call_opts = opts
@@ -357,26 +355,13 @@ async def _attempt_engine(
                 break
             call_opts = opts.with_updates(proxy=session.proxy)
 
-        # 7. Invoke
+        # 7. The engine deadline pauses for pacing. Retry backoff still costs time.
+        if provider_retries:
+            call_opts = call_opts.with_updates(
+                timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
+            )
         try:
-            # Hard deadline: not every engine honours timeout_s (a headless
-            # browser can hang well past it), and the walk budget depends on it.
-            try:
-                timeout = float(call_opts.timeout_s + _DEADLINE_GRACE_S)
-                if provider_retries or canonical in ("keenable", "jina"):
-                    timeout = max(0.0, deadline - loop.time())
-                result = await asyncio.wait_for(
-                    engine.scrape(url, call_opts),
-                    # Polite queue waits are outside the HTTP request timeout.
-                    None if opts.polite else timeout,
-                )
-            except TimeoutError as exc:
-                raise EngineError(
-                    engine=canonical,
-                    message=f"timeout after {call_opts.timeout_s}s",
-                    elapsed_ms=int(timeout * 1000),
-                    cause=exc,
-                ) from exc
+            result = await engine.scrape(url, call_opts)
         except (RobotsDisallowed, PoliteWaitTooLong):
             raise
         except RedirectScopeViolation as exc:
@@ -426,7 +411,9 @@ async def _attempt_engine(
             ):
                 delay = exc.retry_after_s if exc.retry_after_s is not None else 2**provider_retries
                 limit = opts.polite_max_wait_s
-                if (limit is None or delay <= limit) and loop.time() + delay < deadline:
+                if (
+                    limit is None or delay <= limit
+                ) and total_elapsed / 1000 + delay < opts.timeout_s:
                     provider_retries += 1
                     started = loop.time()
                     await asyncio.sleep(delay)
@@ -596,7 +583,7 @@ async def _walk_inner(
         budget_tried: set[str] = set()
         dedup_seen: set[str] = set()
 
-        for name in opts.engines:
+        for index, name in enumerate(opts.engines):
             # Elapsed-time budget (checked before any engine work).
             if elapsed_accum_ms >= opts.timeout_s * 1000:
                 logger.info("router: walk halted budget=timeout (override path)")
@@ -617,7 +604,9 @@ async def _walk_inner(
                 failures.append(f"{_canon}:duplicate")
                 continue
 
-            call_opts = _with_remaining_timeout(opts, elapsed_accum_ms)
+            call_opts = _with_remaining_timeout(
+                opts, elapsed_accum_ms, reserve=name == "requests" and index + 1 < len(opts.engines)
+            )
             if opts.polite and name != "requests":
                 # Never use a reader if a policy or availability gate skipped Requests.
                 if "requests" not in budget_tried:
@@ -703,7 +692,12 @@ async def _walk_inner(
             attempt = await _attempt_engine(
                 engine_name=engine_name,
                 url=url,
-                opts=_with_remaining_timeout(opts, budget.elapsed_ms, cap_s=step_cap_s),
+                opts=_with_remaining_timeout(
+                    opts,
+                    budget.elapsed_ms,
+                    cap_s=step_cap_s,
+                    reserve=engine_name == "requests" and step_index < len(ladder_steps),
+                ),
                 policy=policy,
                 budget_cost_usd=budget.cost_usd,
                 budget_engines_tried=budget.engines_tried,
@@ -744,7 +738,7 @@ async def _walk_inner(
 
 
 def _with_remaining_timeout(
-    opts: ScrapeOptions, elapsed_ms: float, *, cap_s: int | None = None
+    opts: ScrapeOptions, elapsed_ms: float, *, cap_s: int | None = None, reserve: bool = False
 ) -> ScrapeOptions:
     """Hand the engine only what is left of the walk's ``timeout_s`` (SCRAPEFOLD-18).
 
@@ -752,12 +746,16 @@ def _with_remaining_timeout(
     push one ``scrape()`` far past it. Floor of 1 s: the walk-level check has
     already stopped the walk when nothing is left.
     """
-    remaining = int(opts.timeout_s - elapsed_ms / 1000)
+    left = opts.timeout_s - elapsed_ms / 1000
+    remaining = max(1, int(left))
     if cap_s is not None:
         remaining = min(remaining, cap_s)
+    if reserve:
+        # Keep up to five seconds for a fallback if Requests consumes its whole slice.
+        return opts.with_updates(timeout_s=min(remaining, left - min(5, left / 2)))
     if remaining >= opts.timeout_s:
         return opts
-    return opts.with_updates(timeout_s=max(1, remaining))
+    return opts.with_updates(timeout_s=remaining)
 
 
 def _reclassify(

@@ -13,6 +13,21 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 1. **CLI** — `scrapefold` console script, Typer-based, `--json` flag everywhere.
 2. **MCP server** — `scrapefold-mcp` console script, stdio transport by default.
 
+## Fetch deadlines and body size
+
+`timeout_s` bounds the entire async fetch, including redirects and body reads,
+even for direct calls to `get_engine("requests")().scrape()`. Domain and provider
+queue waits pause the timer. The router shares the time budget across engines.
+When Requests has a fallback, it leaves up to five seconds (at most half the
+remaining budget) for later engines.
+
+Requests accepts up to 20 MiB of decoded page content by default. For example,
+`ScrapeOptions(extra={"max_body_bytes": 1048576})` sets a 1 MiB cap. The engine
+counts bytes after decompression, including when there is no `Content-Length`.
+Exceeding the cap or deadline raises `EngineError` on direct calls. The router
+records the failure and can try the next engine. Failed robots checks remain
+final in polite mode.
+
 ## Polite Python fetches
 
 Pass `ScrapeOptions(polite=True)` to `scrape()`, `crawl_site()` or

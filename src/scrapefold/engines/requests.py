@@ -17,6 +17,7 @@ from scrapefold._host_utils import _is_invalid_location_error
 from scrapefold._host_utils import same_host as _same_host
 from scrapefold.engines.base import (
     EngineCapabilities,
+    EngineError,
     RedirectScopeViolation,
     ScrapeEngine,
 )
@@ -30,14 +31,41 @@ _DEFAULT_USER_AGENT = "scrapefold-requests/0.1"
 _REDIRECT_STATUS = frozenset({301, 302, 303, 307, 308})
 
 
+async def _get(
+    client: httpx.AsyncClient, url: str, headers: dict[str, str], opts: ScrapeOptions
+) -> httpx.Response:
+    """Bound decoded bytes even without Content-Length or with compression."""
+    limit = int(opts.extra.get("max_body_bytes", 20 * 1024 * 1024))
+    request = client.build_request("GET", url, headers=headers)
+    for _ in range(client.max_redirects + 1):
+        # Automatic redirect handling would buffer intermediate bodies without a cap.
+        response = await client.send(request, stream=True, follow_redirects=False)
+        try:
+            if client.follow_redirects and response.next_request is not None:
+                request = response.next_request
+                continue
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                if len(body) + len(chunk) > limit:
+                    raise EngineError("requests", f"body exceeds {limit} bytes")
+                body.extend(chunk)
+            # Attach the original headers after construction to avoid decoding twice.
+            buffered = httpx.Response(response.status_code, content=bytes(body), request=request)
+            buffered.headers = response.headers
+            return buffered
+        finally:
+            await response.aclose()
+    raise httpx.TooManyRedirects("Exceeded maximum allowed redirects.", request=request)
+
+
 async def _fetch_with_same_host_redirects(
     client: httpx.AsyncClient,
     url: str,
     headers: dict[str, str],
     *,
     scope: dict[str, Any],
+    opts: ScrapeOptions,
     max_hops: int = 5,
-    polite: ScrapeOptions | None = None,
 ) -> httpx.Response:
     """Manually follow redirects, rejecting any off-host target.
 
@@ -55,12 +83,12 @@ async def _fetch_with_same_host_redirects(
 
     for _ in range(max_hops):
         try:
-            if polite:
+            if opts.polite:
                 from scrapefold.crawler.polite import polite_get
 
-                resp = await polite_get(client, current, headers, polite)
+                resp = await polite_get(client, current, headers, opts)
             else:
-                resp = await client.get(current, headers=headers)
+                resp = await _get(client, current, headers, opts)
         except httpx.RemoteProtocolError as exc:
             # httpx parses the Location header even with follow_redirects=False;
             # a malformed Location (e.g. unterminated IPv6 bracket) raises
@@ -96,7 +124,7 @@ async def _fetch_with_same_host_redirects(
                 elapsed_ms=0,
                 target=location,
             ) from None
-        if (polite and httpx.URL(target).host != httpx.URL(url).host) or not _same_host(
+        if (opts.polite and httpx.URL(target).host != httpx.URL(url).host) or not _same_host(
             target, root, follow_subdomains
         ):
             raise RedirectScopeViolation(
@@ -182,10 +210,10 @@ class RequestsEngine(ScrapeEngine):
             cookies=opts.cookies or {},
         ) as client:
             if scope is None:
-                response = await client.get(url, headers=headers)
+                response = await _get(client, url, headers, opts)
             else:
                 response = await _fetch_with_same_host_redirects(
-                    client, url, headers, scope=scope, polite=opts if opts.polite else None
+                    client, url, headers, scope=scope, opts=opts
                 )
 
         content_type = response.headers.get("content-type", "")

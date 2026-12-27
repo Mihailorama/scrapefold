@@ -2517,7 +2517,6 @@ async def test_step_cap_and_deadline_leave_time_for_next_step(
 ) -> None:
     import asyncio
 
-    from scrapefold import router as router_mod
     from scrapefold.router import walk
 
     seen: list[int] = []
@@ -2536,7 +2535,6 @@ async def test_step_cap_and_deadline_leave_time_for_next_step(
     rec = type("_Rec", (ScrapeEngine,), {"NAME": "rec", "CAPABILITIES": caps, "_fetch": _record})
     monkeypatch.setitem(_REGISTRY, "hang", lambda: hang)
     monkeypatch.setitem(_REGISTRY, "rec", lambda: rec)
-    monkeypatch.setattr(router_mod, "_DEADLINE_GRACE_S", 0)
     stub_ladder((SequentialStep(engine="hang", max_timeout_s=1), SequentialStep(engine="rec")))
 
     result = await walk("https://example.com/", ScrapeOptions(timeout_s=60))
@@ -2554,7 +2552,6 @@ async def test_step_cap_covers_all_race_members(
     # Five installed browsers at 15 s each used to eat the 60 s walk (SCRAPEFOLD-44).
     import asyncio
 
-    from scrapefold import router as router_mod
     from scrapefold.router import walk
 
     calls: list[str] = []
@@ -2573,7 +2570,6 @@ async def test_step_cap_covers_all_race_members(
         monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
     rec = type("_Rec", (ScrapeEngine,), {"NAME": "rec", "CAPABILITIES": caps, "_fetch": _record})
     monkeypatch.setitem(_REGISTRY, "rec", lambda: rec)
-    monkeypatch.setattr(router_mod, "_DEADLINE_GRACE_S", 0)
     stub_ladder(
         (RaceStep(engines=("hang1", "hang2"), max_timeout_s=1), SequentialStep(engine="rec"))
     )
