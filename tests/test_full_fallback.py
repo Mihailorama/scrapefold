@@ -239,3 +239,30 @@ async def test_automatic_free_steps_ignore_paid_keys(ladder, monkeypatch):
     assert (await scrape(URL)).engine == "jina"
     assert seen["cloakbrowser"]["2captcha_api_key"] is None
     assert seen["jina"]["jina_keyless"]
+
+
+async def test_stealth_browsers_get_independent_deadlines(ladder):
+    calls, replies, _ = ladder
+    replies.update(scrapling_stealth=(403, 16000), jina=200)
+    assert (await scrape(URL, ScrapeOptions(timeout_s=120))).engine == "jina"
+    assert [(name, timeout) for name, _, timeout in calls[4:8]] == [
+        ("scrapling_stealth", 25),
+        ("camoufox", 25),
+        ("pydoll", 25),
+        ("cloakbrowser", 25),
+    ]
+
+
+@pytest.mark.parametrize("kind", ["message", "nested", "curl"])
+async def test_certificate_failure_keeps_local_browsers(ladder, kind):
+    _, replies, _ = ladder
+    failure = httpx.ConnectError("failed to connect")
+    if kind == "message":
+        failure = httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED]")
+    elif kind == "nested":
+        failure.__cause__ = RuntimeError("wrapped")
+        failure.__cause__.__cause__ = ssl.SSLError("CERTIFICATE_VERIFY_FAILED")
+    else:
+        failure.code = 60
+    replies.update(requests=ConnectionRefusedError(), impersonate=failure, lightpanda=200)
+    assert (await scrape(URL)).engine == "lightpanda"

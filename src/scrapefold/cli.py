@@ -332,6 +332,10 @@ def _doctor_report() -> dict[str, Any]:
                 if not engine.is_installed():
                     status = "not installed"
                 else:
+                    if name == "camoufox":
+                        from scrapefold.engines.camoufox import _browser_executable
+
+                        _browser_executable()
                     status = "ready" if engine.is_available() else "no key"
         except Exception as exc:
             engines[name] = f"unavailable: {exc}"

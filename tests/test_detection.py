@@ -458,3 +458,28 @@ def test_long_522_heading() -> None:
     assert not is_suspicious(
         _result(text=text, html="<h1>How to fix 522: Connection timed out</h1>")
     )
+
+
+@pytest.mark.parametrize("tag", ["title", "h1", "h2"])
+def test_cloudflare_block_heading(tag: str) -> None:
+    heading = "Attention Required! | Cloudflare"
+    body = "More information. " * 46
+    assert is_suspicious(_result(text=body, html=f"<{tag}>{heading}</{tag}>"))
+    assert is_suspicious(_result(text=f"# {heading}\n{body}"))
+
+
+@pytest.mark.parametrize("heading", ["Error 403 Forbidden", "403 Forbidden"])
+def test_short_forbidden_heading(heading: str) -> None:
+    assert is_suspicious(_result(text="Site navigation", html=f"<h1>{heading}</h1>"))
+    assert is_suspicious(_result(text=f"## {heading}\nRestricted."))
+
+
+def test_short_korean_block() -> None:
+    assert is_suspicious(_result(text="접근 제한\n접근이 제한되었어요"))
+
+
+def test_article_discussing_block_pages() -> None:
+    text = "Explaining access errors. " * 80 + (
+        "Attention Required! | Cloudflare, Error 403 Forbidden, 403 Forbidden, 접근 제한, 접근이 제한되었어요"
+    )
+    assert not is_suspicious(_result(text=text, html=f"<h1>Error 403 Forbidden</h1><p>{text}</p>"))

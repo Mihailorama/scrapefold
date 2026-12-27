@@ -164,13 +164,19 @@ The router tries each available engine in order and stops at the first usable pa
 |---|---|---|
 | Local HTTP | `requests`, `impersonate` | Free |
 | Local browsers | `lightpanda`, `obscura` | Free |
-| Stealth browsers | `scrapling_stealth`, `cloakbrowser`, `camoufox`, `pydoll` | Free |
+| Stealth browsers | `scrapling_stealth`, `camoufox`, `pydoll`, `cloakbrowser` | Free |
 | Local rendering | `crawl4ai` | Free |
 | Remote reader | `jina` (keyless) | Free |
 | Remote providers | `firecrawl`, `brightdata_unlocker_sync`, `flowda`, `scrapingbee`, `scrapingdog`, `cloudflare` | Paid |
 
 The default `max_engines` is 24. Missing packages, credentials and browser builds do not consume slots.
 When a remote engine is available, local steps share half of `timeout_s`. The remaining time goes to remote readers.
+Each stealth browser has its own 25-second cap. For bulk jobs that should try every available free browser, pass `timeout_s=120` or more. Slow local steps can still exhaust their half of the budget.
+
+Install the paired Camoufox build separately with `python -m camoufox fetch`.
+The engine skips missing builds without downloading during a scrape.
+Set `extra={"camoufox_executable_path": "/path/to/browser"}` to supply a binary directly.
+Scrapefold disables Camoufox usage telemetry when supported. To enable it, pass `extra={"camoufox_telemetry": True}`.
 
 Without a proxy, a DNS failure gets one retry with the other www spelling. If neither name resolves, the walk ends.
 If both local HTTP engines fail to connect, the router skips local browsers (`same_ip_failure`) and tries Jina before paid providers.

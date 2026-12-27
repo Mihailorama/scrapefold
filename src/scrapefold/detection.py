@@ -58,11 +58,16 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
 
 _SHORT_ERROR = re.compile(
     r"^(?:proxy error:\s*(?:error creating ext request|socket hang up)|"
-    r"\[403\]\s*forbidden error|403\s+forbidden\b|522:\s*connection timed out\b)",
+    r"\[403\]\s*forbidden error|(?:error\s+)?403\s+forbidden\b|522:\s*connection timed out\b)",
     re.I,
 )
-_TIMEOUT_HEADING = re.compile(
-    r"<(?:title|h1)\b[^>]*>\s*(?:error\s+)?522:\s*connection timed out\s*</(?:title|h1)>", re.I
+_FORBIDDEN_HEADING = re.compile(
+    r"<(?:title|h[1-6])\b[^>]*>\s*(?:error\s+)?403\s+forbidden\s*</(?:title|h[1-6])>", re.I
+)
+_BLOCK_HEADING = re.compile(
+    r"<(?:title|h[1-6])\b[^>]*>\s*(?:(?:error\s+)?522:\s*connection timed out|"
+    r"attention required!\s*\|\s*cloudflare)\s*</(?:title|h[1-6])>",
+    re.I,
 )
 
 # A JS-app shell: little visible text while scripts dominate the document.
@@ -144,12 +149,17 @@ def is_suspicious(
         return True
 
     visible = text.strip()
-    if len(visible) <= 500 and _SHORT_ERROR.match(visible):
-        return True
-    if (
-        _TIMEOUT_HEADING.search(html_without_scripts)
-        or visible.split("\n", 1)[0].strip("# ").lower() == "522: connection timed out"
+    if len(visible) <= 500 and (
+        _SHORT_ERROR.match(visible.lstrip("# "))
+        or _FORBIDDEN_HEADING.search(html_without_scripts)
+        or ("접근 제한" in visible and "접근이 제한되었어요" in visible)
     ):
+        return True
+    heading = visible.split("\n", 1)[0].strip("# ").lower()
+    if _BLOCK_HEADING.search(html_without_scripts) or heading in {
+        "522: connection timed out",
+        "attention required! | cloudflare",
+    }:
         return True
 
     if html and len(text.strip()) < min_text_chars:

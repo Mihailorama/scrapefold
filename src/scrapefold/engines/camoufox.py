@@ -11,7 +11,8 @@ gives the ladder fingerprint diversity a second Chromium never would.
 
 SDK: camoufox (install with ``pip install scrapefold[camoufox]`` or
      ``pip install 'camoufox[geoip]>=0.4'``). The Firefox build is downloaded
-     once via ``python -m camoufox fetch``.
+     separately via ``python -m camoufox fetch``. Launches disable usage telemetry
+     when supported. Set ``extra={"camoufox_telemetry": True}`` to opt in.
 
 The SDK is lazy-imported inside ``_fetch`` so that importing scrapefold does
 NOT require camoufox to be installed.
@@ -37,6 +38,9 @@ from __future__ import annotations
 
 import base64
 import logging
+import sys
+from importlib import import_module
+from inspect import signature
 from typing import Any
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
@@ -76,6 +80,41 @@ def _load_sdk() -> Any:
         ) from exc
     AsyncCamoufox = _AsyncCamoufox
     return AsyncCamoufox
+
+
+def _browser_executable() -> str:
+    """Resolve the paired build without letting launch start an uncancellable download."""
+    try:
+        pkg = import_module("camoufox.pkgman")
+        manager = getattr(pkg, "PKGMAN", None)
+        if manager is not None:
+            resolve = manager.browser_path
+            flag = manager.multiversion.compat_flag
+        else:
+            resolve = pkg.camoufox_path
+            try:
+                flag = import_module("camoufox.multiversion").COMPAT_FLAG
+            except ModuleNotFoundError:  # 0.4 predates versioned installs
+                flag = None
+        # The 0.5 resolver removes unmarked installs even with downloads disabled.
+        if flag is not None and not flag.exists():
+            raise FileNotFoundError
+        root = resolve(download_if_missing=False)
+        if not root:
+            raise FileNotFoundError
+        if "browser_path" in signature(pkg.launch_path).parameters:
+            return str(pkg.launch_path(browser_path=root))
+        # 0.4 launch_path() would repeat resolution with downloads enabled.
+        if pkg.OS_NAME == "mac":
+            root = root / "Camoufox.app/Contents/Resources"
+        executable = root / pkg.LAUNCH_FILE[pkg.OS_NAME]
+        if not executable.is_file():
+            raise FileNotFoundError
+        return str(executable)
+    except Exception as exc:
+        raise FileNotFoundError(
+            "Camoufox browser unavailable. Run python -m camoufox fetch"
+        ) from exc
 
 
 def _adapt_launch(opts: ScrapeOptions) -> dict[str, Any]:
@@ -157,6 +196,13 @@ class CamoufoxEngine(ScrapeEngine):
         """Drive a stealth Firefox via Camoufox and return the rendered page."""
         camoufox_cls = _load_sdk()
         launch_kwargs = _adapt_launch(opts)
+        if not launch_kwargs.get("executable_path"):
+            launch_kwargs["executable_path"] = _browser_executable()
+        # Older launchers forward unknown options directly to Playwright.
+        if hasattr(sys.modules.get("camoufox.async_api"), "telemetry"):
+            launch_kwargs.setdefault("telemetry", False)
+        else:
+            launch_kwargs.pop("telemetry", None)
 
         logger.debug("camoufox fetch url=%s launch=%s", url, list(launch_kwargs))
 

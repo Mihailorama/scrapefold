@@ -197,6 +197,18 @@ class _Route:
 
 def _network_failure(exc: EngineError) -> str | None:
     """Recognize httpx/socket causes and curl's connection error codes."""
+    # A browser can still open a site rejected by the local certificate store.
+    error: BaseException | None = exc
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        if (
+            isinstance(error, ssl.SSLCertVerificationError)
+            or "CERTIFICATE_VERIFY_FAILED" in str(error).upper()
+            or getattr(error, "code", None) == 60
+        ):
+            return None
+        error = getattr(error, "cause", None) or error.__cause__ or error.__context__
     cause = exc.cause or exc.__cause__
     if exc.status_code is not None or getattr(
         getattr(cause, "response", None), "status_code", None
@@ -222,7 +234,7 @@ def _network_failure(exc: EngineError) -> str | None:
         return "dns"
     if (
         isinstance(cause, (httpx.ConnectError, httpx.ConnectTimeout, ConnectionError, ssl.SSLError))
-        or getattr(cause, "code", None) in (7, 35, 60)
+        or getattr(cause, "code", None) in (7, 35)
         or any(
             s in message
             for s in (

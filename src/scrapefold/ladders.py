@@ -417,7 +417,10 @@ _GENERAL_LADDER: Ladder = (
     # fingerprint; got Amazon + LinkedIn public pages in the 2026-11-01 check).
     _seq("lightpanda", max_timeout_s=_BROWSER_CAP_S),
     _seq("obscura", max_timeout_s=_BROWSER_CAP_S),
-    _race("scrapling_stealth", "cloakbrowser", "camoufox", "pydoll", max_timeout_s=_BROWSER_CAP_S),
+    _seq("scrapling_stealth", max_timeout_s=25),
+    _seq("camoufox", max_timeout_s=25),
+    _seq("pydoll", max_timeout_s=25),
+    _seq("cloakbrowser", max_timeout_s=25),
     _seq("crawl4ai", max_timeout_s=_BROWSER_CAP_S),
     _seq("jina", cost=_FREE),
     _race(

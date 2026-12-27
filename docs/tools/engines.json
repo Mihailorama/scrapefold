@@ -730,8 +730,10 @@
         "obscura"
       ],
       [
-        "cloakbrowser",
         "pydoll"
+      ],
+      [
+        "cloakbrowser"
       ],
       [
         "crawl4ai"
@@ -1040,9 +1042,13 @@
         "obscura"
       ],
       [
-        "cloakbrowser",
-        "camoufox",
+        "camoufox"
+      ],
+      [
         "pydoll"
+      ],
+      [
+        "cloakbrowser"
       ],
       [
         "crawl4ai"
@@ -1263,10 +1269,16 @@
         "obscura"
       ],
       [
-        "scrapling_stealth",
-        "cloakbrowser",
-        "camoufox",
+        "scrapling_stealth"
+      ],
+      [
+        "camoufox"
+      ],
+      [
         "pydoll"
+      ],
+      [
+        "cloakbrowser"
       ],
       [
         "crawl4ai"
