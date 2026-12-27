@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import TYPE_CHECKING, TypeVar
 
 from enrichfold.contacts import contacts_for
@@ -199,16 +200,23 @@ async def scrape_many(
     *,
     limits: dict[str, int] | None = None,
 ) -> AsyncIterator[ScrapeResult | AllEnginesFailed]:
-    """Yield outcomes in completion order. Limit active calls, not waiting URLs."""
+    """Yield outcomes in completion order. Limit active calls, not waiting URLs.
+
+    A page may land on another address, so match outcomes to input by
+    ``result.meta["requested_url"]`` or ``failure.requested_url``.
+    """
     pool = _BatchPool(concurrency, limits)
 
     async def one(url: str) -> ScrapeResult | AllEnginesFailed:
         try:
-            return await scrape(url, opts, pool=pool)
+            result = await scrape(url, opts, pool=pool)
+            return replace(result, meta={**result.meta, "requested_url": url})
         except AllEnginesFailed as exc:
-            return exc
+            failed = exc
         except EngineError as exc:
-            return AllEnginesFailed(url, [str(exc)])
+            failed = AllEnginesFailed(url, [str(exc)])
+        failed.requested_url = url
+        return failed
 
     tasks: set[asyncio.Task[ScrapeResult | AllEnginesFailed]] = set()
     completed: asyncio.Queue[asyncio.Task[ScrapeResult | AllEnginesFailed]] = asyncio.Queue()

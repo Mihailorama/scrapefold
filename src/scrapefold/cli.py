@@ -234,12 +234,13 @@ def batch(
                     failed = True
                     row = {
                         "url": result.url,
+                        "requested_url": result.requested_url,
                         "error": result.message,
                         "reason": result.reason,
                         "failures": result.failures,
                     }
                 else:
-                    row = asdict(result)
+                    row = asdict(result) | {"requested_url": result.meta.get("requested_url")}
                 typer.echo(json.dumps(row, default=str))
         return failed
 

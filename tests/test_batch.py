@@ -144,3 +144,16 @@ async def test_batch_reads_only_one_window_ahead(monkeypatch, concurrency, windo
         assert len([item async for item in stream]) == window + 1
     finally:
         await stream.aclose()
+
+
+async def test_batch_outcomes_name_the_requested_url(monkeypatch):
+    async def fetch(self, url, opts):
+        return page(self.NAME, "https://www.example.com/landed", 403 if url == URLS[0] else 200)
+
+    register(monkeypatch, "requests", fetch)
+    results = [r async for r in scrape_many(URLS[:2], ScrapeOptions(engines=("requests",)))]
+    asked = {
+        r.requested_url if isinstance(r, AllEnginesFailed) else r.meta["requested_url"]
+        for r in results
+    }
+    assert asked == set(URLS[:2])

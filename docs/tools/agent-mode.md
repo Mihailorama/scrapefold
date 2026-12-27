@@ -47,7 +47,8 @@ content. Explicit engine lists retain provider defaults. On failure, `AllEngines
 
 Use `scrapefold batch urls.txt --concurrency 100 --mode balanced` with one URL
 per line. Each completed URL emits one JSON line. Failed rows include
-`url`, `error`, `reason` and `failures`. The command exits 1 after the last row
+`url`, `error`, `reason` and `failures`. Every row carries
+`requested_url`, since a page may land on another address. The command exits 1 after the last row
 if any URL failed.
 
 ```python

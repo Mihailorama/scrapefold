@@ -186,6 +186,7 @@ class AllEnginesFailed(Exception):  # noqa: N818
     ) -> None:
         self.reason = "unknown"
         self.url = url
+        self.requested_url = url
         self.target = target
         self.failures = list(failures)
         self.attempts = list(attempts or [])
