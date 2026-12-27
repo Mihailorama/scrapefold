@@ -30,12 +30,13 @@ import logging
 import os
 import socket
 import ssl
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 
 import httpx
 import tldextract
 
-from scrapefold.detection import is_suspicious, reclassify_from_response
+from scrapefold.detection import is_script_shell, is_suspicious, reclassify_from_response
 from scrapefold.engines import get_engine
 from scrapefold.engines.base import (
     EngineError,
@@ -47,6 +48,8 @@ from scrapefold.engines.base import (
 )
 from scrapefold.envfile import ensure_env_loaded
 from scrapefold.ladders import (
+    _COPIES,
+    _GENERAL_LADDER,
     AllEnginesFailed,
     BudgetMode,
     Policy,
@@ -57,11 +60,12 @@ from scrapefold.ladders import (
     classify_url,
     estimate_step_cost,
     flatten_ladder,
+    general_steps,
     get_default_policy,
     get_ladder,
 )
 from scrapefold.options import ScrapeOptions
-from scrapefold.pool import EnginePool
+from scrapefold.pool import EnginePool, _BatchPool
 from scrapefold.proxy import SessionPool, build_pool_from_options
 from scrapefold.result import ScrapeAttempt, ScrapeResult
 
@@ -189,10 +193,82 @@ class _AttemptResult:
 @dataclass
 class _Route:
     url: str
+    pool: EnginePool
     dns_retried: bool = False
     connection_failures: set[str] = field(default_factory=set)
     missing: bool = False
     browser_tried: bool = False
+    category: str = "other"
+    reason: str = "unknown"
+    copies_only: bool = False
+    http_statuses: dict[str, int | None] = field(default_factory=dict)
+
+    def record(
+        self,
+        name: str,
+        status: int | None,
+        exc: EngineError | None = None,
+        page: ScrapeResult | None = None,
+    ) -> None:
+        failure = _network_failure(exc) if exc else None
+        cause = exc.cause or exc.__cause__ if exc else None
+        message = exc.message.lower() if exc else ""
+        if (
+            name not in _LOCAL
+            and name not in (*_COPIES, "wayback")
+            and self.connection_failures == _HTTP
+            and failure == "connect"
+        ):
+            self.copies_only = True
+        if name in _HTTP:
+            self.http_statuses[name] = status
+            statuses = set(self.http_statuses.values())
+            if 404 in statuses and statuses.intersection((401, 403, 429)):
+                self.missing = False
+                self.category = self.reason = "blocked"
+                return
+        if name in _LOCAL and status in (404, 410):
+            self.missing = True
+        if name not in _HTTP and (self.http_statuses or self.reason != "unknown"):
+            return
+        if status in (404, 410):
+            self.reason = "not_found"
+        elif status == 202:
+            self.category, self.reason = "robot_check", "blocked"
+        elif status in (401, 403, 429):
+            self.category, self.reason = "blocked", "blocked"
+        elif status and status >= 500:
+            self.category, self.reason = "slow_or_server_error", "server_error"
+        elif failure == "dns":
+            self.reason = "dns"
+        elif failure == "certificate":
+            self.category, self.reason = "certificate", "tls"
+        elif failure == "connect":
+            self.category = "no_connection"
+            if isinstance(cause, ConnectionResetError) or "reset" in message:
+                self.reason = "connection_reset"
+            elif (
+                isinstance(cause, TimeoutError | httpx.ConnectTimeout)
+                or "timeout" in message
+                or "timed out" in message
+            ):
+                self.reason = "timeout"
+            elif isinstance(cause, ssl.SSLError) or any(
+                t in message for t in ("ssl", "tls", "handshake")
+            ):
+                self.reason = "tls"
+            else:
+                self.reason = "connection_refused"
+        elif (
+            isinstance(cause, (TimeoutError, httpx.TimeoutException))
+            or "timeout" in message
+            or "timed out" in message
+        ):
+            self.category, self.reason = "slow_or_server_error", "timeout"
+        elif page and is_script_shell(page):
+            self.category, self.reason = "script_shell", "unknown"
+        elif page and not page.is_empty():
+            self.category, self.reason = "blocked", "blocked"
 
 
 def _network_failure(exc: EngineError) -> str | None:
@@ -207,7 +283,7 @@ def _network_failure(exc: EngineError) -> str | None:
             or "CERTIFICATE_VERIFY_FAILED" in str(error).upper()
             or getattr(error, "code", None) == 60
         ):
-            return None
+            return "certificate"
         error = getattr(error, "cause", None) or error.__cause__ or error.__context__
     cause = exc.cause or exc.__cause__
     if exc.status_code is not None or getattr(
@@ -240,6 +316,10 @@ def _network_failure(exc: EngineError) -> str | None:
             for s in (
                 "connection reset",
                 "failed to connect",
+                "connection timed out",
+                "connection timeout",
+                "connect timeout",
+                "resolving timed out",
                 "connection refused",
                 "ssl connect error",
                 "tls handshake",
@@ -265,6 +345,25 @@ def _missing_browser(exc: EngineError) -> bool:
             "camoufox fetch",
             "binary not found",
         )
+    )
+
+
+def _public_keenable(opts: ScrapeOptions, policy: Policy) -> bool:
+    return (
+        (not opts.engines and opts.mode == "free")
+        or not os.getenv("KEENABLE_API_KEY")
+        or not policy.paid_allowed
+    )
+
+
+def _copy_available(
+    pool: EnginePool, opts: ScrapeOptions, policy: Policy, remaining_cost: float
+) -> bool:
+    if isinstance(pool, _BatchPool) and pool.cooling("keenable"):
+        return False
+    engine = pool.get("keenable")
+    return engine.is_available() and (
+        _public_keenable(opts, policy) or engine.CAPABILITIES.estimated_cost_usd <= remaining_cost
     )
 
 
@@ -302,6 +401,7 @@ async def _attempt_engine(
     failures: list[str],
     attempts: list[ScrapeAttempt],
     proxy_pool: SessionPool | None = None,
+    live_left: float | None = None,
 ) -> _AttemptResult:
     """Try one engine through all gates.
 
@@ -351,6 +451,20 @@ async def _attempt_engine(
         logger.debug("router: skip already-tried engine=%s", canonical)
         return _AttemptResult(result=None, keep_walking=True)
 
+    if route.copies_only and not opts.engines and canonical not in (*_COPIES, "wayback"):
+        return skip(canonical, "no_connection")
+    free = not opts.engines and opts.mode == "free"
+    public_fetch = canonical == "keenable" and _public_keenable(opts, policy)
+    if public_fetch:
+        opts = opts.with_updates(extra={**opts.extra, "keenable_keyless": True})
+    if (
+        not opts.engines
+        and (route.copies_only or opts.mode == "copy_first")
+        and canonical in _COPIES
+    ):
+        opts = opts.with_updates(
+            extra={"keenable_max_age_hours": -1, "exa_maxAgeHours": -1, **opts.extra}
+        )
     local_browser = canonical in _LOCAL - _HTTP
     if local_browser and route.connection_failures == _HTTP:
         return skip(canonical, "same_ip_failure")
@@ -358,8 +472,10 @@ async def _attempt_engine(
         return skip(canonical, "checking_not_found")
 
     # 3. Policy gate — check per-engine capabilities, not step metadata
-    if not policy.paid_allowed and (
-        engine_cls.CAPABILITIES.requires_api_key or engine_cls.CAPABILITIES.estimated_cost_usd
+    if (
+        (free or not policy.paid_allowed)
+        and not public_fetch
+        and (engine_cls.CAPABILITIES.requires_api_key or engine_cls.CAPABILITIES.estimated_cost_usd)
     ):
         logger.debug("router: skip engine=%s reason=paid_not_allowed", canonical)
         return skip(canonical, "skipped", "paid_not_allowed")
@@ -407,7 +523,7 @@ async def _attempt_engine(
         estimated_cost_usd=float(engine_cls.CAPABILITIES.estimated_cost_usd or 0.0),
         billing_unit=engine_cls.CAPABILITIES.billing_unit,
     )
-    engine_cost = estimate_step_cost(_cost_step, avg_response_mb=engine_mb)
+    engine_cost = 0.0 if public_fetch else estimate_step_cost(_cost_step, avg_response_mb=engine_mb)
     if budget_cost_usd + engine_cost > max_cost_usd:
         logger.debug("router: skip engine=%s reason=budget:cost", canonical)
         return skip(canonical, "skipped", "budget:cost")
@@ -416,7 +532,8 @@ async def _attempt_engine(
     # Unavailable engines are added to dedup_seen (so duplicates in the list
     # are still collapsed), but NOT to budget_engines_tried — max_engines counts
     # only engines that are actually invoked, not ones that never ran.
-    engine = engine_cls()
+    batch = route.pool if isinstance(route.pool, _BatchPool) else None
+    engine = route.pool.get(engine_name)
     if not engine.is_available():
         logger.debug("router: skip engine=%s not available", canonical)
         dedup_seen.add(canonical)
@@ -440,6 +557,15 @@ async def _attempt_engine(
                 logger.debug("router: probe failed engine=%s for %s", canonical, url)
                 dedup_seen.add(canonical)
                 return skip(canonical, "probe_failed")
+
+    if (
+        live_left is not None
+        and live_left < opts.timeout_s
+        and _copy_available(route.pool, opts, policy, max_cost_usd - budget_cost_usd)
+    ):
+        if live_left <= 0:
+            return skip(canonical, "copy_reserve")
+        opts = opts.with_updates(timeout_s=live_left)
 
     # Mark as seen and as tried before the call so errors still count.
     dedup_seen.add(canonical)
@@ -499,13 +625,22 @@ async def _attempt_engine(
             call_opts = call_opts.with_updates(
                 timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
             )
+        group = "http" if canonical in _HTTP else "browsers" if local_browser else canonical
         try:
-            if polite_fallback and canonical in _LOCAL:
-                from scrapefold.crawler.polite import paced_reader
+            async with batch.slot(group) if batch else nullcontext():
+                if batch and batch.cooling(canonical):
+                    budget_engines_tried.discard(canonical)
+                    return skip(canonical, "provider_cooldown")
+                if batch and canonical == "flowda":
+                    call_opts = call_opts.with_updates(extra={**call_opts.extra, "_batch": True})
+                if polite_fallback and canonical in _LOCAL:
+                    from scrapefold.crawler.polite import paced_reader
 
-                result = await paced_reader(engine, url, call_opts)
-            else:
-                result = await engine.scrape(url, call_opts)
+                    result = await paced_reader(engine, url, call_opts)
+                else:
+                    result = await engine.scrape(url, call_opts)
+                if batch and canonical not in _LOCAL and result.status_code == 429:
+                    batch.cool(canonical, None)
         except (RobotsDisallowed, PoliteWaitTooLong):
             raise
         except RedirectScopeViolation as exc:
@@ -547,6 +682,7 @@ async def _attempt_engine(
             attempts.append(
                 ScrapeAttempt(canonical, "error", getattr(exc, "status_code", None), exc.message)
             )
+            route.record(canonical, exc.status_code, exc)
             # Credit cost even on error — the paid request was made.
             total_cost += engine_cost
             total_elapsed += float(exc.elapsed_ms)
@@ -555,8 +691,6 @@ async def _attempt_engine(
                 raise AllEnginesFailed(url, failures, attempts=attempts) from exc
             if local_browser:
                 route.browser_tried = True
-            if canonical in _LOCAL and exc.status_code in (404, 410):
-                route.missing = True
             if canonical in _HTTP and not opts.proxy and proxy_pool is None:
                 failure = _network_failure(exc)
                 if failure == "dns":
@@ -571,8 +705,21 @@ async def _attempt_engine(
                 if failure == "connect":
                     route.connection_failures.add(canonical)
             provider_overloaded = exc.status_code in (429, 503)
+            if batch and canonical not in _LOCAL:
+                cause = exc.cause or exc.__cause__
+                if (
+                    exc.status_code == 429
+                    or getattr(cause, "status_code", None) == 429
+                    or (exc.status_code == 503 and exc.retry_after_s is not None)
+                    or "rate limit" in exc.message.lower()
+                    or "http 429" in exc.message.lower()
+                ):
+                    batch.cool(canonical, exc.retry_after_s)
+                    provider_overloaded = True
             if (
                 provider_overloaded
+                and not batch
+                and canonical != "wayback"
                 and not route.missing
                 and provider_retries < 2
                 and budget_cost_usd + total_cost + engine_cost <= max_cost_usd
@@ -627,6 +774,10 @@ async def _attempt_engine(
                 is_blocked = False
             else:
                 is_blocked = True
+        if result.copy_too_old(opts.max_copy_age_days):
+            attempts.append(ScrapeAttempt(canonical, "stale_copy"))
+            failures.append(f"{canonical}:stale_copy")
+            return _AttemptResult(None, True, cost_delta=total_cost, elapsed_delta=total_elapsed)
         if session is not None and proxy_pool is not None:
             proxy_pool.report(session, blocked=is_blocked)
         if is_blocked:
@@ -639,8 +790,7 @@ async def _attempt_engine(
             attempts.append(
                 ScrapeAttempt(canonical, reason, status, result.meta.get("target_warning", ""))
             )
-            if status in (404, 410) and canonical in _LOCAL:
-                route.missing = True
+            route.record(canonical, status, page=result)
             # A local 404 may be a block. Allow just one paid confirmation.
             if route.missing and engine_cost > 0:
                 failures.append(f"{canonical}:{reason}")
@@ -667,6 +817,10 @@ async def _attempt_engine(
             )
 
         # 9. Winner
+        meta = {"content_source": "live", **result.meta}
+        if meta["content_source"] != "live" and not meta.get("copy_date"):
+            meta["copy_undated"] = True
+        result = replace(result, meta=meta)
         attempts.append(ScrapeAttempt(canonical, "success", result.status_code))
         return _AttemptResult(
             result=result, keep_walking=False, cost_delta=total_cost, elapsed_delta=total_elapsed
@@ -716,8 +870,18 @@ async def walk(
     if pool is None:
         pool = EnginePool()
     opts = opts or ScrapeOptions()
+    route = _Route(url, pool)
     try:
-        return await _walk_inner(url, opts, pool)
+        return await _walk_inner(url, opts, route)
+    except AllEnginesFailed as exc:
+        exc.reason = route.reason
+        if route.missing:
+            exc.reason = "not_found"
+        elif any(f.startswith("budget:") for f in exc.failures) or (
+            route.reason == "unknown" and any("budget:cost" in f for f in exc.failures)
+        ):
+            exc.reason = "budget"
+        raise
     finally:
         if not _caller_owns_pool:
             await pool.aclose()
@@ -726,12 +890,11 @@ async def walk(
 async def _walk_inner(
     url: str,
     opts: ScrapeOptions,
-    pool: EnginePool,
+    route: _Route,
 ) -> ScrapeResult:
     """Internal walk implementation; pool lifecycle managed by caller (``walk``)."""
     failures: list[str] = []
     attempts: list[ScrapeAttempt] = []
-    route = _Route(url)
     if opts.polite and opts.engines:
         readers = tuple(name for name in opts.engines or () if name != "requests")
         opts = opts.with_updates(engines=("requests", *readers))
@@ -825,10 +988,16 @@ async def _walk_inner(
     max_engines = int(opts.extra.get("max_engines", _DEFAULT_MAX_ENGINES))
     max_cost_usd = float(opts.extra.get("max_cost_usd", _DEFAULT_MAX_COST_USD))
 
-    general = site_class == "static_general"
+    general = ladder is _GENERAL_LADDER
     ladder_steps = list(ladder)
-    if opts.polite and flatten_ladder(ladder)[:1] != ("requests",):
-        ladder_steps.insert(0, SequentialStep(engine="requests"))
+    if general:
+        ladder_steps = ladder_steps[:2]
+        if opts.mode == "copy_first":
+            ladder_steps = list(general_steps("copy_first", "other", False)[:2]) + ladder_steps
+    elif site_class.endswith("_protected"):
+        ladder_steps = [ladder[0], *general_steps(opts.mode, "blocked", opts.allow_archive)]
+    if opts.polite and flatten_ladder(tuple(ladder_steps))[:1] != ("requests",):
+        ladder_steps.insert(0, SequentialStep(engine="requests", max_timeout_s=8))
     step_index = 0
     while step_index < len(ladder_steps):
         step = ladder_steps[step_index]
@@ -869,25 +1038,56 @@ async def _walk_inner(
                     failures.append(f"{engine_name}:step_timeout")
                     break
 
-            if engine_name in _LOCAL and _remote_available(
-                flatten_ladder(tuple(ladder_steps[step_index:])),
-                policy,
-                max_cost_usd - budget.cost_usd,
+            if (
+                not general
+                and engine_name in _LOCAL
+                and _remote_available(
+                    flatten_ladder(tuple(ladder_steps[step_index:])),
+                    policy,
+                    max_cost_usd - budget.cost_usd,
+                )
             ):
                 local_left = opts.timeout_s / 2 - budget.elapsed_ms / 1000
                 if local_left <= 0 and engine_name != "requests":
                     attempts.append(ScrapeAttempt(engine_name, "remote_reserve"))
                     continue
                 step_cap_s = min(step_cap_s or opts.timeout_s, local_left)
+            call_opts = _with_remaining_timeout(
+                opts,
+                budget.elapsed_ms,
+                cap_s=step_cap_s,
+                reserve=engine_name == "requests" and step_index < len(ladder_steps),
+            )
+            if general and engine_name in _HTTP:
+                call_opts = call_opts.with_updates(extra={**opts.extra, "_connect_timeout_s": 5})
+            routed = general or site_class.endswith("_protected")
+            if (
+                routed
+                and engine_name == "exa"
+                and not route.copies_only
+                and opts.mode != "copy_first"
+            ):
+                call_opts = call_opts.with_updates(extra={"exa_maxAgeHours": 0, **opts.extra})
+            # The HTTP prefix runs before the failure-specific tail is known.
+            live_left = None
+            if (
+                routed
+                and not route.missing
+                and opts.mode != "copy_first"
+                and "keenable" not in ladder_dedup_seen
+                and len(budget.engines_tried) + 1 < max_engines
+                and (
+                    engine_name in _HTTP
+                    or "keenable" in flatten_ladder(tuple(ladder_steps[step_index:]))
+                )
+                and (engine_name != "requests" or opts.timeout_s > 8)
+            ):
+                live_left = opts.timeout_s - budget.elapsed_ms / 1000 - 8
             attempt = await _attempt_engine(
                 engine_name=engine_name,
                 route=route,
-                opts=_with_remaining_timeout(
-                    opts,
-                    budget.elapsed_ms,
-                    cap_s=step_cap_s,
-                    reserve=engine_name == "requests" and step_index < len(ladder_steps),
-                ),
+                live_left=live_left,
+                opts=call_opts,
                 policy=policy,
                 budget_cost_usd=budget.cost_usd,
                 budget_engines_tried=budget.engines_tried,
@@ -910,7 +1110,9 @@ async def _walk_inner(
             # SCRAPEFOLD-2: a block page that matches an anti-bot vendor
             # signature moves the walk onto that vendor's ladder. Engines
             # already tried stay deduped; the loop guard caps the hops.
-            if route.missing:
+            if general and engine_name == "impersonate" and route.missing:
+                ladder_steps.extend(ladder[2:])
+            if route.missing or (general and engine_name not in _HTTP):
                 continue
             new_class = _reclassify(
                 attempt.blocked,
@@ -919,20 +1121,16 @@ async def _walk_inner(
             )
             if new_class is not None:
                 failures.append(f"reclassified:{site_class}->{new_class}")
-                logger.info("router: reclassify %s -> %s for %s", site_class, new_class, url)
                 site_class = new_class
                 policy = _resolve_policy(opts, site_class)
-                ladder_steps = list(get_ladder(site_class))
-                if general and new_class != "geofenced":
-                    # Keep vendor-specific free steps first, then resume all general fallbacks.
-                    ladder_steps = [
-                        step
-                        for step in ladder_steps
-                        if not step.estimated_cost_usd
-                        and not (isinstance(step, RaceStep) and step.budget_accounting == "sum_all")
-                    ] + list(ladder)
-                step_index = 0
-                break
+                if not general or new_class == "geofenced":
+                    general = False
+                    ladder_steps = list(get_ladder(site_class))
+                    step_index = 0
+                    break
+            if general and engine_name == "impersonate":
+                reason = "blocked" if site_class.endswith("_protected") else route.category
+                ladder_steps.extend(general_steps(opts.mode, reason, opts.allow_archive))
 
     raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 

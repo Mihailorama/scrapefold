@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
+
+- Stream completed pages and failures with `scrape_many` or `scrapefold batch FILE`, with bounded lazy intake, separate HTTP, browser and provider limits and per-run cooldowns (SCRAPEFOLD-97).
+
+- Choose a general fetch ladder by mode and failure reason, now including Selenium and Serper. Fast mode tries local HTTP first. General routes request live Exa content, label crawled and cached results, and reserve eight seconds for an available Keenable fallback. Copies support an age limit (SCRAPEFOLD-97).
+
 - Share accepted pages across processes with the optional `scrapefold[s3]` cache, background pack uploads and byte-range reads (SCRAPEFOLD-88).
 
 - Pace Keenable fetches and Jina Reader calls across threads, with optional cross-process coordination via `polite_state_dir` (SCRAPEFOLD-86).
@@ -33,6 +39,10 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 - Return absolute, deduplicated page links in `ScrapeResult.links`, honor `include_links` / `include_external_links`, preserve links in cache and JSON, and export the existing same-host `discover_urls` function. Returning external links does not expand crawl scope (SCRAPEFOLD-23).
 
 ### Fixed
+
+- Requests and Impersonate give network callbacks time between page conversions during concurrent fetches. Waiting to parse and parsing no longer consume the fetch timeout (SCRAPEFOLD-97).
+
+- Reject short error pages and JSON error responses. General HTTP readers now allow five seconds to connect, route connect and read timeouts separately, and treat a 404 paired with a 401, 403 or 429 as a block (SCRAPEFOLD-97).
 
 - Try available local engines and keyless Jina before paid providers on general pages. Reserve half the timeout for remote readers, reject short proxy errors, and limit paid checks for missing pages. Python callers now load private provider keys and polite fetches can use the default ladder after robots approval (SCRAPEFOLD-93).
 

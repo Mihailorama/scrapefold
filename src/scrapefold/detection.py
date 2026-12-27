@@ -13,6 +13,7 @@ Both are pure sync functions; no I/O, no network calls.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from html import unescape
@@ -99,6 +100,61 @@ _RE_SCRIPT_BODY = re.compile(r"<script[^>]*>(.*?)</script>", re.IGNORECASE | re.
 # ---------------------------------------------------------------------------
 
 
+def _short_block(text: str, html: str, markdown: str) -> bool:
+    heading = text.split("\n", 1)[0].strip("# ")
+    if re.fullmatch(r"[45]\d{2}(?:\s*[-:\u2013—]\s*|\s+)[^\W\d_].{0,79}", heading):
+        return True
+    if (
+        "powered and protected by" in text.lower()
+        and "privacy" in text.lower()
+        and any(
+            re.search(r"//(?:www\.)?akamai\.com/privacy\b", source, re.I)
+            for source in (html, markdown, text)
+        )
+    ):
+        return True
+    if re.search(
+        r"request unavailable|the requested url was rejected|人机验证|403\s*-\s*禁止访问|connection verification\s*\|"
+        r"|there has been a critical error on your website|this (?:page isn['\u2019]t working|site can['\u2019]t be reached)",
+        text,
+        re.I,
+    ):
+        return True
+    if text.startswith("{"):
+        try:
+            body = json.loads(text)
+        except (ValueError, RecursionError):
+            return False
+        if isinstance(body, dict):
+            for key in ("code", "status", "statusCode"):
+                value = body.get(key)
+                if isinstance(value, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value.strip()):
+                    value = float(value)
+                if isinstance(value, (int, float)) and value >= 400:
+                    return True
+            return bool(body.get("error")) and not body.get("data")
+    return False
+
+
+def is_script_shell(
+    result: ScrapeResult, text: str | None = None, stripped: str | None = None
+) -> bool:
+    html = result.html or ""
+    if not html:
+        return False
+    if stripped is None:
+        stripped = _RE_SCRIPT.sub("", html)
+    return (
+        (
+            len((text or result.text or "").strip()) < _JS_SHELL_MAX_TEXT
+            and sum(len(m.group(1)) for m in _RE_SCRIPT_BODY.finditer(html))
+            >= len(html) * _JS_SHELL_MIN_SCRIPT_SHARE
+        )
+        or len(stripped) < len(html) * 0.1
+        or sum(m.end() - m.start() for m in _RE_NOSCRIPT.finditer(html)) > len(html) * 0.5
+    )
+
+
 def is_suspicious(
     result: ScrapeResult,
     *,
@@ -150,7 +206,8 @@ def is_suspicious(
 
     visible = text.strip()
     if len(visible) <= 500 and (
-        _SHORT_ERROR.match(visible.lstrip("# "))
+        _short_block(visible, html_without_scripts, result.markdown or "")
+        or _SHORT_ERROR.match(visible.lstrip("# "))
         or _FORBIDDEN_HEADING.search(html_without_scripts)
         or ("접근 제한" in visible and "접근이 제한되었어요" in visible)
     ):
@@ -177,43 +234,7 @@ def is_suspicious(
             logger.debug("is_suspicious: antibot phrase %r found", phrase)
             return True
 
-    if html:
-        html_len = len(html)
-        # finditer over findall to avoid allocating the matched block strings —
-        # noscript/script blocks can be MB on script-heavy SPAs.
-        noscript_total = sum(m.end() - m.start() for m in _RE_NOSCRIPT.finditer(html))
-        if noscript_total and html_len - noscript_total < html_len * 0.5:
-            logger.debug(
-                "is_suspicious: noscript domination (noscript=%d, total=%d)",
-                noscript_total,
-                html_len,
-            )
-            return True
-
-        if html_len > 0:
-            script_total = html_len - len(html_without_scripts)
-            ratio = (html_len - script_total) / html_len
-            if len(text.strip()) < _JS_SHELL_MAX_TEXT:
-                # Inline script bodies only: an external <script src> tag is no
-                # evidence that the content itself is JS-rendered.
-                inline = sum(len(m.group(1)) for m in _RE_SCRIPT_BODY.finditer(html))
-                if inline >= html_len * _JS_SHELL_MIN_SCRIPT_SHARE:
-                    logger.debug(
-                        "is_suspicious: JS shell (text=%d chars, inline script share=%.2f)",
-                        len(text.strip()),
-                        inline / html_len,
-                    )
-                    return True
-            if ratio < 0.1:
-                logger.debug(
-                    "is_suspicious: script domination (ratio=%.3f, script=%d, total=%d)",
-                    ratio,
-                    script_total,
-                    html_len,
-                )
-                return True
-
-    return False
+    return is_script_shell(result, text, html_without_scripts)
 
 
 def reclassify_from_response(

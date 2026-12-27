@@ -110,11 +110,16 @@ async def test_polite_reader_deadline_after_provider_queue(origin, monkeypatch, 
     polite._domains[f"provider:{provider}"] = polite._Domain(next_at=started + 1.5)
     called = asyncio.Event()
 
-    async def hang(*args, **kwargs):
+    send = httpx.AsyncClient.send
+
+    async def hang(self, request, **kwargs):
+        if request.url.host == "127.0.0.1":
+            return await send(self, request, **kwargs)
         called.set()
         await asyncio.sleep(10)
 
-    monkeypatch.setattr(httpx.AsyncClient, "get", hang)
+    # Intercept all provider methods, including Keenable POST and Jina GET.
+    monkeypatch.setattr(httpx.AsyncClient, "send", hang)
     opts = ScrapeOptions(
         engines=(provider,), polite=True, timeout_s=2, extra={"max_body_bytes": 99}
     )

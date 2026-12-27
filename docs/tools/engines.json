@@ -739,6 +739,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -746,7 +749,10 @@
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare"
+        "cloudflare",
+        "exa",
+        "serper",
+        "keenable"
       ]
     ],
     "linkedin_profile": [
@@ -1054,6 +1060,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -1061,7 +1070,10 @@
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare"
+        "cloudflare",
+        "exa",
+        "serper",
+        "keenable"
       ]
     ],
     "russian_social": [
@@ -1181,17 +1193,22 @@
         "impersonate"
       ],
       [
-        "cloakbrowser",
-        "obscura",
-        "scrapling_stealth",
-        "pydoll",
-        "camoufox"
+        "exa"
       ],
       [
-        "firecrawl",
-        "brightdata_unlocker_sync",
-        "flowda",
-        "scrapingbee"
+        "jina"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "serper"
+      ],
+      [
+        "keenable"
       ]
     ],
     "datadome_protected": [
@@ -1199,14 +1216,22 @@
         "impersonate"
       ],
       [
-        "cloakbrowser",
-        "obscura"
+        "exa"
       ],
       [
-        "firecrawl",
-        "brightdata_unlocker_sync",
-        "flowda",
-        "scrapingbee"
+        "jina"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "serper"
+      ],
+      [
+        "keenable"
       ]
     ],
     "akamai_protected": [
@@ -1214,13 +1239,22 @@
         "impersonate"
       ],
       [
-        "cloakbrowser"
+        "exa"
       ],
       [
-        "firecrawl",
-        "brightdata_unlocker_sync",
-        "flowda",
-        "scrapingbee"
+        "jina"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "serper"
+      ],
+      [
+        "keenable"
       ]
     ],
     "perimeterx_protected": [
@@ -1228,13 +1262,22 @@
         "impersonate"
       ],
       [
-        "cloakbrowser"
+        "exa"
       ],
       [
-        "firecrawl",
-        "brightdata_unlocker_sync",
-        "flowda",
-        "scrapingbee"
+        "jina"
+      ],
+      [
+        "firecrawl"
+      ],
+      [
+        "brightdata_unlocker_sync"
+      ],
+      [
+        "serper"
+      ],
+      [
+        "keenable"
       ]
     ],
     "js_spa": [
@@ -1284,6 +1327,9 @@
         "crawl4ai"
       ],
       [
+        "selenium"
+      ],
+      [
         "jina"
       ],
       [
@@ -1292,7 +1338,10 @@
         "flowda",
         "scrapingbee",
         "scrapingdog",
-        "cloudflare"
+        "cloudflare",
+        "exa",
+        "serper",
+        "keenable"
       ]
     ]
   },

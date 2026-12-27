@@ -81,3 +81,13 @@ def test_adapter_maps_unified_options() -> None:
 def test_missing_key_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("FLOWDA_API_KEY", raising=False)
     assert FlowdaEngine().is_available() is False
+
+
+async def test_batch_does_not_retry_rate_limit(httpx_mock):
+    httpx_mock.add_response(status_code=429, json={"code": 13000}, headers={"Retry-After": "2"})
+    with pytest.raises(EngineError) as err:
+        await FlowdaEngine(api_key="test").scrape(
+            "https://example.com/", ScrapeOptions(extra={"_batch": True})
+        )
+    assert err.value.status_code == 429
+    assert err.value.retry_after_s == 2

@@ -22,7 +22,9 @@ Public API:
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import TYPE_CHECKING, TypeVar
 
 from enrichfold.contacts import contacts_for
@@ -65,7 +67,7 @@ from scrapefold.ladders import (
     get_ladder,
 )
 from scrapefold.options import ScrapeOptions
-from scrapefold.pool import EnginePool
+from scrapefold.pool import EnginePool, _BatchPool
 from scrapefold.result import ScrapeAttempt, ScrapeResult
 from scrapefold.router import walk as _walk
 from scrapefold.search import (
@@ -154,6 +156,7 @@ __all__ = [
     "normalize_social",
     "reciprocal_rank_fusion",
     "scrape",
+    "scrape_many",
     "scrape_sync",
     "search",
 ]
@@ -178,12 +181,64 @@ async def scrape(
         from scrapefold.s3_cache import lookup
 
         cache, hit = await asyncio.to_thread(lookup, url, opts.extra["s3_cache"])
-        if hit is not None:
+        if (
+            hit is not None
+            and not hit.copy_too_old(opts.max_copy_age_days)
+            and (opts.allow_archive or hit.meta.get("content_source") != "archive")
+        ):
             return hit
     result = await _walk(url, opts, pool=pool)
     if cache is not None:
         cache.enqueue(url, result)
     return result
+
+
+async def scrape_many(
+    urls: Iterable[str],
+    opts: ScrapeOptions | None = None,
+    concurrency: int = 100,
+    *,
+    limits: dict[str, int] | None = None,
+) -> AsyncIterator[ScrapeResult | AllEnginesFailed]:
+    """Yield outcomes in completion order. Limit active calls, not waiting URLs.
+
+    A page may land on another address, so match outcomes to input by
+    ``result.meta["requested_url"]`` or ``failure.requested_url``.
+    """
+    pool = _BatchPool(concurrency, limits)
+
+    async def one(url: str) -> ScrapeResult | AllEnginesFailed:
+        try:
+            result = await scrape(url, opts, pool=pool)
+            return replace(result, meta={**result.meta, "requested_url": url})
+        except AllEnginesFailed as exc:
+            failed = exc
+        except EngineError as exc:
+            failed = AllEnginesFailed(url, [str(exc)])
+        failed.requested_url = url
+        return failed
+
+    tasks: set[asyncio.Task[ScrapeResult | AllEnginesFailed]] = set()
+    completed: asyncio.Queue[asyncio.Task[ScrapeResult | AllEnginesFailed]] = asyncio.Queue()
+    window = max(1000, 10 * concurrency)
+    try:
+        for url in urls:
+            task = asyncio.create_task(one(url))
+            tasks.add(task)
+            task.add_done_callback(completed.put_nowait)
+            if len(tasks) == window:
+                done = await completed.get()
+                tasks.remove(done)
+                yield done.result()
+        while tasks:
+            done = await completed.get()
+            tasks.remove(done)
+            yield done.result()
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await pool.aclose()
 
 
 async def crawl_site(

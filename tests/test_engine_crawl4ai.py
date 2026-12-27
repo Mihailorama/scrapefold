@@ -134,6 +134,21 @@ async def test_basic_fetch_success() -> None:
     assert result.markdown
 
 
+@pytest.mark.parametrize("first,final,expected", [(301, 404, 404), (404, None, 404)])
+async def test_response_status_is_the_final_one(
+    first: int, final: int | None, expected: int
+) -> None:
+    """SCRAPEFOLD-97: a rendered 404 page passed for a success without it."""
+    crawl_result = _make_crawl_result()
+    crawl_result.status_code, crawl_result.redirected_status_code = first, final
+    with (
+        patch("scrapefold.engines.crawl4ai.AsyncWebCrawler", _make_crawler_mock(crawl_result)),
+        patch("scrapefold.engines.crawl4ai.CrawlerRunConfig", _make_run_config_mock()),
+        patch("scrapefold.engines.crawl4ai.BrowserConfig", _make_browser_config_mock()),
+    ):
+        assert (await Crawl4AIEngine().scrape(_TEST_URL)).status_code == expected
+
+
 # ---------------------------------------------------------------------------
 # 2. user_agent forwarded into BrowserConfig
 # ---------------------------------------------------------------------------

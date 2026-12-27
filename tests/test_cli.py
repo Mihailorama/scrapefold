@@ -28,6 +28,7 @@ def stub_scrape(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     captured: dict[str, Any] = {"called_with": None}
 
     async def _fake_scrape(url: str, opts: ScrapeOptions | None = None) -> ScrapeResult:
+        captured["mode"] = opts.mode if opts else None
         captured["called_with"] = {
             "url": url,
             "engines": list(opts.engines) if opts and opts.engines else None,
@@ -469,3 +470,28 @@ def test_doctor_general_readiness(runner, monkeypatch):
     assert data["camoufox"]["status"] == "not installed"
     assert "scrapefold[camoufox]" in data["camoufox"]["install"]
     assert all(info["install"] for info in data.values())
+
+
+def test_fetch_mode(runner, stub_scrape):
+    assert runner.invoke(app, ["fetch", "https://example.com/", "--mode", "fast"]).exit_code == 0
+    assert stub_scrape["mode"] == "fast"
+
+
+def test_batch_jsonl(runner, tmp_path, monkeypatch):
+    from scrapefold import AllEnginesFailed, ScrapeResult
+
+    path = tmp_path / "urls"
+    path.write_text("https://example.com/a\n\nhttps://example.com/b\n")
+
+    async def many(urls, opts, concurrency):
+        a, b = urls
+        assert concurrency == 7
+        yield ScrapeResult(b, "ok", "ok", None, "requests", 1)
+        yield AllEnginesFailed(a, ["requests:error"])
+
+    monkeypatch.setattr("scrapefold.scrape_many", many)
+    result = runner.invoke(app, ["batch", str(path), "--concurrency", "7"])
+    assert result.exit_code == 1
+    success, failure = map(json.loads, result.stdout.splitlines())
+    assert success["url"].endswith("/b") and success["engine"] == "requests"
+    assert failure["url"].endswith("/a") and failure["error"]

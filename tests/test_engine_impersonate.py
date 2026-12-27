@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+import gc
+import time
+import weakref
+from functools import partial
 from typing import Any
 
+import httpx
 import pytest
 
 from scrapefold.engines import impersonate as mod
 from scrapefold.engines.base import RedirectScopeViolation
+from scrapefold.engines.requests import RequestsEngine
 from scrapefold.options import ScrapeOptions
 
 _PAGE = "<html><body><h1>Shoes</h1><p>" + "Real product listing text. " * 20 + "</p></body></html>"
@@ -94,3 +101,40 @@ async def test_off_host_redirect_rejected_under_scope(seen: list[Any]) -> None:
     opts = ScrapeOptions(extra={"same_host_redirect_scope": {"root": "https://shop.test/"}})
     with pytest.raises(RedirectScopeViolation):
         await mod.ImpersonateEngine().scrape("https://shop.test/", opts)
+
+
+def test_concurrent_http_parsing_across_loops(monkeypatch, seen):
+    url = "https://example.test/"
+    _answers.clear()
+    _answers[None] = _Resp(url, 200, _PAGE)
+
+    async def respond(request):
+        # This response needs a network turn while earlier pages are parsing.
+        if request.url.path == "/late":
+            await asyncio.sleep(0.01)
+        return httpx.Response(200, html=_PAGE)
+
+    def parse(*args, **kwargs):
+        time.sleep(0.05)
+        return "Product listing", "Product listing"
+
+    monkeypatch.setattr(
+        httpx, "AsyncClient", partial(httpx.AsyncClient, transport=httpx.MockTransport(respond))
+    )
+    monkeypatch.setattr("scrapefold.engines.requests.html_to_both", parse)
+    monkeypatch.setattr(mod, "html_to_both", parse)
+
+    async def batch():
+        opts = ScrapeOptions(timeout_s=0.18)
+        engines = [RequestsEngine(), mod.ImpersonateEngine()] * 5
+        pages = await asyncio.gather(
+            *(engine.scrape(url, opts) for engine in engines),
+            RequestsEngine().scrape(url + "late", opts),
+        )
+        assert all(page.text == "Product listing" and page.elapsed_ms < 180 for page in pages)
+        return weakref.ref(asyncio.get_running_loop())
+
+    for _ in range(2):
+        loop = asyncio.run(batch())
+        gc.collect()
+        assert loop() is None

@@ -13,13 +13,77 @@ scrapefold is built to be driven by AI agents (Claude Code, Codex, Cursor) as we
 1. **CLI** — `scrapefold` console script, Typer-based, `--json` flag everywhere.
 2. **MCP server** — `scrapefold-mcp` console script, stdio transport by default.
 
+## Ladder modes
+
+For general pages set `ScrapeOptions(mode="quality")`, pass `--mode quality` to
+`fetch` or `scrape`, or supply `mode` to the MCP `scrape_url` tool. An explicit
+`engines` list takes precedence. Site-specific routes keep their specialized providers.
+
+- `balanced` (default) chooses [fallbacks by failure](../architecture/overview.md#general-ladder-for-static_general).
+- `quality` adds all remaining live general engines before Keenable.
+- `fast` starts with Requests and Impersonate, then tries Exa, Jina and Keenable.
+  After a certificate error the fallbacks are Selenium, Exa and Keenable.
+- `free` skips paid engines and uses public Keenable and Jina even if keys are set.
+- `copy_first` asks Exa and Keenable for indexed versions before contacting the site.
+
+Each mode makes one paced Wayback attempt at the end if time remains.
+Set `allow_archive=False` to disable it. DNS and confirmed missing pages retain
+their stop rules. Explicit polite mode always starts with Requests.
+
+Read `result.meta["content_source"]` for `live`, `index` or `archive`.
+`max_copy_age_days` defaults to 365. Use `None` to accept any age. Undated copies
+carry `copy_undated=True`. A publication date does not establish copy age.
+[Keenable](https://docs.keenable.ai/api-reference/fetch-post) uses POST and
+`usage.sku`. The keyless endpoint omits usage, so by default we request an
+indexed copy only. Use `extra={"keenable_max_age_hours": 0}` for a live read
+(the legacy `keenable_live=True` maps to zero). [Exa Contents](https://exa.ai/docs/reference/get-contents)
+reports `crawled` for live reads and `cached` for indexed copies in `statuses`.
+General routes request live Exa content with `exa_maxAgeHours=0`. Set this key
+in `extra` to override it. Copy-first and copy-only reads default to indexed
+content. Explicit engine lists retain provider defaults. On failure, `AllEnginesFailed.reason` and
+`.message` summarize the outcome. Inspect `.attempts` for per-engine details.
+
+## Batch fetches
+
+Use `scrapefold batch urls.txt --concurrency 100 --mode balanced` with one URL
+per line. Each completed URL emits one JSON line. Failed rows include
+`url`, `error`, `reason` and `failures`. Every row carries
+`requested_url`, since a page may land on another address. The command exits 1 after the last row
+if any URL failed.
+
+```python
+from scrapefold import AllEnginesFailed, ScrapeOptions, scrape_many
+
+async def read_pages(urls):
+    async for outcome in scrape_many(
+        urls, ScrapeOptions(mode="quality"), concurrency=100,
+        limits={"browsers": 2, "firecrawl": 1, "jina": 4},
+    ):
+        if isinstance(outcome, AllEnginesFailed):
+            print(outcome.url, outcome.reason, outcome.message)
+        else:
+            print(outcome.url, outcome.engine, outcome.meta["content_source"])
+```
+
+The iterator consumes URLs lazily, keeping at most `max(1000, 10 * concurrency)`
+walks in flight. It yields in completion order and refills the window as you read.
+Requests and Impersonate share the HTTP limit (`concurrency`). Local browsers
+share three slots. Firecrawl gets two, Scrapingdog five, and other remote
+providers ten each. Override a group with `limits={"http": 50, "browsers": 1}`
+or use a provider name. Waiting for one provider leaves HTTP slots available.
+A provider rate limit sends that page to the next engine immediately. The
+batch skips that provider for Retry-After or 30 seconds if unspecified.
+These cooldowns end with the batch. Existing provider pacing still applies.
+
 ## Fetch deadlines and body size
 
 `timeout_s` bounds the entire async fetch, including redirects and body reads,
 even for direct calls to `get_engine("requests")().scrape()`. Domain and provider
 queue waits pause the timer. The router shares the time budget across engines.
 The [general ladder](../architecture/overview.md#general-ladder-for-static_general)
-reserves half the budget for available remote readers. With explicit engines,
+caps each initial HTTP engine at eight seconds and later attempts at 25 seconds.
+When Keenable is still ahead and available, live steps leave eight seconds
+for that final copy. With explicit engines,
 Requests leaves up to five seconds (at most half the remaining budget) for fallbacks.
 
 Run `scrapefold doctor` for the general ladder's readiness and install commands.

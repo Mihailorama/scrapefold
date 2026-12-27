@@ -23,7 +23,7 @@ _FETCH = {
 
 
 async def test_keyed_fetch_returns_native_markdown(httpx_mock: HTTPXMock) -> None:
-    httpx_mock.add_response(url=f"{_BASE}/v1/fetch?url={_TARGET}", json=_FETCH)
+    httpx_mock.add_response(url=f"{_BASE}/v1/fetch", json={"results": [_FETCH]})
 
     result = await KeenableEngine(api_key="keen_test").scrape(_TARGET)
 
@@ -37,7 +37,7 @@ async def test_keyed_fetch_returns_native_markdown(httpx_mock: HTTPXMock) -> Non
 
 
 async def test_keyless_fetch_uses_public_endpoint(httpx_mock: HTTPXMock) -> None:
-    httpx_mock.add_response(url=f"{_BASE}/v1/fetch/public?url={_TARGET}", json=_FETCH)
+    httpx_mock.add_response(url=f"{_BASE}/v1/fetch/public", json={"results": [_FETCH]})
 
     result = await KeenableEngine(api_key=None).scrape(_TARGET)
 
@@ -45,6 +45,9 @@ async def test_keyless_fetch_uses_public_endpoint(httpx_mock: HTTPXMock) -> None
     assert request.headers["x-keenable-title"] == "scrapefold"
     assert "x-api-key" not in request.headers
     assert result.cost_usd == 0.0
+    assert request.method == "POST"
+    assert json.loads(request.content)["retrieval"]["max_age_hours"] == -1
+    assert result.meta["content_source"] == "index"
 
 
 def test_fetch_adapter_maps_supported_extras() -> None:
@@ -62,10 +65,9 @@ def test_fetch_adapter_maps_supported_extras() -> None:
 
     assert mode == "fetch"
     assert params == {
-        "url": _TARGET,
-        "live": True,
-        "max_chars": 1234,
-        "prompt": "Extract prices",
+        "urls": [_TARGET],
+        "retrieval": {"max_age_hours": 0},
+        "content": {"max_chars": 1234, "prompt": "Extract prices"},
     }
 
 
@@ -95,7 +97,7 @@ async def test_search_mode_returns_structured_results(httpx_mock: HTTPXMock) -> 
 
 async def test_vendor_error_is_wrapped(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
-        url=f"{_BASE}/v1/fetch?url={_TARGET}",
+        url=f"{_BASE}/v1/fetch",
         status_code=401,
         json={"error": "Authentication failed", "message": "Invalid API key"},
     )
@@ -121,3 +123,12 @@ def test_env_key_and_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     assert KeenableEngine(api_key=None).is_available() is True
     assert "keenable" in list_engine_names()
     assert get_engine("keenable") is KeenableEngine
+
+
+@pytest.mark.parametrize("sku,source", [("fetch", "index"), ("fetch.live", "live")])
+async def test_fetch_source(sku, source, httpx_mock):
+    page = {**_FETCH, "usage": {"sku": sku}, "acquired_at": "2026-02-01T00:00:00Z"}
+    httpx_mock.add_response(json={"results": [page]})
+    result = await KeenableEngine(api_key="test").scrape(_TARGET)
+    assert result.meta["content_source"] == source
+    assert result.meta["copy_date"] == page["acquired_at"]

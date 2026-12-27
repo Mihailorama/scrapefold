@@ -94,6 +94,7 @@ class FlowdaEngine(ScrapeEngine):
                     payload = {}
                 if (
                     attempt
+                    or opts.extra.get("_batch")
                     or response.status_code != 429
                     or payload.get("code") not in (13000, 16003)
                 ):
@@ -102,6 +103,8 @@ class FlowdaEngine(ScrapeEngine):
                 if not delay.isdecimal() or int(delay) > 5:
                     break
                 await asyncio.sleep(int(delay))
+        if opts.extra.get("_batch") and response.status_code == 429:
+            raise EngineError.from_response(self.NAME, response, "HTTP 429")
         if response.status_code >= 400 or payload.get("code") != 0:
             raise EngineError(
                 engine=self.NAME,

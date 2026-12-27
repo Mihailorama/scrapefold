@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: classifieds, search, ask, places, fetch, scrape, actor, monitor, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: batch, classifieds, search, ask, places, fetch, scrape, actor, monitor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -165,6 +165,9 @@ def classifieds(
 @app.command()
 def scrape(
     url: str = typer.Argument(..., help="URL to scrape."),
+    mode: str = typer.Option(
+        "balanced", "--mode", help="balanced, quality, fast, free or copy_first"
+    ),
     engines: str | None = typer.Option(
         None,
         "--engines",
@@ -183,7 +186,10 @@ def scrape(
     ),
 ) -> None:
     """Scrape a single URL and print the markdown (or full JSON with --json)."""
-    opts = ScrapeOptions(engines=_engines_arg(engines))
+    try:
+        opts = ScrapeOptions(engines=_engines_arg(engines), mode=mode)  # type: ignore[arg-type]
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
     try:
         result: ScrapeResult = asyncio.run(scrapefold.scrape(url, opts))
@@ -205,6 +211,41 @@ def scrape(
         return
 
     typer.echo(result.markdown)
+
+
+@app.command()
+def batch(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True),  # noqa: B008
+    concurrency: int = typer.Option(100, "--concurrency", min=1),
+    mode: str = typer.Option("balanced", "--mode"),
+) -> None:
+    """Read one URL per line and print one JSON outcome per completed page."""
+    try:
+        opts = ScrapeOptions(mode=mode)  # type: ignore[arg-type]
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    async def run() -> bool:
+        failed = False
+        with file.open(encoding="utf-8") as lines:
+            urls = (line.strip() for line in lines if line.strip())
+            async for result in scrapefold.scrape_many(urls, opts, concurrency):
+                if isinstance(result, AllEnginesFailed):
+                    failed = True
+                    row: dict[str, object] = {
+                        "url": result.url,
+                        "requested_url": result.requested_url,
+                        "error": result.message,
+                        "reason": result.reason,
+                        "failures": result.failures,
+                    }
+                else:
+                    row = asdict(result) | {"requested_url": result.meta.get("requested_url")}
+                typer.echo(json.dumps(row, default=str))
+        return failed
+
+    if asyncio.run(run()):
+        raise typer.Exit(1)
 
 
 _FETCH_EPILOG = (
@@ -364,6 +405,7 @@ def _install_hint(name: str) -> str:
             "cloakbrowser",
             "camoufox",
             "pydoll",
+            "selenium",
             "crawl4ai",
             "firecrawl",
             "scrapingbee",

@@ -17,7 +17,12 @@ from urllib.parse import urljoin
 
 from scrapefold._host_utils import same_host as _same_host
 from scrapefold.detection import is_suspicious
-from scrapefold.engines.base import EngineCapabilities, RedirectScopeViolation, ScrapeEngine
+from scrapefold.engines.base import (
+    EngineCapabilities,
+    RedirectScopeViolation,
+    ScrapeEngine,
+    _parse_slot,
+)
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import ScrapeOptions, build_target_headers
 from scrapefold.result import ScrapeResult
@@ -73,9 +78,13 @@ class ImpersonateEngine(ScrapeEngine):
         base_headers.pop("User-Agent", None)  # a foreign UA would contradict the TLS fingerprint
 
         result: ScrapeResult | None = None
+        # curl_cffi sets its total timeout to the sum of the pair.
+        connect = extra.get("_connect_timeout_s", opts.timeout_s)
         async with _session_class()(
             impersonate="safari",
-            timeout=float(opts.timeout_s),
+            timeout=(connect, opts.timeout_s - connect)
+            if connect < opts.timeout_s
+            else float(opts.timeout_s),
             cookies=opts.cookies or {},
             proxy=opts.proxy,
         ) as session:
@@ -84,9 +93,10 @@ class ImpersonateEngine(ScrapeEngine):
                 if user_agent:
                     headers["User-Agent"] = user_agent
                 response = await self._get(session, url, headers, scope)
-                result = self._to_result(response, label)
-                if response.status_code not in _BLOCK_STATUS and not is_suspicious(result):
-                    return result
+                async with _parse_slot():
+                    result = self._to_result(response, label)
+                    if response.status_code not in _BLOCK_STATUS and not is_suspicious(result):
+                        return result
                 logger.debug("impersonate: %s looked blocked for %s", label, url)
         assert result is not None
         return result  # the last attempt; the router's detection decides on escalation

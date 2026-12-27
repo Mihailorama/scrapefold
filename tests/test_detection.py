@@ -483,3 +483,50 @@ def test_article_discussing_block_pages() -> None:
         "Attention Required! | Cloudflare, Error 403 Forbidden, 403 Forbidden, 접근 제한, 접근이 제한되었어요"
     )
     assert not is_suspicious(_result(text=text, html=f"<h1>Error 403 Forbidden</h1><p>{text}</p>"))
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        '{"code":467,"message":"Request could not be processed"}',
+        '{"status":"500"}',
+        '{"statusCode":400}',
+        '{"error":"no_items","errorDescription":"Empty or private data"}',
+        "500 - Error interno del servidor.",
+        "509 Bandwidth Limit Exceeded\nDetails",
+        "There has been a critical error on your website",
+        "This page isn't working",
+        "This page isn\u2019t working",
+        "This site can't be reached",
+        "Request unavailable",
+        "The requested URL was rejected",
+        "人机验证",
+        "403 - 禁止访问",
+        "Connection Verification | Example",
+        '{"code":401,"msg":"login"}',
+    ],
+)
+def test_stub_only_on_short_page(message):
+    assert is_suspicious(_result(text=message))
+    assert not is_suspicious(_result(text="Troubleshooting " * 90 + message))
+
+
+def test_short_privacy_stub_requires_link():
+    text = "Powered and protected by Akamai Privacy"
+    assert is_suspicious(
+        _result(text=text, html='<a href="https://www.akamai.com/privacy">Privacy</a>')
+    )
+    assert not is_suspicious(_result(text=text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Example Company",
+        "We serve 500 customers",
+        '{"status":"399"}',
+        '{"error":"partial","data":[1]}',
+    ],
+)
+def test_short_valid_page(text):
+    assert not is_suspicious(_result(text=text))

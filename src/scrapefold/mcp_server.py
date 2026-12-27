@@ -67,6 +67,7 @@ def build_server() -> MCPServer:
         render_js: bool = True,
         stealth: bool = False,
         focus: str | None = None,
+        mode: str = "balanced",
     ) -> dict[str, Any]:
         """Scrape a single URL and return LLM-ready markdown.
 
@@ -78,6 +79,7 @@ def build_server() -> MCPServer:
             url: The URL to scrape.
             engines: Optional comma-separated engine override
                 (e.g. "jina,firecrawl"). Default: router auto-selects.
+            mode: balanced, quality, fast, free or copy_first.
             render_js: Render JavaScript before extracting content.
             stealth: Prefer anti-bot/stealth-capable engines.
             focus: Keyword query — return only markdown blocks relevant to
@@ -86,7 +88,7 @@ def build_server() -> MCPServer:
         engine_tuple = (
             tuple(e.strip() for e in engines.split(",") if e.strip()) if engines else None
         )
-        opts = ScrapeOptions(engines=engine_tuple, render_js=render_js, stealth=stealth)
+        opts = ScrapeOptions(engines=engine_tuple, render_js=render_js, stealth=stealth, mode=mode)  # type: ignore[arg-type]
         try:
             result = await scrapefold.scrape(url, opts)
         except AllEnginesFailed as exc:

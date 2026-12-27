@@ -249,3 +249,18 @@ def test_engine_registered() -> None:
 
     assert "exa" in list_engine_names()
     assert get_engine("exa").__name__ == "ExaEngine"
+
+
+@pytest.mark.parametrize(
+    "source,expected", [("cached", "index"), ("crawled", "live"), ("live", "live")]
+)
+async def test_contents_source(source, expected, httpx_mock):
+    httpx_mock.add_response(
+        json={
+            "statuses": [{"status": "success", "source": source}],
+            "results": [{"text": "page", "publishedDate": "2000-01-01"}],
+        }
+    )
+    result = await _engine().scrape("https://example.com/")
+    assert result.meta["content_source"] == expected
+    assert result.meta.get("copy_date") is None

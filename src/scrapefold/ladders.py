@@ -184,11 +184,27 @@ class AllEnginesFailed(Exception):  # noqa: N818
         target: str | None = None,
         attempts: list[ScrapeAttempt] | None = None,
     ) -> None:
+        self.reason = "unknown"
         self.url = url
+        self.requested_url = url
         self.target = target
         self.failures = list(failures)
         self.attempts = list(attempts or [])
         super().__init__(f"all engines failed for {url}: {self.failures}")
+
+    @property
+    def message(self) -> str:
+        return {
+            "dns": "The host name could not be resolved.",
+            "timeout": "The page did not respond in time.",
+            "connection_refused": "The site refused the connection.",
+            "connection_reset": "The connection was reset.",
+            "tls": "The secure connection failed.",
+            "not_found": "The page was not found.",
+            "blocked": "The site blocked access.",
+            "server_error": "The server returned an error.",
+            "budget": "The walk exhausted its budget.",
+        }.get(self.reason, "No engine returned a usable page.")
 
 
 # ---------------------------------------------------------------------------
@@ -401,18 +417,10 @@ def _race(*engines: str, **kwargs: object) -> RaceStep:
     return RaceStep(engines=tuple(engines), **kwargs)  # type: ignore[arg-type]
 
 
-# Paid step for the anti-bot vendor ladders. On 2026-12-08 Firecrawl got
-# Etsy, Reuters and Stack Overflow, Bright Data got Home Depot, and neither
-# got all four, so they race (SCRAPEFOLD-44). Flowda got 17 pages the free ladder
-# missed, live rather than cached (SCRAPEFOLD-17).
-_PAID_UNBLOCK = _race(
-    "firecrawl", "brightdata_unlocker_sync", "flowda", "scrapingbee", budget_accounting="sum_all"
-)
-
 _GENERAL_LADDER: Ladder = (
-    _seq("requests", cost=_FREE),  # T0
+    _seq("requests", cost=_FREE, max_timeout_s=8),  # T0
     # T0.5 Safari TLS fingerprint + link-preview UAs, no browser (SCRAPEFOLD-17 bench).
-    _seq("impersonate"),
+    _seq("impersonate", max_timeout_s=8),
     # T1 free JS: lightpanda (~1 s, no stealth) then obscura (Chrome UA/
     # fingerprint; got Amazon + LinkedIn public pages in the 2026-11-01 check).
     _seq("lightpanda", max_timeout_s=_BROWSER_CAP_S),
@@ -422,6 +430,7 @@ _GENERAL_LADDER: Ladder = (
     _seq("pydoll", max_timeout_s=25),
     _seq("cloakbrowser", max_timeout_s=25),
     _seq("crawl4ai", max_timeout_s=_BROWSER_CAP_S),
+    _seq("selenium", max_timeout_s=25),
     _seq("jina", cost=_FREE),
     _race(
         "firecrawl",
@@ -430,6 +439,9 @@ _GENERAL_LADDER: Ladder = (
         "scrapingbee",
         "scrapingdog",
         "cloudflare",
+        "exa",
+        "serper",
+        "keenable",
         budget_accounting="sum_all",  # paid engines: each attempted req is billed
     ),  # T3: Firecrawl and Bright Data cover different sites (2026-12-08 bench)
 )
@@ -448,6 +460,53 @@ def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
     for step in ladder:
         out.extend(step_engines(step))
     return tuple(out)
+
+
+# SCRAPEFOLD-97. The static ladder is the inventory. These rows select its tail.
+_COPIES = ("exa", "keenable")
+_DEFAULT = ("lightpanda", "crawl4ai", "exa", "jina", "scrapingdog", "serper", "keenable")
+_BALANCED = {
+    "blocked": ("exa", "jina", "firecrawl", "brightdata_unlocker_sync", "serper", "keenable"),
+    "robot_check": ("exa", "jina", "scrapingdog", "keenable"),
+    "certificate": ("selenium", "crawl4ai", "exa", "serper", "keenable"),
+    "no_connection": ("jina", "brightdata_unlocker_sync", "serper", "keenable"),
+    "slow_or_server_error": ("crawl4ai", "scrapingdog", "jina", "serper", "keenable"),
+    "script_shell": _DEFAULT,
+    "other": _DEFAULT,
+}
+_FREE_BLOCK = ("jina", "scrapling_stealth", "camoufox", "keenable")
+_FREE_DEFAULT = ("lightpanda", "crawl4ai", "jina", "keenable")
+_GENERAL_TAIL = flatten_ladder(_GENERAL_LADDER)[2:]
+ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
+    "balanced": _BALANCED,
+    "quality": {
+        reason: tuple(dict.fromkeys(order[:-1] + _GENERAL_TAIL))
+        for reason, order in _BALANCED.items()
+    },
+    "fast": {
+        **dict.fromkeys(_BALANCED, ("exa", "jina", "keenable")),
+        "certificate": ("selenium", "exa", "keenable"),
+    },
+    "free": {
+        "blocked": _FREE_BLOCK,
+        "robot_check": _FREE_BLOCK,
+        "certificate": ("selenium", "crawl4ai", "scrapling_stealth", "keenable"),
+        "no_connection": ("jina", "keenable"),
+        "slow_or_server_error": ("crawl4ai", "selenium", "jina", "keenable"),
+        "script_shell": _FREE_DEFAULT,
+        "other": _FREE_DEFAULT,
+    },
+    "copy_first": {
+        reason: tuple(dict.fromkeys(_COPIES + order)) for reason, order in _BALANCED.items()
+    },
+}
+
+
+def general_steps(mode: str, reason: str, archive: bool) -> Ladder:
+    names = ROUTES[mode][reason]
+    if archive:
+        names += ("wayback",)
+    return tuple(_seq(name, max_timeout_s=25) for name in names)
 
 
 def _with_general_fallbacks(first: Ladder) -> Ladder:
@@ -725,37 +784,16 @@ LADDERS: dict[SiteClass, Ladder] = {
         _race("cloakbrowser", "obscura"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
-    # Anti-bot vendor — reclassification targets
-    "cloudflare_protected": (
-        _seq("impersonate"),
-        # pydoll / camoufox specifically advertise clearing Cloudflare +
-        # Turnstile without plugins; race them alongside the other free stealth
-        # browsers before any paid fan-out.
-        _race(
-            "cloakbrowser",
-            "obscura",
-            "scrapling_stealth",
-            "pydoll",
-            "camoufox",
-            max_timeout_s=_BROWSER_CAP_S,
-        ),
-        _PAID_UNBLOCK,
-    ),
-    "datadome_protected": (
-        _seq("impersonate"),
-        _race("cloakbrowser", "obscura", max_timeout_s=_BROWSER_CAP_S),
-        _PAID_UNBLOCK,
-    ),
-    "akamai_protected": (
-        _seq("impersonate"),
-        _seq("cloakbrowser", max_timeout_s=_BROWSER_CAP_S),
-        _PAID_UNBLOCK,
-    ),
-    "perimeterx_protected": (
-        _seq("impersonate"),
-        _seq("cloakbrowser", max_timeout_s=_BROWSER_CAP_S),
-        _PAID_UNBLOCK,
-    ),
+    # Known protections use remote readers before local browsers.
+    **{
+        name: (_seq("impersonate", max_timeout_s=8), *general_steps("balanced", "blocked", False))
+        for name in (
+            "cloudflare_protected",
+            "datadome_protected",
+            "akamai_protected",
+            "perimeterx_protected",
+        )
+    },
     # Difficulty class
     "js_spa": (
         _seq("lightpanda"),
