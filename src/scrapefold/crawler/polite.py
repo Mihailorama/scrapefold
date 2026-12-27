@@ -27,6 +27,8 @@ from scrapefold.engines.base import (
     RedirectScopeViolation,
     RobotsDisallowed,
     RobotsUnavailable,
+    _deadline,
+    _queue_wait,
 )
 from scrapefold.options import ScrapeOptions
 
@@ -103,7 +105,7 @@ async def _wait(state: _Domain, limit: float | None) -> None:
     remaining = state.next_at - time.monotonic()
     if remaining > 0:
         _check_wait(remaining, limit)
-        await asyncio.sleep(remaining)
+        await _queue_wait(asyncio.sleep(remaining))
 
 
 async def _lock(
@@ -127,7 +129,7 @@ async def _lock(
                 # The holder is fetching. Its next request is at least one interval away.
                 stream.close()
                 _check_wait(interval, limit)
-                await asyncio.sleep(0.05)
+                await _queue_wait(asyncio.sleep(0.05))
                 continue
             raw = stream.read()
             if raw:
@@ -263,7 +265,7 @@ async def _turn(
 
     if previous is not None:
         try:
-            await asyncio.shield(asyncio.wrap_future(previous))
+            await _queue_wait(asyncio.shield(asyncio.wrap_future(previous)))
         except asyncio.CancelledError:
             # A cancelled waiter must neither release its predecessor nor stall its successor.
             previous.add_done_callback(finish)
@@ -304,6 +306,12 @@ async def polite_get(
     try:
         try:
             rules = await _rules(client, state, domain, robots_url, agent, opts)
+        except asyncio.CancelledError as exc:
+            # A timed-out robots lookup never authorizes a fallback reader.
+            timer = _deadline.get()
+            if timer and timer.expired():
+                raise RobotsUnavailable("requests", f"timeout after {opts.timeout_s:g}s") from exc
+            raise
         except (OSError, ValueError, httpx.HTTPError) as exc:
             raise RobotsUnavailable("requests", str(exc)) from exc
         if url == robots_url:
@@ -311,7 +319,9 @@ async def polite_get(
         if not rules.parser.can_fetch(agent, url):
             raise RobotsDisallowed("requests", f"robots.txt disallows {url}")
         async with _Slot(state, domain, opts, rules.delay(agent)) as slot:
-            slot.response = await client.get(url, headers=headers)
+            from scrapefold.engines.requests import _get
+
+            slot.response = await _get(client, url, headers, opts)
             return slot.response
     finally:
         finish()

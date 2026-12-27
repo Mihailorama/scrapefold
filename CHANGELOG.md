@@ -34,6 +34,8 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
 
 ### Fixed
 
+- Bound trickling responses with a total fetch deadline, excluding pacing waits. Requests caps decoded page bodies at 20 MiB by default, configurable via `extra["max_body_bytes"]` (SCRAPEFOLD-91).
+
 - Accept screenshot-only results in the engine walk and S3 cache while still rejecting HTTP 202 and error responses (SCRAPEFOLD-90).
 
 - Retry provider HTTP 429 and 503 responses twice within the remaining budget. Report Jina target errors and CAPTCHA warnings as failed attempts and continue to the next engine (SCRAPEFOLD-86).

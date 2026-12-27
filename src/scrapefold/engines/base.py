@@ -20,9 +20,11 @@ full checklist.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import time
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal
 
@@ -35,6 +37,25 @@ from scrapefold.options import ScrapeOptions
 from scrapefold.result import ScrapeResult
 
 logger = logging.getLogger(__name__)
+
+_deadline: ContextVar[asyncio.Timeout | None] = ContextVar("fetch_deadline", default=None)
+
+
+async def _queue_wait(wait: Awaitable[None]) -> None:
+    """Pause only this fetch's deadline while waiting for a pacing slot."""
+    timer = _deadline.get()
+    until = timer.when() if timer else None
+    if timer is None or until is None:
+        await wait
+        return
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    timer.reschedule(None)
+    try:
+        await wait
+    finally:
+        timer.reschedule(until + (loop.time() - started))
+
 
 BillingUnit = Literal["call", "page", "minute", "gb"]
 """Pricing dimension shared by ``EngineCapabilities`` and ladder ``_StepBase``."""
@@ -145,27 +166,38 @@ class ScrapeEngine(ABC):
         if opts.polite and self.NAME != "requests":
             raise EngineError(self.NAME, "polite mode requires the requests engine")
         stripped = self._strip_unsupported(opts)
-        started = time.monotonic()
+        loop = asyncio.get_running_loop()
+        timer = asyncio.timeout(opts.timeout_s)
         try:
-            result = await self._fetch(url, stripped)
+            async with timer:
+                token = _deadline.set(timer)
+                try:
+                    result = await self._fetch(url, stripped)
+                finally:
+                    _deadline.reset(token)
+                    # Queue waits shift the deadline, so exclude them from walk spend too.
+                    until = timer.when()
+                    assert until is not None
+                    elapsed = int((loop.time() - until + opts.timeout_s) * 1000)
+        except TimeoutError as exc:
+            raise EngineError(
+                self.NAME, f"timeout after {opts.timeout_s:g}s", elapsed, exc
+            ) from exc
         except PoliteWaitTooLong:
             # A scheduling refusal is not a timed engine failure.
             raise
         except EngineError as exc:
             # Re-raise structured errors from _fetch without double-wrapping.
             # Patch elapsed_ms if the engine left it at 0.
-            elapsed = int((time.monotonic() - started) * 1000)
             logger.warning("%s failed for %s: %s", self.NAME, url, exc)
             if exc.elapsed_ms == 0:
                 raise replace(exc, elapsed_ms=elapsed) from exc.__cause__
             raise
         except Exception as exc:
-            elapsed = int((time.monotonic() - started) * 1000)
             logger.warning("%s failed for %s: %s", self.NAME, url, mask_secrets(str(exc)))
             if isinstance(exc, httpx.HTTPStatusError):
                 raise EngineError.from_response(self.NAME, exc.response, str(exc), elapsed) from exc
             raise EngineError(self.NAME, str(exc), elapsed) from exc
-        elapsed = int((time.monotonic() - started) * 1000)
         # Patch elapsed_ms in case the engine didn't set it
         if result.elapsed_ms == 0:
             result = replace(result, elapsed_ms=elapsed)
