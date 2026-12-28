@@ -95,7 +95,7 @@ from scrapefold.social import (
 # Keyed engines pass API keys as query params; keep them out of httpx's request logs.
 _install_log_redaction()
 
-__version__ = "0.20.1"
+__version__ = "0.21.0"
 
 __all__ = [
     "AllEnginesFailed",

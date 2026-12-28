@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-28
+
+Requires Enrichfold 0.15.2, released the same day with the SproutsData, Monid, Reddit, ad report and company card lookups below.
+
 ### Added
 
 - Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
@@ -1147,7 +1151,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/mihailorama/scrapefold/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/mihailorama/scrapefold/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/mihailorama/scrapefold/compare/v0.18.2...v0.19.0
