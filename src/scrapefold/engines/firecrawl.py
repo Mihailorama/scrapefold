@@ -165,7 +165,8 @@ def _adapt(opts: ScrapeOptions) -> dict[str, Any]:
 
     # Always forward so Firecrawl's internal default cannot win silently when
     # timeout_s matches scrapefold's default. Firecrawl expects milliseconds.
-    kwargs["timeout"] = opts.timeout_s * 1000
+    # A shrinking ladder budget makes timeout_s fractional; the SDK accepts whole numbers only.
+    kwargs["timeout"] = int(opts.timeout_s * 1000)
 
     kwargs.update(strip_extra_prefix(opts.extra, "firecrawl_"))
     return kwargs
