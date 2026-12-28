@@ -476,21 +476,49 @@ def wilson(opened: int, total: int) -> tuple[float, float] | None:
 
 
 def summarize(config: dict, rows: list[dict]) -> dict:
-    # Pair observations before scoring. A throttled page cannot give a rival an exclusive win.
-    excluded = {r["page"] for r in rows if r["outcome"] == "not_comparable"}
     private = config["private"]
+    report: dict[str, list] = {"engines": []}
+    # Count distinct pages across runs. Policy skips never count against an engine.
+    throttled: dict[str, set[int]] = defaultdict(set)
+    sites = {}
+    for r in rows:
+        sites[r["page"]] = r["site"]
+        if r["reason"] == "provider_rate_limit":
+            throttled[r["engine"]].add(r["page"])
+
+    def publishable(pages: set[int]) -> bool:
+        if not private:
+            return True
+        affected = {sites[p] for p in pages}
+        rest = set(sites.values()) - affected
+        return len(affected) >= 10 and (not rest or len(rest) >= 10)
+
+    removed = {e for e, pages in throttled.items() if 10 * len(pages) > config["pages"]}
+    for engine in sorted(removed):
+        affected = throttled[engine]
+        if publishable(affected):
+            report.setdefault("not_comparable", []).append(
+                dict(engine=engine, provider_rate_limit_pages=len(affected))
+            )
+    # Pair only the engines still in the comparison.
+    excluded = {
+        r["page"] for r in rows if r["engine"] not in removed and r["outcome"] == "not_comparable"
+    }
+    if publishable(excluded):
+        report["coverage"] = [dict(dropped_pages=len(excluded))]
     groups: dict[str, list] = defaultdict(list)
     units: dict[int, str] = {}
     limits = Counter(r["engine"] for r in rows if r["reason"] == "provider_rate_limit")
     for row in rows:
-        if row["page"] not in excluded:
+        if row["engine"] not in removed and row["page"] not in excluded:
             unit = row["site"] if private else row["page"]
             units[unit] = row["system"]
             groups[row["engine"]].append((unit, row))
     total = len(units)
-    report: dict[str, list] = {"engines": []}
     winners: dict[str, set] = {}
     for engine in config["engines"]:
+        if engine in removed:
+            continue
         attempts = groups[engine]
         votes: Counter = Counter()
         for unit, r in attempts:
@@ -554,7 +582,7 @@ def write_summary(path: Path, prefix: Path) -> None:
     report = summarize(*read_experiment(path))
     lines = []
     for title, table in report.items():
-        lines.append(f"## {title.title()}\n")
+        lines.append(f"## {title.replace('_', ' ').title()}\n")
         if not table:
             lines.append("No reportable groups.\n")
             continue

@@ -76,12 +76,11 @@ def test_resume_and_summary(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="different experiment"):
         bench.compare(argparse.Namespace(**(vars(args) | {"workers": 1})))
     stats = bench.summarize(config, rows)
-    good, bad = stats["engines"]
-    assert good["pages"] == good["opened"] == good["unique_pages"] == 1
+    [good] = stats["engines"]
+    assert good["pages"] == good["opened"] == 2
     assert good["usd_per_open"] == 0.1
-    assert good["ci95_low_pct"] == 20.65 and good["ci95_high_pct"] == 100
-    assert bad["not_comparable"] == bad["provider_rate_limits"] == 3
-    assert bad["usd_per_open"] is None
+    assert good["ci95_low_pct"] == 34.24 and good["ci95_high_pct"] == 100
+    assert stats["not_comparable"] == [dict(engine="firecrawl", provider_rate_limit_pages=1)]
     rates = {(r["engine"], r["corpus"]): r for r in bench.estimate(raw)}
     assert rates["requests", "private"]["hours"] == 0.8333
     assert rates["firecrawl", "public"]["calls"] == 180
@@ -205,3 +204,45 @@ def test_seeded_starts_and_resource_limits(tmp_path, monkeypatch):
     assert starts == [(urls[p - 1], e) for _, p, e in bench.schedule(engines, len(urls), 3, 96)]
     with pytest.raises(ValueError, match="positive"):
         bench.compare(argparse.Namespace(**(vars(args) | {"workers": 0})))
+
+
+def test_throttling_precedes_pairing_and_policy_never_disqualifies():
+    engines = ["requests", "firecrawl", "flowda"]
+    config = dict(engines=engines, pages=61, private=False)
+    rows = []
+    for _, page, engine in bench.schedule(engines, 61, 3, 96):
+        reason = None
+        if engine == "firecrawl" and page <= 50:
+            reason = "provider_rate_limit"
+        if engine == "flowda" and page > 51:
+            reason = "policy"
+        rows.append(
+            dict(
+                engine=engine,
+                page=page,
+                site=page,
+                system="test",
+                reason=reason,
+                outcome="not_comparable" if reason else "opened",
+                seconds=1,
+                cost_usd=0,
+                peak_mb=None,
+            )
+        )
+    stats = bench.summarize(config, rows)
+    assert stats["not_comparable"] == [dict(engine="firecrawl", provider_rate_limit_pages=50)]
+    assert stats["coverage"] == [dict(dropped_pages=10)]
+    assert [(r["engine"], r["pages"]) for r in stats["engines"]] == [
+        ("requests", 51),
+        ("flowda", 51),
+    ]
+    assert all(r["unique_pages"] == 0 for r in stats["engines"])
+    # Exactly 10% remains eligible even with repeated throttles and policy skips.
+    subset = [r for r in rows if 51 <= r["page"] <= 60 and r["engine"] != "firecrawl"]
+    for r in subset:
+        if r["engine"] == "flowda" and r["page"] == 52:
+            r["reason"] = "provider_rate_limit"
+    stats = bench.summarize(dict(config, engines=["requests", "flowda"], pages=10), subset)
+    assert "not_comparable" not in stats
+    assert stats["coverage"] == [dict(dropped_pages=9)]
+    assert stats["engines"][1]["provider_rate_limits"] == 3
