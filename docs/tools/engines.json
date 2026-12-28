@@ -614,6 +614,12 @@
         "LINKUP_API_KEY"
       ]
     },
+    "lurkapi": {
+      "requires_api_key": true,
+      "env": [
+        "LURKAPI_API_KEY"
+      ]
+    },
     "nimble": {
       "requires_api_key": true,
       "env": [

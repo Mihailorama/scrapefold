@@ -31,9 +31,9 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
-# Batch jobs, regional Yandex and paid Reddit and SproutsData searches require explicit selection.
+# Batch jobs, regional Yandex and paid specialist searches require explicit selection.
 _NOT_DEFAULT: frozenset[str] = frozenset(
-    {"dataforseo_standard", "serpapi_yandex", "sproutsdata", "reddit"}
+    {"dataforseo_standard", "serpapi_yandex", "sproutsdata", "reddit", "lurkapi"}
 )
 
 
@@ -79,7 +79,7 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
     per_engine: dict[str, list[SearchHit]] = {}
     for engine, outcome in zip(engines, outcomes, strict=True):
         if (
-            engine.NAME in ("reddit", "sproutsdata")
+            engine.NAME in ("reddit", "sproutsdata", "lurkapi")
             and len(engines) == 1
             and isinstance(outcome, SearchEngineError)
         ):
