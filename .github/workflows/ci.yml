@@ -120,8 +120,10 @@ jobs:
               if str(path).startswith("enrichfold/") and path.suffix == ".py":
                   assert path.read_text() == open(f"src/{path}", encoding="utf-8").read(), path
           assert not [r for r in requires("scrapefold") if r.startswith("enrichfold")]
-          assert {e.name for e in sf.entry_points} == {
-              "scrapefold", "scrapefold-mcp", "enrichfold", "enrichfold-mcp"
+          assert {(e.group, e.name) for e in sf.entry_points} == {
+              ("console_scripts", "scrapefold"), ("console_scripts", "scrapefold-mcp"),
+              ("console_scripts", "enrichfold"), ("console_scripts", "enrichfold-mcp"),
+              ("changedetectionio", "cdio_scrapefold"),
           }
           PY
           python -c "import enrichfold.search, scrapefold.search; from enrichfold.search.engines.exa_search import ExaSearchEngine; ExaSearchEngine.search_with_receipt"
