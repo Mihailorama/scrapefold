@@ -18,9 +18,10 @@ from enrichfold.search.types import SearchHit
 
 class LurkAPISearchEngine(SearchEngine):
     NAME = "lurkapi"
+    API_KEY_ENV = "LURKAPI_API_KEY"
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__((api_key or setting("LURKAPI_API_KEY")).strip())
+        super().__init__((api_key or setting(self.API_KEY_ENV)).strip())
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         if not self.api_key:
