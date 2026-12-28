@@ -113,6 +113,9 @@ scrapefold-mcp = "scrapefold.mcp_server:main"
 enrichfold     = "enrichfold.cli:main"
 enrichfold-mcp = "enrichfold.mcp_server:main"
 
+[project.entry-points.changedetectionio]
+cdio_scrapefold = "scrapefold.integrations.changedetection"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/scrapefold", "src/enrichfold"]
 
