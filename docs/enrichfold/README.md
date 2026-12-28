@@ -233,6 +233,8 @@ SERP engines from ai-utils read `JINA_API_KEY`, `SERPAPI_API_KEY`,
 The `twingly` news engine reads `TWINGLY_API_KEY` (a trial key allows 100 requests).
 `scripts/parity_ai_utils.py` compares live results with a saved ai-utils output.
 
+With `LURKAPI_API_KEY`, use `--engine lurkapi` for X posts or set `SearchOptions(engines=("lurkapi",), extra={"lurkapi_platform": "instagram"})` for Instagram Reels.
+
 ## Businesses in an area (Google Maps)
 
 `find_places` lists the businesses Google Maps shows for a query inside a
