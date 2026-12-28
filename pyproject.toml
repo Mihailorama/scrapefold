@@ -74,6 +74,10 @@ maxun        = []
 # --- stealth browsers + content extraction ---
 pydoll       = ["pydoll-python>=2.0"]
 camoufox     = ["camoufox[geoip]>=0.4"]
+clearcote    = ["clearcote>=0.83"]
+shardbrowser = ["shardx>=2.1.9", "patchright>=1.64.4"]
+# Fortress has separate production terms. Keep it out of the all extra.
+fortress     = ["tilion-fortress>=153.0.8010.36.post1", "playwright>=1.40"]
 trafilatura  = ["trafilatura>=2.0"]
 # --- interfaces ---
 browser      = ["playwright>=1.40"]
@@ -83,7 +87,7 @@ treg         = []
 mcp          = ["mcp>=1.27", "curl_cffi>=0.11"]  # impersonate engine on by default for MCP users
 # --- meta ---
 all = [
-    "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp,s3]",
+    "scrapefold[impersonate,firecrawl,scrapingbee,scrapingdog,scraperapi,exa,pixelrag,selenium,scrapling,crawl4ai,pydoll,camoufox,clearcote,shardbrowser,trafilatura,outscraper,apify,cloakbrowser,obscura,socialcrawl,mcp,s3]",
 ]
 test = [
     "boto3>=1.36",

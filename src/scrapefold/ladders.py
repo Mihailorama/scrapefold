@@ -462,6 +462,23 @@ def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
     return tuple(out)
 
 
+# SCRAPEFOLD-95. Only local browsers can be added to the free tier by the host.
+OPT_IN_BROWSERS = ("clearcote", "shardbrowser", "moli", "fortress")
+FREE_BROWSERS = frozenset(
+    {
+        *OPT_IN_BROWSERS,
+        "lightpanda",
+        "obscura",
+        "scrapling_stealth",
+        "camoufox",
+        "pydoll",
+        "cloakbrowser",
+        "crawl4ai",
+        "selenium",
+    }
+)
+
+
 # SCRAPEFOLD-97. The static ladder is the inventory. These rows select its tail.
 _COPIES = ("exa", "keenable")
 _DEFAULT = ("lightpanda", "crawl4ai", "exa", "jina", "scrapingdog", "serper", "keenable")
