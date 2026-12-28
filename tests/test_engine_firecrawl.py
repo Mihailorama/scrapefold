@@ -343,14 +343,18 @@ async def test_output_format_html_passes_html_format() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_timeout_s_maps_to_timeout_ms() -> None:
+@pytest.mark.parametrize(("seconds", "expected"), [(45, 45_000), (16.265999999999998, 16_265)])
+async def test_timeout_s_maps_to_timeout_ms(seconds: float, expected: int) -> None:
     app_class = _make_app_mock()
     with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
         engine = FirecrawlEngine(api_key="fc-test")
         # ScrapeOptions default timeout_s is 30; pick a non-default value.
-        await engine.scrape(_TEST_URL, ScrapeOptions(timeout_s=45))
+        # The ladder leaves a fractional remainder, and the SDK rejects a float.
+        await engine.scrape(_TEST_URL, ScrapeOptions(timeout_s=seconds))  # type: ignore[arg-type]
 
-    assert _scrape_kwargs(app_class).get("timeout") == 45_000
+    timeout = _scrape_kwargs(app_class).get("timeout")
+    assert timeout == expected
+    assert isinstance(timeout, int)
 
 
 # ---------------------------------------------------------------------------
