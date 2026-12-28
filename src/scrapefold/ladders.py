@@ -462,6 +462,44 @@ def flatten_ladder(ladder: Ladder) -> tuple[str, ...]:
     return tuple(out)
 
 
+# SCRAPEFOLD-95. Only local browsers can be added to the free tier by the host.
+OPT_IN_BROWSERS = ("clearcote", "shardbrowser", "moli", "fortress")
+FREE_BROWSERS = frozenset(
+    {
+        *OPT_IN_BROWSERS,
+        "lightpanda",
+        "obscura",
+        "scrapling_stealth",
+        "camoufox",
+        "pydoll",
+        "cloakbrowser",
+        "crawl4ai",
+        "selenium",
+    }
+)
+
+
+def with_extra_browsers(
+    steps: Ladder, extras: tuple[str, ...], *, fallback: int | None = None
+) -> Ladder:
+    """Extend the first local browser tier. Some general routes omit that tier entirely."""
+    if not extras:
+        return steps
+    names = flatten_ladder(steps)
+    additions = tuple(_seq(name, max_timeout_s=25) for name in extras if name not in names)
+    index = None
+    for i, step in enumerate(steps):
+        if FREE_BROWSERS.issuperset(step_engines(step)):
+            index = i + 1
+        elif index is not None:
+            break
+    if index is None:
+        if fallback is None:
+            return steps
+        index = fallback
+    return steps[:index] + additions + steps[index:]
+
+
 # SCRAPEFOLD-97. The static ladder is the inventory. These rows select its tail.
 _COPIES = ("exa", "keenable")
 _DEFAULT = ("lightpanda", "crawl4ai", "exa", "jina", "scrapingdog", "serper", "keenable")
@@ -502,11 +540,14 @@ ROUTES: dict[str, dict[str, tuple[str, ...]]] = {
 }
 
 
-def general_steps(mode: str, reason: str, archive: bool) -> Ladder:
+def general_steps(mode: str, reason: str, archive: bool, extras: tuple[str, ...] = ()) -> Ladder:
     names = ROUTES[mode][reason]
     if archive:
         names += ("wayback",)
-    return tuple(_seq(name, max_timeout_s=25) for name in names)
+    steps = tuple(_seq(name, max_timeout_s=25) for name in names)
+    if reason == "no_connection":
+        return steps
+    return with_extra_browsers(steps, extras, fallback=len(_COPIES) if mode == "copy_first" else 0)
 
 
 def _with_general_fallbacks(first: Ladder) -> Ladder:

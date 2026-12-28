@@ -9,7 +9,7 @@ import pytest
 from scrapefold import AllEnginesFailed, Policy, ScrapeOptions, ScrapeResult, scrape
 from scrapefold.engines import _REGISTRY, get_engine
 from scrapefold.engines.base import ScrapeEngine
-from scrapefold.ladders import flatten_ladder, get_ladder
+from scrapefold.ladders import OPT_IN_BROWSERS, flatten_ladder, get_ladder
 
 URL = "https://example.com/news?q=1"
 GENERAL = flatten_ladder(get_ladder("static_general"))
@@ -43,7 +43,7 @@ def ladder(monkeypatch):
                 url, "page", "page", None, self.NAME, elapsed, meta={"status_code": reply}
             )
 
-    for name in (*GENERAL, "wayback"):
+    for name in (*GENERAL, *OPT_IN_BROWSERS, "wayback"):
         caps = get_engine(name).CAPABILITIES
         cls = type(name, (Stub,), {"NAME": name, "CAPABILITIES": caps})
         monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
@@ -533,3 +533,50 @@ async def test_general_connect_limits(monkeypatch, httpx_mock):
     timeout = httpx_mock.get_request().extensions["timeout"]
     assert (timeout["connect"], timeout["read"]) == (5, 8)
     assert timeouts == [(5, 3)]
+
+
+@pytest.mark.parametrize("setting", ["", "unknown", "firecrawl"])
+async def test_invalid_or_empty_extra_engines(ladder, monkeypatch, caplog, setting):
+    calls, _, _ = ladder
+    monkeypatch.setenv("SCRAPEFOLD_EXTRA_ENGINES", setting)
+    with pytest.raises(AllEnginesFailed):
+        await scrape(URL, ScrapeOptions(mode="free", allow_archive=False))
+    assert [name for name, *_ in calls] == [
+        "requests",
+        "impersonate",
+        "jina",
+        "scrapling_stealth",
+        "camoufox",
+        "keenable",
+    ]
+    assert ("SCRAPEFOLD_EXTRA_ENGINES" in caplog.text) == bool(setting)
+    if setting:
+        assert setting in caplog.text
+
+
+@pytest.mark.parametrize("mode", ["free", "balanced"])
+async def test_host_browsers_and_explicit_override(ladder, monkeypatch, mode):
+    calls, replies, _ = ladder
+    monkeypatch.setenv("SCRAPEFOLD_EXTRA_ENGINES", " moli, fortress, moli ,camoufox ")
+    replies["fortress"] = 200
+    assert (await scrape(URL, ScrapeOptions(mode=mode))).engine == "fortress"
+    names = [name for name, *_ in calls]
+    assert names[-2:] == ["moli", "fortress"]
+    assert names.count("moli") == 1
+    assert names.count("camoufox") <= 1
+    calls.clear()
+    with pytest.raises(AllEnginesFailed):
+        await scrape(URL, ScrapeOptions(engines=("requests",)))
+    assert [name for name, *_ in calls] == ["requests"]
+
+
+async def test_extra_browser_from_env_file(ladder, monkeypatch, tmp_path):
+    _, replies, _ = ladder
+    path = tmp_path / "env"
+    path.write_text("SCRAPEFOLD_EXTRA_ENGINES=clearcote\n")
+    path.chmod(0o600)
+    monkeypatch.setenv("SCRAPEFOLD_ENV_FILE", str(path))
+    monkeypatch.setenv("SCRAPEFOLD_EXTRA_ENGINES", "")
+    monkeypatch.delenv("SCRAPEFOLD_EXTRA_ENGINES")
+    replies["clearcote"] = 200
+    assert (await scrape(URL)).engine == "clearcote"

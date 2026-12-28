@@ -1,6 +1,6 @@
 """Shared plumbing for engines that drive a local browser binary via subprocess.
 
-Used by ``lightpanda`` and ``obscura``. Both ship as standalone binaries (no
+Used by ``lightpanda``, ``moli`` and ``obscura``. They ship as standalone binaries (no
 Python SDK), so "SDK missing" here means "binary not on PATH" and is reported
 through ``is_available()`` rather than an ImportError.
 """
@@ -35,9 +35,12 @@ async def run_cli(
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout_s)
-    except TimeoutError:
-        proc.kill()
-        await proc.wait()
+    except (TimeoutError, asyncio.CancelledError) as exc:
+        if proc.returncode is None:
+            proc.kill()
+        await proc.communicate()
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         raise TimeoutError(f"{os.path.basename(argv[0])} exceeded {timeout_s}s") from None
     if proc.returncode != 0:
         tail = err.decode(errors="replace").strip()[-500:]

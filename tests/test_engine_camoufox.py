@@ -53,7 +53,8 @@ def _make_page(
 ) -> MagicMock:
     page = MagicMock()
     page.set_extra_http_headers = AsyncMock()
-    page.goto = AsyncMock()
+    page.url = _TEST_URL
+    page.goto = AsyncMock(return_value=None)
     page.wait_for_timeout = AsyncMock()
     page.wait_for_selector = AsyncMock()
     page.content = AsyncMock(return_value=html)

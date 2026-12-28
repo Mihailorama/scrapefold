@@ -36,7 +36,7 @@ engines only. Run one comparison at a time.
 ```sh
 umask 077
 mkdir -p .work
-python -m pip install -e ./packages/enrichfold -e '.[impersonate]'
+python -m pip install -e '.[impersonate]'
 python scripts/bench_antibot.py compare --engines requests,impersonate --limit 5 --runs 3 --seed 96 --workers 4 --out .work/smoke4.jsonl
 python scripts/bench_antibot.py summary .work/smoke4.jsonl --out .work/smoke4
 python scripts/bench_antibot.py estimate .work/smoke4.jsonl

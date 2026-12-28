@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
+
 ## [0.21.0] - 2026-12-28
 
 One package again: `pip install scrapefold` contains both `scrapefold` and `enrichfold`, with all four commands and one version. The separate `enrichfold` distribution on PyPI stops at 0.15.1 (SCRAPEFOLD-67).

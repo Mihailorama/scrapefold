@@ -46,10 +46,11 @@ from scrapefold.engines.base import (
     RobotsUnavailable,
     ScrapeEngine,
 )
-from scrapefold.envfile import ensure_env_loaded
+from scrapefold.envfile import ensure_env_loaded, extra_engines
 from scrapefold.ladders import (
     _COPIES,
     _GENERAL_LADDER,
+    FREE_BROWSERS,
     AllEnginesFailed,
     BudgetMode,
     Policy,
@@ -63,6 +64,7 @@ from scrapefold.ladders import (
     general_steps,
     get_default_policy,
     get_ladder,
+    with_extra_browsers,
 )
 from scrapefold.options import ScrapeOptions
 from scrapefold.pool import EnginePool, _BatchPool
@@ -76,15 +78,8 @@ _LOCAL = frozenset(
     {
         "requests",
         "impersonate",
-        "lightpanda",
-        "obscura",
+        *FREE_BROWSERS,
         "scrapling_fast",
-        "scrapling_stealth",
-        "cloakbrowser",
-        "camoufox",
-        "pydoll",
-        "crawl4ai",
-        "selenium",
         "pixelrag",
         "telegram",
         "linkedin_public",
@@ -989,13 +984,15 @@ async def _walk_inner(
     max_cost_usd = float(opts.extra.get("max_cost_usd", _DEFAULT_MAX_COST_USD))
 
     general = ladder is _GENERAL_LADDER
+    extras = extra_engines()
+    ladder = with_extra_browsers(ladder, extras)
     ladder_steps = list(ladder)
     if general:
         ladder_steps = ladder_steps[:2]
         if opts.mode == "copy_first":
             ladder_steps = list(general_steps("copy_first", "other", False)[:2]) + ladder_steps
     elif site_class.endswith("_protected"):
-        ladder_steps = [ladder[0], *general_steps(opts.mode, "blocked", opts.allow_archive)]
+        ladder_steps = [ladder[0], *general_steps(opts.mode, "blocked", opts.allow_archive, extras)]
     if opts.polite and flatten_ladder(tuple(ladder_steps))[:1] != ("requests",):
         ladder_steps.insert(0, SequentialStep(engine="requests", max_timeout_s=8))
     step_index = 0
@@ -1125,12 +1122,12 @@ async def _walk_inner(
                 policy = _resolve_policy(opts, site_class)
                 if not general or new_class == "geofenced":
                     general = False
-                    ladder_steps = list(get_ladder(site_class))
+                    ladder_steps = list(with_extra_browsers(get_ladder(site_class), extras))
                     step_index = 0
                     break
             if general and engine_name == "impersonate":
                 reason = "blocked" if site_class.endswith("_protected") else route.category
-                ladder_steps.extend(general_steps(opts.mode, reason, opts.allow_archive))
+                ladder_steps.extend(general_steps(opts.mode, reason, opts.allow_archive, extras))
 
     raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 

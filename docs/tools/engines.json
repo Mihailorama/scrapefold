@@ -67,6 +67,16 @@
         "screenshot"
       ]
     },
+    "clearcote": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
+      ]
+    },
     "cloakbrowser": {
       "requires_api_key": false,
       "env": [],
@@ -144,6 +154,16 @@
       "capabilities": [
         "js_rendering",
         "stealth"
+      ]
+    },
+    "fortress": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
       ]
     },
     "impersonate": {
@@ -237,6 +257,14 @@
         "stealth",
         "screenshot",
         "output_native_markdown"
+      ]
+    },
+    "moli": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering"
       ]
     },
     "nimble": {
@@ -398,6 +426,16 @@
       "capabilities": [
         "js_rendering",
         "output_native_markdown"
+      ]
+    },
+    "shardbrowser": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "js_rendering",
+        "stealth",
+        "screenshot"
       ]
     },
     "socialcrawl": {

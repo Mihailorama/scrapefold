@@ -140,6 +140,18 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
     "camoufox": lambda: (
         __import__("scrapefold.engines.camoufox", fromlist=["CamoufoxEngine"]).CamoufoxEngine
     ),
+    "clearcote": lambda: (
+        __import__("scrapefold.engines.clearcote", fromlist=["ClearcoteEngine"]).ClearcoteEngine
+    ),
+    "shardbrowser": lambda: (
+        __import__(
+            "scrapefold.engines.shardbrowser", fromlist=["ShardBrowserEngine"]
+        ).ShardBrowserEngine
+    ),
+    "moli": lambda: __import__("scrapefold.engines.moli", fromlist=["MoliEngine"]).MoliEngine,
+    "fortress": lambda: (
+        __import__("scrapefold.engines.fortress", fromlist=["FortressEngine"]).FortressEngine
+    ),
     "cloakbrowser": lambda: (
         __import__(
             "scrapefold.engines.cloakbrowser", fromlist=["CloakBrowserEngine"]
