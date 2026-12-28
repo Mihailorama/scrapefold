@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "changedetection.io-scrapefold-fetcher"
+version = "0.1.0"
+description = "Use Scrapefold to fetch HTML for changedetection.io watches"
+requires-python = ">=3.11"
+license = "MIT"
+
+[project.optional-dependencies]
+scrapefold = ["scrapefold[impersonate]>=0.20.1,<0.21"]
+
+[project.entry-points.changedetectionio]
+cdio_scrapefold = "cdio_scrapefold"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cdio_scrapefold"]
