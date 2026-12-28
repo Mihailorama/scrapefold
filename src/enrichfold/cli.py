@@ -34,7 +34,7 @@ keys: environment variables, then ~/.config/scrapefold/env, then ~/.config/enric
 
 
 def _version() -> str:
-    return version("enrichfold")
+    return version("scrapefold")
 
 
 def _search(args: argparse.Namespace) -> int:
@@ -156,7 +156,7 @@ def _doctor(args: argparse.Namespace) -> int:
         line = f"Env file: {env.path} ({env.state}"
         line += f", {len(env.keys)} keys)" if env.state == "loaded" else ")"
         print(line + (f": {env.reason}" if env.reason else ""))
-        missing = 'missing, run: pip install "enrichfold[mcp]"'
+        missing = 'missing, run: pip install "scrapefold[mcp]"'
         print(f"MCP extra: {'installed' if has_mcp else missing}")
         print(f"Engines ready: {', '.join(report['engines_ready']) or 'none'}")
         print(f"Engines without key: {', '.join(report['engines_without_key']) or 'none'}")

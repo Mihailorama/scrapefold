@@ -41,7 +41,7 @@ def test_main_exits_with_install_hint_when_mcp_missing(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:
         mcp_server.main()
     assert exc.value.code == 2
-    assert 'pip install "enrichfold[mcp]"' in capsys.readouterr().err
+    assert 'pip install "scrapefold[mcp]"' in capsys.readouterr().err
 
 
 async def test_search_tool_returns_fused_results(monkeypatch):

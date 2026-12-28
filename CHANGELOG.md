@@ -8,7 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [0.21.0] - 2026-12-28
 
-Requires Enrichfold 0.15.2, released the same day with the SproutsData, Monid, Reddit, ad report and company card lookups below.
+One package again: `pip install scrapefold` contains both `scrapefold` and `enrichfold`, with all four commands and one version. The separate `enrichfold` distribution on PyPI stops at 0.15.1 (SCRAPEFOLD-67).
+
+If you installed `enrichfold` yourself, remove it before upgrading: `pip uninstall enrichfold` or `uv tool uninstall enrichfold`. When Scrapefold 0.20.1 brought it in, upgrading replaces its files. Uninstalling the leftover `enrichfold` entry afterwards deletes them, so then run `pip install --force-reinstall --no-deps scrapefold`.
 
 ### Added
 
@@ -36,7 +38,7 @@ Requires Enrichfold 0.15.2, released the same day with the SproutsData, Monid, R
 
 - Allow explicitly named readers after polite Requests, expose structured router attempts alongside failure strings and support per-call keyless Jina with `extra={"jina_keyless": True}` (SCRAPEFOLD-87).
 
-Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1 picks them up with `pip install -U enrichfold` (SCRAPEFOLD-67).
+Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. They are part of this package now (SCRAPEFOLD-67).
 
 ### Added
 

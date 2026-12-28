@@ -3,7 +3,7 @@
 Exposes multi-engine web search and answer engines to MCP clients (Claude Code,
 Codex, Cursor, VS Code, ...). Requires the ``mcp`` extra::
 
-    pip install "enrichfold[mcp]"
+    pip install "scrapefold[mcp]"
 
 Register it with ``enrichfold install claude`` (or codex, cursor, vscode,
 generic). Provider keys are read from the server's environment or from
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:  # pragma: no cover
     from mcp.server.mcpserver import MCPServer
 
-_INSTALL_HINT = 'enrichfold-mcp requires the "mcp" extra:\n\n    pip install "enrichfold[mcp]"\n'
+_INSTALL_HINT = 'enrichfold-mcp requires the "mcp" extra:\n\n    pip install "scrapefold[mcp]"\n'
 
 _INSTRUCTIONS = (
     "Enrichfold searches the web across many engines at once and keeps the source "

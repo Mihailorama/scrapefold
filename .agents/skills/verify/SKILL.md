@@ -15,11 +15,10 @@ call per changed engine at most. Standard: shipitfold `standards/verify/README.m
 ## 1. Build
 
 The devserver CPU is shared. Lint, type-check and test only the changed files, under `nice -n 10`. The full suite
-runs in CI. Work in a worktree with its own venv. When the root project pins an enrichfold version that is not on
-PyPI yet, `uv run` cannot resolve it, so install the way CI does:
+runs in CI. Work in a worktree with its own venv. Install the way CI does:
 
 ```bash
-uv venv ../verify-venv && VIRTUAL_ENV=../verify-venv uv pip install -e ./packages/enrichfold -e ".[firecrawl,impersonate,test,mcp]"
+uv venv ../verify-venv && VIRTUAL_ENV=../verify-venv uv pip install -e ".[firecrawl,impersonate,test,mcp]"
 export PATH=$PWD/../verify-venv/bin:$PATH
 nice -n 10 ruff check <changed .py files>
 nice -n 10 mypy <changed src files>
