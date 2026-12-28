@@ -115,7 +115,7 @@ def apply_plan(plan: InstallPlan, *, print_only: bool = False) -> str:
     if plan.kind == "print":
         return (
             "Add this to your client's MCP settings "
-            f"(requires: pip install 'enrichfold[mcp]'):\n\n{config_json}\n"
+            f"(requires: pip install 'scrapefold[mcp]'):\n\n{config_json}\n"
         )
 
     if plan.kind == "run":

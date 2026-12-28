@@ -17,7 +17,7 @@ This file mirrors [CLAUDE.md](CLAUDE.md) — pointers, not content. Read the doc
 ## Run / test / lint
 
 ```bash
-python -m pip install -e ./packages/enrichfold -e ".[test]"
+python -m pip install -e ".[test]"
 ./scripts/check.sh                              # lint + type-check + offline tests
 pytest -m "not paid and not network"            # default suite
 ```

@@ -34,7 +34,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "enrichfold>=0.15.2,<0.16",
     "httpx>=0.27",
     "tldextract>=5.3",
     "urlextract>=1.8",
@@ -107,9 +106,11 @@ Changelog     = "https://github.com/mihailorama/scrapefold/blob/main/CHANGELOG.m
 [project.scripts]
 scrapefold     = "scrapefold.cli:main"
 scrapefold-mcp = "scrapefold.mcp_server:main"
+enrichfold     = "enrichfold.cli:main"
+enrichfold-mcp = "enrichfold.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/scrapefold"]
+packages = ["src/scrapefold", "src/enrichfold"]
 
 [tool.hatch.build.targets.sdist]
 # Agent skill folders hold symlinks outside the repo; they break sdist extraction.

@@ -6,6 +6,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-28
+
+One package again: `pip install scrapefold` contains both `scrapefold` and `enrichfold`, with all four commands and one version. The separate `enrichfold` distribution on PyPI stops at 0.15.1 (SCRAPEFOLD-67).
+
+If you installed `enrichfold` yourself, remove it before upgrading: `pip uninstall enrichfold` or `uv tool uninstall enrichfold`. When Scrapefold 0.20.1 brought it in, upgrading replaces its files. Uninstalling the leftover `enrichfold` entry afterwards deletes them, so then run `pip install --force-reinstall --no-deps scrapefold`.
+
 ### Added
 
 - Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
@@ -32,7 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - Allow explicitly named readers after polite Requests, expose structured router attempts alongside failure strings and support per-call keyless Jina with `extra={"jina_keyless": True}` (SCRAPEFOLD-87).
 
-Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1 picks them up with `pip install -U enrichfold` (SCRAPEFOLD-67).
+Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. They are part of this package now (SCRAPEFOLD-67).
 
 ### Added
 
@@ -1147,7 +1153,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/mihailorama/scrapefold/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/mihailorama/scrapefold/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/mihailorama/scrapefold/compare/v0.18.2...v0.19.0

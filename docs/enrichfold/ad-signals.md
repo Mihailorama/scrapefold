@@ -1,6 +1,6 @@
 # Ad signals and Russian company cards
 
-Enrichfold 0.15.2 adds these providers (SCRAPEFOLD-72). Search a domain or
+Scrapefold 0.21.0 adds these providers (SCRAPEFOLD-72). Search a domain or
 keyword, inspect the creative, and resolve the advertiser only when its legal
 marking identifies it. A domain alone cannot establish the advertiser's INN.
 
