@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
+
 ## [0.21.0] - 2026-12-28
 
 One package again: `pip install scrapefold` contains both `scrapefold` and `enrichfold`, with all four commands and one version. The separate `enrichfold` distribution on PyPI stops at 0.15.1 (SCRAPEFOLD-67).
@@ -13,8 +17,6 @@ One package again: `pip install scrapefold` contains both `scrapefold` and `enri
 If you installed `enrichfold` yourself, remove it before upgrading: `pip uninstall enrichfold` or `uv tool uninstall enrichfold`. When Scrapefold 0.20.1 brought it in, upgrading replaces its files. Uninstalling the leftover `enrichfold` entry afterwards deletes them, so then run `pip install --force-reinstall --no-deps scrapefold`.
 
 ### Added
-
-- Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
 
 - Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
 
