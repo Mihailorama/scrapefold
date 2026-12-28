@@ -24,6 +24,41 @@ URLS = {
 }
 
 
+# ENRICHFOLD-38. Search engines do not declare free tiers. Use the keyless
+# search fallback unless the visitor explicitly allows paid calls.
+PAID_SEARCH = {
+    "static_general": "exa",
+    "geofenced": "serpapi_yandex",
+    "reddit": "reddit",
+    "telegram": "google",
+    "amazon_product": "google",
+    "classifieds": "serpapi_yandex",
+}
+
+
+def shortlist(route: str, budget: str, ladders: dict, fetch: dict) -> dict:
+    eligible = [
+        name
+        for step in ladders[route]
+        for name in step
+        if budget == "paid"
+        or (budget == "tier" and fetch[name]["free_tier"])
+        or (budget == "keyless" and not fetch[name]["requires_api_key"])
+    ]
+    # Keep ladder order and reserve a place for a different access option
+    # when the first two engines both require keys or both run without one.
+    selected = eligible[:3]
+    if len(selected) == 3 and len({fetch[n]["requires_api_key"] for n in selected}) == 1:
+        for name in eligible[3:]:
+            if fetch[name]["requires_api_key"] != fetch[selected[0]]["requires_api_key"]:
+                selected[-1] = name
+                break
+    return {
+        "search": PAID_SEARCH[route] if budget == "paid" else "duckduckgo",
+        "fetch": selected,
+    }
+
+
 def key_names(engine: type) -> list[str]:
     # Read source only. Never instantiate engines or put environment values in the site.
     if key := getattr(engine, "API_KEY_ENV", None):
@@ -75,12 +110,18 @@ def catalog() -> dict:
     for name in list_search_engine_names():
         provider = get_search_engine(name)
         search[name] = {"requires_api_key": provider.REQUIRES_API_KEY, "env": key_names(provider)}
+    ladders = {name: [list(step_engines(s)) for s in steps] for name, steps in LADDERS.items()}
     return {
         "fetch": fetch,
         "search": search,
         "examples": {task: {"url": url, "route": classify_url(url)} for task, url in URLS.items()},
-        "ladders": {
-            name: [list(step_engines(s)) for s in steps] for name, steps in LADDERS.items()
+        "ladders": ladders,
+        "picks": {
+            route: {
+                budget: shortlist(route, budget, ladders, fetch)
+                for budget in ("keyless", "tier", "paid")
+            }
+            for route in PAID_SEARCH
         },
         "google": list(GOOGLE_ORDER),
         "monitor": get_engine("firecrawl").NAME,

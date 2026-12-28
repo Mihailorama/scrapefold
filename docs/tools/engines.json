@@ -1389,6 +1389,164 @@
       ]
     ]
   },
+  "picks": {
+    "static_general": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "lightpanda"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "firecrawl"
+        ]
+      },
+      "paid": {
+        "search": "exa",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "firecrawl"
+        ]
+      }
+    },
+    "geofenced": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "scrapling_stealth"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "brightdata_unlocker_sync"
+        ]
+      },
+      "paid": {
+        "search": "serpapi_yandex",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "oxylabs"
+        ]
+      }
+    },
+    "reddit": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "requests",
+          "impersonate",
+          "lightpanda"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "lurkapi",
+          "scrapecreators",
+          "requests"
+        ]
+      },
+      "paid": {
+        "search": "reddit",
+        "fetch": [
+          "lurkapi",
+          "scrapecreators",
+          "requests"
+        ]
+      }
+    },
+    "telegram": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "telegram",
+          "requests",
+          "impersonate"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "telegram",
+          "tgstat",
+          "telemetr"
+        ]
+      },
+      "paid": {
+        "search": "google",
+        "fetch": [
+          "telegram",
+          "tgstat",
+          "telemetr"
+        ]
+      }
+    },
+    "amazon_product": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "impersonate",
+          "lightpanda",
+          "obscura"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "scrapingdog_dedicated",
+          "impersonate",
+          "lightpanda"
+        ]
+      },
+      "paid": {
+        "search": "google",
+        "fetch": [
+          "scrapingdog_dedicated",
+          "impersonate",
+          "lightpanda"
+        ]
+      }
+    },
+    "classifieds": {
+      "keyless": {
+        "search": "duckduckgo",
+        "fetch": [
+          "impersonate",
+          "scrapling_stealth",
+          "camoufox"
+        ]
+      },
+      "tier": {
+        "search": "duckduckgo",
+        "fetch": [
+          "impersonate",
+          "scrapling_stealth",
+          "brightdata_unlocker_sync"
+        ]
+      },
+      "paid": {
+        "search": "serpapi_yandex",
+        "fetch": [
+          "impersonate",
+          "scrapling_stealth",
+          "oxylabs"
+        ]
+      }
+    }
+  },
   "google": [
     "serper",
     "scrapingdog",
