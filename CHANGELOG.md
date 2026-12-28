@@ -96,7 +96,7 @@ Enrichfold 0.15.1 (2026-12-19) ships both `ask` changes below. Scrapefold 0.20.1
   the free part of the Amazon ladders, and races in the Reddit step. New `impersonate` extra,
   also pulled by `mcp`. `opts.extra["impersonate_fallbacks"] = False` skips the preview
   retries. Approach from Belluxx/sharp-search (MIT) (SCRAPEFOLD-17).
-- `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems, same corpus and pass
+- `scripts/bench_antibot.py`: 61 pages in 10 protection groups, same corpus and pass
   rule as sharp-search, reports pass rate, median fetch time and peak memory (SCRAPEFOLD-17).
 - `flowda` engine (Flowda extract API, `FLOWDA_API_KEY`): live Markdown, `stealth` turns on
   the vendor's escalation. Passed 37 of the 61 bench pages alone, 17 of them missed by the free

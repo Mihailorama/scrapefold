@@ -1,6 +1,8 @@
 # Anti-bot bench results
 
-The bench is `scripts/bench_antibot.py`: 61 pages behind 11 bot-detection systems. A page
+See the [benchmark method](benchmark-method.md) for the separate head-to-head protocol.
+
+The bench is `scripts/bench_antibot.py`: 61 pages in 10 protection groups. A page
 passes only if its text contains a phrase from the real page, which a block page lacks. Sites
 also judge the IP address, so scores move between networks and runs.
 
