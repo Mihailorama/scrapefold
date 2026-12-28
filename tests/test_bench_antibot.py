@@ -1,6 +1,8 @@
 import argparse
+import asyncio
 import importlib.util
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -37,7 +39,7 @@ def test_scoring_and_provider_limit():
 def test_resume_and_summary(tmp_path, monkeypatch):
     calls = []
 
-    def fetch(engine, url, phrase):
+    async def fetch(engine, url, phrase):
         calls.append((engine, url))
         reason = (
             "provider_rate_limit"
@@ -53,7 +55,7 @@ def test_resume_and_summary(tmp_path, monkeypatch):
     monkeypatch.setattr(bench.get_engine("firecrawl"), "is_available", lambda self: True)
     raw = tmp_path / "data.jsonl"
     args = argparse.Namespace(
-        out=raw, private=None, seed=5, runs=3, limit=2, engines="requests,firecrawl"
+        workers=4, out=raw, private=None, seed=5, runs=3, limit=2, engines="requests,firecrawl"
     )
     with pytest.raises(ValueError, match="at least three"):
         bench.compare(argparse.Namespace(**(vars(args) | {"runs": 2})))
@@ -66,9 +68,13 @@ def test_resume_and_summary(tmp_path, monkeypatch):
     bench.compare(args)
     assert len(calls) == 7
     config, rows = bench.read_experiment(raw)
-    assert [r["engine"] for r in rows] == [
-        json.loads(line)["engine"] for line in complete.splitlines()
-    ]
+    expected = list(bench.schedule(config["engines"], 2, 3, 5))
+    assert [
+        (r["run"], r["page"], r["engine"]) for r in sorted(rows, key=lambda r: r["position"])
+    ] == expected
+    assert raw.read_bytes().startswith(b"".join(complete.splitlines(keepends=True)[:5]))
+    with pytest.raises(ValueError, match="different experiment"):
+        bench.compare(argparse.Namespace(**(vars(args) | {"workers": 1})))
     stats = bench.summarize(config, rows)
     good, bad = stats["engines"]
     assert good["pages"] == good["opened"] == good["unique_pages"] == 1
@@ -96,10 +102,10 @@ def test_private_report_never_includes_host_or_small_cells(tmp_path: Path, monke
     raw = tmp_path / "data.jsonl"
     prefix = tmp_path / "public"
     args = argparse.Namespace(
-        out=raw, private=sites, seed=1, runs=3, limit=None, engines="requests"
+        workers=4, out=raw, private=sites, seed=1, runs=3, limit=None, engines="requests"
     )
 
-    def fetch(engine, url, phrase):
+    async def fetch(engine, url, phrase):
         assert phrase is None
         return dict(
             reason=None, seconds=1, wall_s=1, peak_mb=10, cost_usd=0, text="canary text", url=url
@@ -146,3 +152,56 @@ def test_ladder_stats():
     assert result["failures"] == {"blocked": 1}
     assert result["attempt_kinds"] == {"error": 1, "success": 1, "suspicious": 1}
     assert result["median_winner_ms"] == 120 and result["reported_winner_usd"] == 0
+
+
+def test_seeded_starts_and_resource_limits(tmp_path, monkeypatch):
+    engines = ["requests", "scrapling_fast", "selenium", "camoufox"]
+    urls = [
+        f"https://{host}/"
+        for host in (
+            "a.example.org",
+            "b.example.org",
+            "one.net",
+            "two.net",
+            "three.net",
+            "four.net",
+        )
+    ]
+    starts = []
+    active = set()
+    counts = Counter()
+    peaks = Counter()
+
+    async def fetch(engine, url, phrase):
+        site = "example.org" if "example.org" in url else url
+        assert site not in active
+        active.add(site)
+        browser = engine in {"selenium", "camoufox"}
+        counts[browser] += 1
+        peaks[browser] = max(peaks[browser], counts[browser])
+        starts.append((url, engine))
+        await asyncio.sleep(0)
+        counts[browser] -= 1
+        active.remove(site)
+        return dict(reason=None, seconds=1, wall_s=1, peak_mb=10, cost_usd=0)
+
+    monkeypatch.setattr(bench, "isolated", fetch)
+    monkeypatch.setattr(bench, "versions", lambda e: {})
+    for engine in engines:
+        monkeypatch.setattr(bench.get_engine(engine), "is_available", lambda self: True)
+    sites = tmp_path / "urls"
+    sites.write_text("\n".join(urls))
+    args = argparse.Namespace(
+        out=tmp_path / "data.jsonl",
+        private=sites,
+        seed=96,
+        runs=3,
+        workers=2,
+        limit=None,
+        engines=",".join(engines),
+    )
+    bench.compare(args)
+    assert peaks == {False: 2, True: 1}
+    assert starts == [(urls[p - 1], e) for _, p, e in bench.schedule(engines, len(urls), 3, 96)]
+    with pytest.raises(ValueError, match="positive"):
+        bench.compare(argparse.Namespace(**(vars(args) | {"workers": 0})))

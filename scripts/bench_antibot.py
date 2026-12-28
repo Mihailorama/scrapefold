@@ -19,14 +19,15 @@ import re
 import resource
 import signal
 import statistics
-import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from contextlib import suppress
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import urlsplit
 
 from scrapefold import ScrapeOptions, ScrapeResult, __version__, scrape
@@ -252,32 +253,36 @@ async def measure(engine: str, url: str, phrase: str | None) -> dict:
     }
 
 
-def isolated(engine: str, url: str, phrase: str | None) -> dict:
+async def isolated(engine: str, url: str, phrase: str | None) -> dict:
     # Each worker gets its own RSS high-water mark. Keep URLs out of argv and logs.
     start = time.monotonic()
-    with subprocess.Popen(
-        [sys.executable, __file__, "_worker"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        __file__,
+        "_worker",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
         start_new_session=True,
-    ) as proc:
-        try:
-            output, _ = proc.communicate(json.dumps([engine, url, phrase]).encode(), TIMEOUT_S + 10)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            return {
-                "seconds": TIMEOUT_S,
-                "wall_s": round(time.monotonic() - start, 4),
-                "reason": "worker_timeout",
-                "cost_usd": price(engine),
-                "peak_mb": None,
-            }
-        except BaseException:
-            os.killpg(proc.pid, signal.SIGKILL)
-            raise
-        if proc.returncode:
-            raise RuntimeError(f"{engine} worker exited {proc.returncode}, resume after fixing it")
+    )
+    try:
+        async with asyncio.timeout(TIMEOUT_S + 10):
+            output, _ = await proc.communicate(json.dumps([engine, url, phrase]).encode())
+    except TimeoutError:
+        return {
+            "seconds": TIMEOUT_S,
+            "wall_s": round(time.monotonic() - start, 4),
+            "reason": "worker_timeout",
+            "cost_usd": price(engine),
+            "peak_mb": None,
+        }
+    finally:
+        if proc.returncode is None:
+            with suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            await proc.wait()
+    if proc.returncode:
+        raise RuntimeError(f"{engine} worker exited {proc.returncode}, resume after fixing it")
     return json.loads(output.splitlines()[-1]) | {"wall_s": round(time.monotonic() - start, 4)}
 
 
@@ -305,6 +310,79 @@ def allowed(engine: str, url: str) -> bool:
     )
 
 
+def local_browser(engine: str) -> bool:
+    return engine in _LOCAL and get_engine(engine).CAPABILITIES.js_rendering
+
+
+def schedule(
+    engines: list[str], pages: int, runs: int, seed: int
+) -> Iterable[tuple[int, int, str]]:
+    rng = random.Random(seed)
+    for run in range(1, runs + 1):
+        # Visit every page once before starting its next engine.
+        orders = [rng.sample(engines, len(engines)) for _ in range(pages)]
+        for wave in zip(*orders, strict=True):
+            for page, engine in enumerate(wave, 1):
+                yield run, page, engine
+
+
+def append_result(out: BinaryIO, row: dict, data: dict) -> None:
+    reason = data["reason"]
+    outcome = (
+        "not_comparable"
+        if reason in {"policy", "provider_rate_limit"}
+        else "failed"
+        if reason
+        else "opened"
+    )
+    out.write((json.dumps(dict(row, outcome=outcome, **data)) + "\n").encode())
+    out.flush()
+
+
+async def dispatch(config: dict, pages: list, finished: set, out: BinaryIO) -> None:
+    pending: dict[asyncio.Task, dict] = {}
+    sites: dict[str, int] = {}
+    browsers = {e for e in config["engines"] if local_browser(e)}
+
+    async def collect() -> None:
+        done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            append_result(out, pending.pop(task), task.result())
+
+    jobs = schedule(config["engines"], len(pages), config["runs"], config["seed"])
+    for position, (run, page, engine) in enumerate(jobs, 1):
+        system, url, phrase = pages[page - 1]
+        site = sites.setdefault(_domain(urlsplit(url).hostname or ""), len(sites) + 1)
+        if (run, page, engine) in finished:
+            continue
+        browser = engine in browsers
+        capacity = 1 if browser else config["workers"]
+        # Never let a later job overtake the next seeded start.
+        while (
+            any(r["site"] == site for r in pending.values())
+            or sum((r["engine"] in browsers) == browser for r in pending.values()) >= capacity
+        ):
+            await collect()
+        row = dict(
+            config=config,
+            position=position,
+            run=run,
+            page=page,
+            site=site,
+            system=system,
+            engine=engine,
+            date=datetime.now(UTC).isoformat(),
+        )
+        if allowed(engine, url):
+            pending[asyncio.create_task(isolated(engine, url, phrase))] = row
+        else:
+            append_result(
+                out, row, dict(reason="policy", seconds=None, wall_s=0, peak_mb=None, cost_usd=0)
+            )
+    while pending:
+        await collect()
+
+
 def compare(args: argparse.Namespace) -> None:
     engines = [resolve_alias(e.strip()) for e in args.engines.split(",")]
     if (
@@ -313,6 +391,8 @@ def compare(args: argparse.Namespace) -> None:
         or (args.limit is not None and args.limit < 1)
     ):
         raise ValueError("use distinct engines, at least three runs and a positive limit")
+    if args.workers < 1:
+        raise ValueError("workers must be positive")
     pages = (private_pages(args.private) if args.private else PUBLIC)[: args.limit]
     if not pages:
         raise ValueError("empty corpus")
@@ -322,6 +402,7 @@ def compare(args: argparse.Namespace) -> None:
     config = {
         "engines": engines,
         "runs": args.runs,
+        "workers": args.workers,
         "seed": args.seed,
         "pages": len(pages),
         "private": bool(args.private),
@@ -329,8 +410,6 @@ def compare(args: argparse.Namespace) -> None:
         "corpus": hashlib.sha256(json.dumps(pages).encode()).hexdigest(),
         "versions": {e: versions(e) for e in engines},
     }
-    rng = random.Random(args.seed)
-    sites: dict[str, int] = {}
     finished: set[tuple[int, int, str]] = set()
     with args.out.open("a+b") as out:
         fcntl.flock(out, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -349,44 +428,7 @@ def compare(args: argparse.Namespace) -> None:
             if key in finished:
                 raise ValueError("duplicate experiment row")
             finished.add(key)
-        for run in range(1, args.runs + 1):
-            for page, (system, url, phrase) in enumerate(pages, 1):
-                site = sites.setdefault(_domain(urlsplit(url).hostname or ""), len(sites) + 1)
-                for engine in rng.sample(engines, len(engines)):
-                    if (run, page, engine) in finished:
-                        continue
-                    started = datetime.now(UTC).isoformat()
-                    if allowed(engine, url):
-                        data = isolated(engine, url, phrase)
-                    else:
-                        data = {
-                            "reason": "policy",
-                            "seconds": None,
-                            "wall_s": 0,
-                            "peak_mb": None,
-                            "cost_usd": 0,
-                        }
-                    reason = data["reason"]
-                    outcome = (
-                        "not_comparable"
-                        if reason in {"policy", "provider_rate_limit"}
-                        else "failed"
-                        if reason
-                        else "opened"
-                    )
-                    row = dict(
-                        config=config,
-                        run=run,
-                        page=page,
-                        site=site,
-                        system=system,
-                        engine=engine,
-                        date=started,
-                        outcome=outcome,
-                        **data,
-                    )
-                    out.write((json.dumps(row) + "\n").encode())
-                    out.flush()
+        asyncio.run(dispatch(config, pages, finished, out))
 
 
 def read_experiment(path: Path) -> tuple[dict, list[dict]]:
@@ -641,6 +683,7 @@ def main() -> None:
     bench.add_argument("--out", type=Path, required=True)
     bench.add_argument("--runs", type=int, default=3)
     bench.add_argument("--seed", type=int, default=96)
+    bench.add_argument("--workers", type=int, default=4, help="parallel non-browser attempts")
     bench.add_argument("--limit", type=int)
     bench.add_argument("--private", type=Path)
     summary = commands.add_parser("summary")
