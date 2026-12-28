@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
+- Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
 
 ### Added
 
