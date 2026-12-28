@@ -82,7 +82,12 @@ def test_resume_and_summary(tmp_path, monkeypatch):
     assert good["ci95_low_pct"] == 34.24 and good["ci95_high_pct"] == 100
     assert stats["not_comparable"] == [dict(engine="firecrawl", provider_rate_limit_pages=1)]
     rates = {(r["engine"], r["corpus"]): r for r in bench.estimate(raw)}
-    assert rates["requests", "private"]["hours"] == 0.8333
+    assert rates["requests", "private"]["hours"] == 0.2083
+    public, private = bench.estimate(raw, "requests,firecrawl,flowda")
+    assert public["calls"] == 543 and public["usd"] == 0.36
+    assert private["hours"] == 0.625 and private["unmeasured"] == ["flowda"]
+    assert private["workers"] == 4 and private["usd"] == 6
+    assert bench.estimate(raw, "requests,selenium")[0]["hours"] is None
     assert rates["firecrawl", "public"]["calls"] == 180
     assert rates["firecrawl", "public"]["usd"] == 0.18
     assert rates["nimble", "private"]["usd"] is None
@@ -246,3 +251,11 @@ def test_throttling_precedes_pairing_and_policy_never_disqualifies():
     assert "not_comparable" not in stats
     assert stats["coverage"] == [dict(dropped_pages=9)]
     assert stats["engines"][1]["provider_rate_limits"] == 3
+
+
+def test_projected_hours_respects_browser_and_site_limits():
+    config = dict(workers=4, runs=3, seed=1)
+    times = dict(selenium=3600, camoufox=3600, requests=3600)
+    assert bench.projected_hours(config, ["selenium", "camoufox"], [1, 2], set(), times) == 12
+    assert bench.projected_hours(config, ["requests"], [1, 1, 1, 1], set(), times) == 12
+    assert bench.projected_hours(config, ["requests"], [1, 2, 3, 4], set(), times) == 3

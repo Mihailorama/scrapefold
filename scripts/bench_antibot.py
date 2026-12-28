@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import fcntl
 import hashlib
+import heapq
 import json
 import math
 import os
@@ -637,26 +638,85 @@ def ladder_stats(lines: Iterable[str]) -> dict:
     )
 
 
-def estimate(path: Path) -> list[dict]:
+def projected_hours(
+    config: dict, engines: list[str], sites: list, skips: set, times: dict
+) -> float:
+    # Replay the dispatch constraints with a clock for each worker and site.
+    lanes = {False: [0.0] * config.get("workers", 1), True: [0.0]}
+    browsers = {e for e in engines if local_browser(e)}
+    available: dict = defaultdict(float)
+    start = 0.0
+    for _, page, engine in schedule(engines, len(sites), config["runs"], config["seed"]):
+        site = sites[page - 1]
+        lane = lanes[engine in browsers]
+        start = max(start, available[site], lane[0])
+        if (engine, page) not in skips:
+            available[site] = start + times[engine]
+            heapq.heapreplace(lane, available[site])
+    return round(max(available.values()) / 3600, 4)
+
+
+def estimate(path: Path, selection: str | None = None) -> list[dict]:
     config, rows = read_experiment(path)
     if config["private"]:
         raise ValueError("use a public calibration run")
+    samples: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if row["seconds"] is not None:
+            samples[row["engine"]].append(row["wall_s"])
+    means = {e: statistics.mean(ts) for e, ts in samples.items()}
+    groups = [[e] for e in list_engine_names()]
+    if selection is not None:
+        engines = [resolve_alias(e.strip()) for e in selection.split(",")]
+        if len(set(engines)) != len(engines) or not set(engines) <= set(list_engine_names()):
+            raise ValueError("select distinct registered engines")
+        groups = [engines]
+    public = [_domain(urlsplit(url).hostname or "") for _, url, _ in PUBLIC]
     results = []
-    for engine in list_engine_names():
-        measured = [r["wall_s"] for r in rows if r["engine"] == engine and r["seconds"] is not None]
-        unit = price(engine)
-        for corpus, size in (
-            ("public", sum(allowed(engine, url) for _, url, _ in PUBLIC)),
-            ("private", 1000),
-        ):
-            calls = config["runs"] * size
+    for group in groups:
+        times = means.copy()
+        missing = [e for e in group if e not in means]
+        if selection:
+            for e in missing:
+                pool = [
+                    t
+                    for name, ts in samples.items()
+                    if local_browser(name) == local_browser(e)
+                    for t in ts
+                ]
+                if pool:
+                    times[e] = statistics.mean(pool)
+        for corpus, sites in (("public", public), ("private", list(range(1000)))):
+            skips = {
+                (e, p)
+                for e in group
+                for p, (_, url, _) in enumerate(PUBLIC, 1)
+                if corpus == "public" and not allowed(e, url)
+            }
+            counts = {e: len(sites) * config["runs"] for e in group}
+            for engine, _ in skips:
+                counts[engine] -= config["runs"]
+            costs = {e: price(e) for e in group}
+            unknown = [e for e, rate in costs.items() if rate is None and counts[e]]
+            subtotal = round(
+                sum(counts[e] * rate for e, rate in costs.items() if rate is not None), 6
+            )
+            hours = (
+                projected_hours(config, group, sites, skips, times)
+                if all(e in times for e in group)
+                else None
+            )
             results.append(
                 dict(
-                    engine=engine,
+                    engine=",".join(group),
                     corpus=corpus,
-                    calls=calls,
-                    usd=round(unit * calls, 6) if unit is not None else None,
-                    hours=round(statistics.mean(measured) * calls / 3600, 4) if measured else None,
+                    calls=sum(counts.values()),
+                    workers=config.get("workers", 1),
+                    hours=hours,
+                    unmeasured=missing,
+                    usd=None if unknown else subtotal,
+                    known_usd=subtotal,
+                    unpriced=unknown,
                 )
             )
     return results
@@ -717,7 +777,9 @@ def main() -> None:
     summary = commands.add_parser("summary")
     summary.add_argument("raw", type=Path)
     summary.add_argument("--out", type=Path, required=True, help="prefix for .md and .json")
-    commands.add_parser("estimate").add_argument("raw", type=Path)
+    projection = commands.add_parser("estimate")
+    projection.add_argument("raw", type=Path)
+    projection.add_argument("--engines", help="project one joint comparison of these engines")
     commands.add_parser("production").add_argument("batch", type=Path)
     args = ap.parse_args()
     if args.command == "compare":
@@ -725,7 +787,7 @@ def main() -> None:
     elif args.command == "summary":
         write_summary(args.raw, args.out)
     elif args.command == "estimate":
-        print(json.dumps(estimate(args.raw), indent=2))
+        print(json.dumps(estimate(args.raw, args.engines), indent=2))
     elif args.command == "production":
         with args.batch.open() as stream:
             print(json.dumps(ladder_stats(stream), indent=2))

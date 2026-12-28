@@ -37,20 +37,30 @@ engines only. Run one comparison at a time.
 umask 077
 mkdir -p .work
 python -m pip install -e ./packages/enrichfold -e '.[impersonate]'
-python scripts/bench_antibot.py compare --engines requests,impersonate --limit 5 --runs 3 --seed 96 --out .work/smoke.jsonl
-python scripts/bench_antibot.py summary .work/smoke.jsonl --out .work/smoke
-python scripts/bench_antibot.py estimate .work/smoke.jsonl
+python scripts/bench_antibot.py compare --engines requests,impersonate --limit 5 --runs 3 --seed 96 --workers 4 --out .work/smoke4.jsonl
+python scripts/bench_antibot.py summary .work/smoke4.jsonl --out .work/smoke4
+python scripts/bench_antibot.py estimate .work/smoke4.jsonl
 ```
 
 For the full set omit `--limit` and choose a fresh JSONL path. For a private comparison add
 `--private .work/urls.txt`, omit the limit and use separate paths for raw data and summaries.
 Without a subcommand the script still runs the original ladder benchmark.
 
-Each run visits every page in file order. A seeded generator permutes all selected engines
-at each visit. The driver starts one fresh process per attempt, waits for it to exit and uses
-the adapter directly with the same 120 s timeout, cache bypass, link extraction off and no
-solver key. No ladder fallback occurs. Adapters may perform internal retries, ignore options
-or use provider caches. Policy exclusions (including paid government routes) get a row
+Each run assigns a seeded permutation of engines to every page. The driver starts each
+page's first engine in file order, then each page's second engine, and so on. It waits
+for the next scheduled start if its site or worker is busy. The JSONL records the seeded
+`position` and start date. A single writer appends rows as attempts finish.
+
+`--workers` defaults to four concurrent attempts that need no local browser. Local browser
+engines share one additional slot. No two attempts may run at the same time against the
+same registrable domain (hostname fallback), even across subdomains or engine types.
+Timings are measured under this concurrency and include contention for system resources.
+Keep the worker count fixed when comparing or resuming runs.
+
+Each attempt starts a fresh process and calls the adapter directly with the same
+120 s timeout, cache bypass, link extraction off and no solver key. No ladder fallback occurs.
+Adapters may perform internal retries, ignore options or use provider caches.
+Policy exclusions (including paid government routes) get a row
 without a request. Unavailable engines stop setup. Keep the same seed, engine order, versions,
 run count (at least three), input and code on restart. Repeat the identical command. The
 driver locks the output, skips finished run/page/engine keys and regenerates the same order.
@@ -60,9 +70,16 @@ An interrupted in-flight call may be charged again. Keep one raw file per experi
 
 `summary` requires a complete matrix. It writes Markdown and JSON. Provider throttling is
 non-comparable. A target HTTP 429 counts as a block. Some adapters lose status provenance,
-so check ambiguous throttles before interpreting a run. Exclude an entire page for all
-engines if any observation is non-comparable. Report exclusions and rerun with adequate
-quotas if coverage suffers.
+so check ambiguous throttles before interpreting a run.
+
+First count the distinct pages on which each engine hit its provider limit at least once.
+If the count exceeds 10% of all input pages, list that engine separately under **Not
+Comparable** with its affected page count (`provider_rate_limit_pages`). Exactly 10% stays
+eligible. Policy skips never count toward this threshold. Next, drop a page from the paired
+comparison if any remaining engine has a provider limit or policy skip there. **Coverage**
+reports the number of distinct pages dropped. Only retained engines contribute to scores,
+protection groups and unique wins. Private reports suppress small exclusion and coverage
+cells under the same ten-site rule as the scores.
 
 - Each page gets one vote. A strict majority of its attempts must open it. Ties fail.
   Report a 95% Wilson interval over pages, including failures. Repeated attempts are
@@ -85,12 +102,18 @@ quotas if coverage suffers.
   has fewer than ten sites, so subtraction cannot recover a small cell. Avoid publishing
   overlapping subsets that could be differenced.
 
-`estimate` uses the calibration run count and mean measured wall time including startup.
-It projects each registry entry separately over policy-eligible public pages and 1,000
-assumed eligible private sites. Null means missing price or timing. Local engine charges
-exclude compute. Some entries are specialized APIs that cannot process arbitrary URLs.
-Choose the relevant engines before summing. The smoke sample cannot predict browser times,
-private site complexity, throttling or network changes.
+`estimate` replays the seeded start order with the calibration run count, worker count,
+site locks and single local browser slot. It uses mean wall time per attempt including
+startup, accounting for public policy exclusions and assuming 1,000 distinct eligible
+private sites. By default it projects each registry entry separately. To estimate one
+joint run, supply the selection, for example `estimate .work/smoke4.jsonl --engines
+requests,impersonate,scrapling_fast`. This calculation makes no requests.
+
+For joint estimates only, engines listed in `unmeasured` use the pooled mean for their
+worker type. Without a sample for that type the time is null. Unknown prices make total
+USD null and appear in `unpriced`. The subtotal `known_usd` excludes compute and unknown
+charges. A small calibration cannot predict private site complexity, provider latency,
+throttling or network changes.
 
 ## Production ladder
 
