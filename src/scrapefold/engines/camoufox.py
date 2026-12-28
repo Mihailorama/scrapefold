@@ -43,6 +43,7 @@ from importlib import import_module
 from inspect import signature
 from typing import Any
 
+from scrapefold.engines._cli import check_redirect_scope
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import (
@@ -206,56 +207,71 @@ class CamoufoxEngine(ScrapeEngine):
 
         logger.debug("camoufox fetch url=%s launch=%s", url, list(launch_kwargs))
 
-        # user_agent / cookies are handled by the browser context, not headers.
-        headers = build_target_headers(opts, include_cookies=False, include_user_agent=False)
-
         async with camoufox_cls(**launch_kwargs) as browser:
-            context = await browser.new_context()
+            return await fetch_playwright_page(self.NAME, await browser.new_context(), url, opts)
 
-            if opts.cookies:
-                await context.add_cookies(cookies_to_playwright_list(opts.cookies, url))
 
-            page = await context.new_page()
+async def fetch_playwright_page(
+    engine: str, context: Any, url: str, opts: ScrapeOptions
+) -> ScrapeResult:
+    """Read one page in a browser-owned context, preserving its fingerprint.
 
-            if headers:
-                await page.set_extra_http_headers(headers)
+    Playwright | ScrapeOptions | Default
+    add_cookies / set_extra_http_headers | cookies / language + custom_headers | none
+    goto | wait_until, timeout_s | domcontentloaded, 60 s
+    wait_for_timeout / wait_for_selector | wait_ms / wait_for_selector | 5000 / none
+    screenshot | take_screenshot | false
+    """
+    headers = build_target_headers(opts, include_cookies=False, include_user_agent=False)
+    if opts.cookies:
+        await context.add_cookies(cookies_to_playwright_list(opts.cookies, url))
 
-            await page.goto(
-                url,
-                timeout=opts.timeout_s * 1000,  # Playwright expects ms
-                wait_until=opts.wait_until,
-            )
+    page = await context.new_page()
 
-            if opts.wait_ms and opts.wait_ms > 0:
-                await page.wait_for_timeout(opts.wait_ms)
+    if headers:
+        await page.set_extra_http_headers(headers)
 
-            if opts.wait_for_selector:
-                try:
-                    await page.wait_for_selector(
-                        opts.wait_for_selector, timeout=opts.timeout_s * 1000
-                    )
-                except Exception:  # missing selector isn't fatal — return what rendered
-                    logger.debug("camoufox wait_for_selector timed out: %s", opts.wait_for_selector)
+    response = await page.goto(
+        url,
+        timeout=opts.timeout_s * 1000,  # Playwright expects ms
+        wait_until=opts.wait_until,
+    )
 
-            html = await page.content()
+    if opts.wait_ms and opts.wait_ms > 0:
+        await page.wait_for_timeout(opts.wait_ms)
 
-            screenshot_b64: str | None = None
-            if opts.take_screenshot:
-                png = await page.screenshot()
-                screenshot_b64 = base64.b64encode(png).decode("ascii")
+    if opts.wait_for_selector:
+        try:
+            await page.wait_for_selector(opts.wait_for_selector, timeout=opts.timeout_s * 1000)
+        except Exception:  # missing selector isn't fatal — return what rendered
+            logger.debug("%s wait_for_selector timed out: %s", engine, opts.wait_for_selector)
 
-        text, markdown = html_to_both(html, base_url=url)
+    final_url = page.url or url
+    check_redirect_scope(engine, final_url, opts.extra)
+    html = await page.content()
 
-        return ScrapeResult(
-            url=url,
-            text=text,
-            markdown=markdown,
-            html=html,
-            engine=self.NAME,
-            elapsed_ms=0,  # base class patches this
-            cost_usd=0.0,
-            screenshot_b64=screenshot_b64,
-        )
+    screenshot_b64: str | None = None
+    if opts.take_screenshot:
+        png = await page.screenshot()
+        screenshot_b64 = base64.b64encode(png).decode("ascii")
+
+    text, markdown = html_to_both(html, base_url=final_url)
+
+    return ScrapeResult(
+        url=url,
+        text=text,
+        markdown=markdown,
+        html=html,
+        engine=engine,
+        elapsed_ms=0,  # base class patches this
+        cost_usd=0.0,
+        screenshot_b64=screenshot_b64,
+        meta={
+            "status_code": response.status if response is not None else None,
+            "headers": response.headers if response is not None else {},
+            "final_url": final_url,
+        },
+    )
 
 
 __all__ = ["CamoufoxEngine", "_adapt_launch"]
