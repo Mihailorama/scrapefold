@@ -22,6 +22,7 @@ Unified Python library for web scraping — single URL or whole-site → markdow
 | Run tests | [workflows/testing.md](workflows/testing.md) |
 | Know what rules contributors must follow | [conventions/golden-rules.md](conventions/golden-rules.md) |
 | Understand agent mode (CLI / MCP, machine-friendly output) | [tools/agent-mode.md](tools/agent-mode.md) |
+| Watch pages with changedetection.io | [Scrapefold fetcher](integrations/changedetection.md) |
 | Configure optional local browsers | [Release checks, licences and screening results](optional-browsers.md) |
 | Add a new engine | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
 | See deferred work and known limitations | [TECH_DEBT.md](TECH_DEBT.md), [post-1.0/backlog.md](post-1.0/backlog.md) |

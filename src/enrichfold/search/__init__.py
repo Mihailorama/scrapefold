@@ -25,6 +25,7 @@ from enrichfold.search.engines import get_search_engine, list_search_engine_name
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.fusion import fuse, reciprocal_rank_fusion
 from enrichfold.search.options import SearchOptions
+from enrichfold.search.people import PeopleSearchProvider, PersonProfile, search_people
 from enrichfold.search.places import Place, PlacesResult, find_places
 from enrichfold.search.places_browser import find_places_browser
 from enrichfold.search.types import SearchHit, SearchResult
@@ -38,7 +39,9 @@ __all__ = [
     "GrokAnswerEngine",
     "OpenAIAnswerEngine",
     "OpenRouterAnswerEngine",
+    "PeopleSearchProvider",
     "PerplexityAnswerEngine",
+    "PersonProfile",
     "Place",
     "PlacesResult",
     "SearchEngine",
@@ -54,4 +57,5 @@ __all__ = [
     "list_search_engine_names",
     "reciprocal_rank_fusion",
     "search",
+    "search_people",
 ]
