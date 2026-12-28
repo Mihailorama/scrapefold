@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scrapefold — turn any URL into clean markdown</title>
-<meta name="description" content="One async Python interface over 49 URL engines, with automatic anti-bot escalation and LLM-ready markdown output. Includes 26 search engines. Open source, MIT.">
+<meta name="description" content="One async Python interface over 53 URL engines, with automatic anti-bot escalation and LLM-ready markdown output. Includes 26 search engines. Open source, MIT.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="canonical" href="https://scrapefold.com/">
 
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Scrapefold — turn any URL into clean markdown">
-<meta property="og:description" content="49 URL engines plus 26 search engines, with automatic anti-bot escalation and LLM-ready output.">
+<meta property="og:description" content="53 URL engines plus 26 search engines, with automatic anti-bot escalation and LLM-ready output.">
 <meta property="og:url" content="https://scrapefold.com/">
 <meta property="og:image" content="https://scrapefold.com/assets/social-card.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Scrapefold — turn any URL into clean markdown">
-<meta name="twitter:description" content="49 URL engines plus 26 search engines, with automatic anti-bot escalation and LLM-ready output.">
+<meta name="twitter:description" content="53 URL engines plus 26 search engines, with automatic anti-bot escalation and LLM-ready output.">
 <meta name="twitter:image" content="https://scrapefold.com/assets/social-card.png">
 
 <style>
@@ -225,7 +225,7 @@
 <header class="hero" id="top">
   <img class="logo" src="assets/logo-dark.svg" alt="Scrapefold">
   <h1>Turn any URL into clean markdown.</h1>
-  <p class="tag">One async Python interface over <strong>49 URL engines</strong> — with automatic anti-bot escalation and LLM-ready output. Search the web, get cited answers and find places. Open source, MIT.</p>
+  <p class="tag">One async Python interface over <strong>53 URL engines</strong> — with automatic anti-bot escalation and LLM-ready output. Search the web, get cited answers and find places. Open source, MIT.</p>
 
   <div class="agent-cta">
     <button class="btn btn-primary btn-lg" id="agentPrompt" title="Click to copy"
@@ -241,7 +241,7 @@
     </button>
   </div>
 
-  <p class="stats"><strong>v0.21.0</strong> · <strong>49 URL engines</strong> · <strong>26 search engines</strong> · <strong>MIT</strong></p>
+  <p class="stats"><strong>v0.21.0</strong> · <strong>53 URL engines</strong> · <strong>26 search engines</strong> · <strong>MIT</strong></p>
   <p class="hero-links"><a href="https://github.com/mihailorama/scrapefold">⭐ Star on GitHub</a> · <a href="https://pypi.org/project/scrapefold/">PyPI</a></p>
 
   <div class="hero-demo">
@@ -315,7 +315,7 @@ page = <span class="k">await</span> scrape(hits[0].url, ScrapeOptions(engines=("
 
 <section id="engines">
   <div class="wrap">
-    <h2>49 URL engines, one interface</h2>
+    <h2>53 URL engines, one interface</h2>
     <p class="lead">Local engines are free and fast; SaaS engines add premium proxies and stealth. The router picks the cheapest tier that works. Ratings: ★★★ excellent · ★★☆ good · ★☆☆ basic.</p>
     <div class="engines">
       <div class="engine"><span class="name">requests</span> <span class="type">local</span><div class="caps">Static HTML · ultra-fast · <span class="stars">★★★</span></div></div>
@@ -328,6 +328,10 @@ page = <span class="k">await</span> scrape(hits[0].url, ScrapeOptions(engines=("
       <div class="engine"><span class="name">cloakbrowser</span> <span class="type">local</span><div class="caps">Anti-fingerprint browser · <span class="stars">★★★</span></div></div>
       <div class="engine"><span class="name">pydoll</span> <span class="type">local</span><div class="caps">Stealth Chromium over CDP · clears Turnstile · <span class="stars">★★★</span></div></div>
       <div class="engine"><span class="name">Camoufox</span> <span class="type">local</span><div class="caps">Anti-detect Firefox · source-level fingerprint · <span class="stars">★★★</span></div></div>
+      <div class="engine"><span class="name">Clearcote</span> <span class="type">local</span><div class="caps">Open Chromium build · opt-in</div></div>
+      <div class="engine"><span class="name">ShardBrowser</span> <span class="type">local</span><div class="caps">Chromium · restricted binary · opt-in</div></div>
+      <div class="engine"><span class="name">Moli</span> <span class="type">local</span><div class="caps">Rust headless browser · opt-in</div></div>
+      <div class="engine"><span class="name">Fortress</span> <span class="type">local</span><div class="caps">Source-available · production conditions · opt-in</div></div>
       <div class="engine"><span class="name">Lightpanda</span> <span class="type">local</span><div class="caps">~1 s JS render · no stealth · <span class="stars">★★☆</span></div></div>
       <div class="engine"><span class="name">Obscura</span> <span class="type">local</span><div class="caps">Rust headless browser · Chrome fingerprint · <span class="stars">★★☆</span></div></div>
       <div class="engine"><span class="name">selenium</span> <span class="type">local</span><div class="caps">Classic JS rendering · <span class="stars">★★☆</span></div></div>

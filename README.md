@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 49 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 26 search engines and cited answers.
+  One async Python interface over 53 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 26 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>49 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
+  <strong>53 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
 </p>
 
 > ⭐ **If Scrapefold saves you a vendor rewrite, [star the repo](https://github.com/mihailorama/scrapefold) — it's the #1 way to help others find it.**
@@ -64,6 +64,10 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 | [**Obscura**](https://github.com/h4ckf0r0day/obscura) | ✅ | Local | Apache | ★★★ | ★★☆ | ★★☆ | Fast | Free |
 | [**pydoll**](https://github.com/autoscrape-labs/pydoll) | ✅ | Local | MIT | ★★★ | ★★★ | ★★★ | Medium | Free |
 | [**Camoufox**](https://github.com/daijro/camoufox) | ✅ | Local | MIT | ★★★ | ★★★ | ★★★ | Slow | Free |
+| [**Clearcote**](https://github.com/clearcotelabs/clearcote-browser) | ✅ | Local | BSD-3-Clause (open build) | ✓ | ✓ | ✓ | — | Free |
+| [**ShardBrowser**](https://github.com/ProxyShard/ShardBrowser#licensing) | ✅ | Local | Restricted binary | ✓ | ✓ | ✓ | — | Free for scraping |
+| [**Moli**](https://github.com/lexmount/moli) | ✅ | Local | MIT or Apache-2.0 | ✓ | ✓ | — | — | Free |
+| [**Fortress**](https://github.com/tiliondev/fortress/blob/main/LICENSE) | ✅ | Local | Source-available | ✓ | ✓ | ✓ | — | Conditional |
 | [**PixelRAG**](https://github.com/StarTrail-org/PixelRAG) | ✅ | Local | Apache | ★★☆ | ★★★ | ☆☆☆ | Medium | Free |
 | [**cloakbrowser**](https://github.com/) | ✅ | Local | MIT | ★★☆ | ★★★ | ★★★ | Slow | Free |
 | [**selenium**](https://github.com/SeleniumHQ/selenium) | ✅ | Local | Apache | ★★☆ | ★★★ | ★☆☆ | Slow | Free |
@@ -110,7 +114,7 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 49 URL engines, 26 search engines and five answer engines.
+One installation provides 53 URL engines, 26 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -272,6 +276,10 @@ asyncio.run(main())
 | [**Obscura**](https://github.com/h4ckf0r0day/obscura) | Local | Apache | Rust/V8 headless browser with a Chrome UA and fingerprint, driven over CDP (status, headers and cookies included); `extra["obscura_stealth"]` turns on TLS impersonation | release binary on PATH or `$OBSCURA_BIN`, plus `pip install scrapefold[obscura]` |
 | [**pydoll**](https://github.com/autoscrape-labs/pydoll) | Local | MIT | Stealth Chromium over CDP — no WebDriver; clears Cloudflare / Turnstile | `pip install scrapefold[pydoll]` |
 | [**Camoufox**](https://github.com/daijro/camoufox) | Local | MIT | Anti-detect Firefox; source-level fingerprint (fingerprint diversity vs. Chromium engines) | `pip install scrapefold[camoufox]` then `python -m camoufox fetch` |
+| [**clearcote**](https://github.com/clearcotelabs/clearcote-browser) | Local | BSD-3-Clause (open build) | Chromium via the async Playwright SDK, with cloud and licence lookup disabled | `pip install "scrapefold[clearcote]"` |
+| [**shardbrowser**](https://github.com/ProxyShard/ShardBrowser#licensing) | Local | MIT launcher, restricted engine | ShardX Chromium with a fresh temporary profile | `pip install "scrapefold[shardbrowser]"` then `shardx install` |
+| [**moli**](https://github.com/lexmount/moli) | Local | MIT or Apache-2.0 | Standalone Rust browser with rendered HTML and HTTP status | [Release binary](https://github.com/lexmount/moli/releases) on PATH or set `MOLI_BIN` |
+| [**fortress**](https://github.com/tiliondev/fortress) | Local | Source-available | Chromium via local CDP, subject to [production conditions](#optional-local-browsers) | Review the licence before installing `scrapefold[fortress]` |
 | [**PixelRAG**](https://github.com/StarTrail-org/PixelRAG) | Local | Apache | Visual screenshot-tile capture via `pixelshot`, with injected VLM/OCR reader output in markdown / JSON | `pip install "scrapefold[pixelrag]"` on Python 3.12+, or set `PIXELRAG_BIN` |
 | [**cloakbrowser**](https://github.com/) | Local | MIT | Anti-fingerprint browser | `pip install scrapefold[cloakbrowser]` |
 | [**selenium**](https://github.com/SeleniumHQ/selenium) | Local | Apache | Classic JS rendering (deprecated) | `pip install scrapefold[selenium]` |
@@ -311,6 +319,30 @@ asyncio.run(main())
 
 > **Adding your own engine?** Implement the `ScrapeEngine` interface — see [Adding a Custom Engine](#adding-a-custom-engine) below and [CONTRIBUTING.md](CONTRIBUTING.md) for the 5-step checklist.
 
+### Optional local browsers
+
+Select a browser for one call with `ScrapeOptions(engines=("moli",))` or
+`scrapefold scrape https://example.com --engines moli`. For automatic routing on
+one host, set `SCRAPEFOLD_EXTRA_ENGINES=clearcote,moli` in the environment or
+in `~/.config/scrapefold/env` (mode 600). The environment wins, including an
+empty value. The default is empty. The router adds free local browsers in
+the listed order, skips duplicates and warns about unknown, paid or non-browser
+names. Explicit engine lists keep their order and membership.
+
+**Before setting `SCRAPEFOLD_EXTRA_ENGINES=fortress`**, read the
+[Fortress Source Available License 1.1, §§1–4](https://github.com/tiliondev/fortress/blob/main/LICENSE).
+Using the software constitutes acceptance. Development and evaluation are free.
+For production, the “Paid-License Trigger” applies at **US$500,000 or more in
+cumulative funding OR more than US$300,000 in annual recurring revenue** across
+the organization. A subscription is then required unless a licence exception
+or separate agreement applies. Personal non-commercial use is free. The current
+engine requires sign-in for a key. Without a key the vendor supplies only its
+first-generation engine. Fortress is excluded from automatic defaults and
+the `all` extra.
+
+See the [Linux screening results and release checks](docs/optional-browsers.md)
+for the evidence behind each decision. Run `scrapefold doctor` for install hints.
+
 ## Installation
 
 ```bash
@@ -322,7 +354,7 @@ pip install "scrapefold[firecrawl]"
 pip install "scrapefold[scrapling,jina]"
 pip install "scrapefold[pixelrag]"  # PixelRAG upstream requires Python 3.12+
 
-# Everything
+# Combined extras (Fortress requires a separate install)
 pip install "scrapefold[all]"
 
 # MCP server for AI agents (Claude Code, Cursor, etc.)
@@ -687,6 +719,10 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 | `crawl4ai` | local | ✓ | — | ✓ | ✓ | datacenter | no | ✓ | $0 |
 | `lightpanda` | local | ✓ | — | — | — | datacenter | no | ✓ | $0 |
 | `obscura` | local | ✓ | ✓ | — | — | datacenter | no | ✓ | $0 |
+| `clearcote` | local | ✓ | ✓ | ✓ | — | datacenter | no | ✓ | $0 |
+| `shardbrowser` | local | ✓ | ✓ | ✓ | — | none | no | ✓ | $0 |
+| `moli` | local | ✓ | — | — | — | none | no | ✓ | $0 |
+| `fortress` | local | ✓ | ✓ | ✓ | — | datacenter | v3 | conditional | $0 per call |
 | `cloakbrowser` | local | ✓ | ✓ | ✓ | — | residential | no | ✓ | $0 |
 | `selenium` | local | ✓ | — | ✓ | — | datacenter | no | ✓ | $0 |
 | `jina` | SaaS | ✓ | — | ✓ | ✓ | none | optional | ✓ | ~$0 |

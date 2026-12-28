@@ -10,7 +10,7 @@ related:
 
 # scrapefold docs
 
-Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, visual screenshot capture, and LLM-ready output. Wraps 49 URL engines across vendor APIs, local stealth browsers, visual capture tools, search indexes, and a baseline `requests` engine behind one async interface. The same package includes 26 search engines, answers, maps and [entity enrichment](enrichfold/README.md).
+Unified Python library for web scraping — single URL or whole-site → markdown, with stealth, JS rendering, visual screenshot capture, and LLM-ready output. Wraps 53 URL engines across vendor APIs, local stealth browsers, visual capture tools, search indexes, and a baseline `requests` engine behind one async interface. The same package includes 26 search engines, answers, maps and [entity enrichment](enrichfold/README.md).
 
 ## Where to look
 
@@ -22,6 +22,7 @@ Unified Python library for web scraping — single URL or whole-site → markdow
 | Run tests | [workflows/testing.md](workflows/testing.md) |
 | Know what rules contributors must follow | [conventions/golden-rules.md](conventions/golden-rules.md) |
 | Understand agent mode (CLI / MCP, machine-friendly output) | [tools/agent-mode.md](tools/agent-mode.md) |
+| Configure optional local browsers | [Release checks, licences and screening results](optional-browsers.md) |
 | Add a new engine | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
 | See deferred work and known limitations | [TECH_DEBT.md](TECH_DEBT.md), [post-1.0/backlog.md](post-1.0/backlog.md) |
 

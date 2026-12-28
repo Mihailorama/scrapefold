@@ -1,6 +1,6 @@
 # scrapefold
 
-> Unified Python interface over 49 URL engines — single URL or whole
+> Unified Python interface over 53 URL engines — single URL or whole
 > site → clean, LLM-ready markdown, with automatic anti-bot escalation
 > (Cloudflare, Datadome, PerimeterX, Akamai). Open source, MIT. Ships a CLI
 > (`scrapefold`) and an MCP server (`scrapefold-mcp`).
@@ -13,7 +13,7 @@
 
 ## Docs
 
-- [Tool picker](https://scrapefold.com/tools/) for 49 fetch and 26 search engines. Use `scrapefold search`, `scrapefold ask` or `scrapefold places`.
+- [Tool picker](https://scrapefold.com/tools/) for 53 fetch and 26 search engines. Use `scrapefold search`, `scrapefold ask` or `scrapefold places`.
 
 - Treg: `TREG_TOKEN` enables `SearchOptions(engines=("treg",))` for web search
   and `ScrapeOptions(engines=("treg",))` for URL extraction. People search and

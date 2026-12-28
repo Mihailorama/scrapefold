@@ -14,6 +14,8 @@ If you installed `enrichfold` yourself, remove it before upgrading: `pip uninsta
 
 ### Added
 
+- Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
+
 - Batch outcomes carry `requested_url`, and Crawl4AI reports the response status, so a rendered 404 page no longer counts as a success (SCRAPEFOLD-97).
 
 - Stream completed pages and failures with `scrape_many` or `scrapefold batch FILE`, with bounded lazy intake, separate HTTP, browser and provider limits and per-run cooldowns (SCRAPEFOLD-97).
