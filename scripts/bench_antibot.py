@@ -12,6 +12,7 @@ import asyncio
 import fcntl
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -21,6 +22,8 @@ import statistics
 import subprocess
 import sys
 import time
+from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -29,7 +32,7 @@ from urllib.parse import urlsplit
 from scrapefold import ScrapeOptions, ScrapeResult, __version__, scrape
 from scrapefold.crawler.polite import _domain
 from scrapefold.detection import is_suspicious
-from scrapefold.engines import get_engine, resolve_alias
+from scrapefold.engines import get_engine, list_engine_names, resolve_alias
 from scrapefold.engines.base import EngineError
 from scrapefold.ladders import classify_url, get_default_policy
 from scrapefold.router import _LOCAL
@@ -187,10 +190,10 @@ def versions(engine: str) -> dict:
 
 def score(result: ScrapeResult, phrase: str | None) -> str | None:
     text = f"{result.markdown}\n{result.text}"
-    if result.is_empty() or not text.strip():
-        return "empty"
     if result.meta.get("target_warning"):
         return "target_warning"
+    if result.is_empty() or not text.strip():
+        return "empty"
     if is_suspicious(result):
         status = result.status_code
         return f"http_{status}" if status and (status == 202 or status >= 400) else "suspicious"
@@ -222,19 +225,22 @@ async def measure(engine: str, url: str, phrase: str | None) -> dict:
         include_links=False,
         extra={"2captcha_api_key": ""},
     )
+    reason: str | None
     cost = price(engine)
     start = time.monotonic()
     try:
         result = await adapter.scrape(url, opts)
+        # Some adapters map the target status to status_code even for a successful API call.
         if (
             engine not in _LOCAL
             and result.meta.get("scraperapi_api_status", result.status_code) == 429
-            and engine not in {"anysite", "brightdata_unlocker_sync", "flowda", "oxylabs"}
+            and engine
+            not in {"anysite", "brightdata_unlocker_sync", "firecrawl", "flowda", "oxylabs"}
         ):
             reason = "provider_rate_limit"
         else:
             reason = score(result, phrase)
-        if cost is not None and result.cost_usd:
+        if engine in {"keenable", "treg"} or (cost is not None and result.cost_usd):
             cost = result.cost_usd
     except EngineError as exc:
         reason = failure(engine, exc)
@@ -325,7 +331,7 @@ def compare(args: argparse.Namespace) -> None:
     }
     rng = random.Random(args.seed)
     sites: dict[str, int] = {}
-    finished = set()
+    finished: set[tuple[int, int, str]] = set()
     with args.out.open("a+b") as out:
         fcntl.flock(out, fcntl.LOCK_EX | fcntl.LOCK_NB)
         out.seek(0)
@@ -383,6 +389,209 @@ def compare(args: argparse.Namespace) -> None:
                     out.flush()
 
 
+def read_experiment(path: Path) -> tuple[dict, list[dict]]:
+    rows: list[dict] = []
+    config: dict = {}
+    names = set(list_engine_names())
+    seen = set()
+    with path.open() as stream:
+        for line in stream:
+            row = json.loads(line)
+            if not rows:
+                config = row["config"]
+            key = row["engine"], row["run"], row["page"]
+            if (
+                row.pop("config") != config
+                or key in seen
+                or key[0] not in config["engines"]
+                or key[0] not in names
+                or not 1 <= key[1] <= config["runs"]
+                or not 1 <= key[2] <= config["pages"]
+                or row["outcome"] not in {"opened", "failed", "not_comparable"}
+            ):
+                raise ValueError("invalid, duplicate or mixed experiment rows")
+            seen.add(key)
+            rows.append(row)
+    if not rows or len(rows) != len(config["engines"]) * config["runs"] * config["pages"]:
+        raise ValueError("incomplete experiment, resume compare first")
+    return config, rows
+
+
+def pct(count: int, total: int) -> float | None:
+    return round(100 * count / total, 2) if total else None
+
+
+def wilson(opened: int, total: int) -> tuple[float, float] | None:
+    if not total:
+        return None
+    z = 1.96
+    center = opened + z * z / 2
+    delta = z * math.sqrt(opened * (1 - opened / total) + z * z / 4)
+    return (
+        round(100 * (center - delta) / (total + z * z), 2),
+        round(100 * (center + delta) / (total + z * z), 2),
+    )
+
+
+def summarize(config: dict, rows: list[dict]) -> dict:
+    # Pair observations before scoring. A throttled page cannot give a rival an exclusive win.
+    excluded = {r["page"] for r in rows if r["outcome"] == "not_comparable"}
+    private = config["private"]
+    groups: dict[str, list] = defaultdict(list)
+    units: dict[int, str] = {}
+    limits = Counter(r["engine"] for r in rows if r["reason"] == "provider_rate_limit")
+    for row in rows:
+        if row["page"] not in excluded:
+            unit = row["site"] if private else row["page"]
+            units[unit] = row["system"]
+            groups[row["engine"]].append((unit, row))
+    total = len(units)
+    report: dict[str, list] = {"engines": []}
+    winners: dict[str, set] = {}
+    for engine in config["engines"]:
+        attempts = groups[engine]
+        votes: Counter = Counter()
+        for unit, r in attempts:
+            votes[unit] += 1 if r["outcome"] == "opened" else -1
+        winners[engine] = {u for u, v in votes.items() if v > 0}
+        opened = len(winners[engine])
+        if private and (total < 10 or 0 < opened < 10 or 0 < total - opened < 10):
+            continue
+        stats = {
+            "engine": engine,
+            "sites" if private else "pages": total,
+            "opened": opened,
+            "opened_pct": pct(opened, total),
+        }
+        report["engines"].append(stats)
+        if private:
+            continue
+        times = sorted(r["seconds"] for _, r in attempts)
+        costs = [r["cost_usd"] for _, r in attempts]
+        successes = sum(r["outcome"] == "opened" for _, r in attempts)
+        ci = wilson(opened, total)
+        stats.update(
+            ci95_low_pct=ci[0] if ci else None,
+            ci95_high_pct=ci[1] if ci else None,
+            attempts=len(times),
+            successful_attempts=successes,
+            not_comparable=sum(
+                r["engine"] == engine and r["outcome"] == "not_comparable" for r in rows
+            ),
+            provider_rate_limits=limits[engine],
+            median_s=round(statistics.median(times), 4) if times else None,
+            p90_s=times[math.ceil(0.9 * len(times)) - 1] if times else None,
+            peak_mb=max(
+                (r["peak_mb"] for _, r in attempts if r["peak_mb"] is not None), default=None
+            ),
+            usd_per_open=round(sum(costs) / successes, 8)
+            if successes and None not in costs
+            else None,
+        )
+        for system, count in Counter(units.values()).items():
+            hits = sum(units[u] == system for u in winners[engine])
+            report.setdefault("protection", []).append(
+                dict(
+                    engine=engine,
+                    system=system,
+                    pages=count,
+                    opened=hits,
+                    opened_pct=pct(hits, count),
+                )
+            )
+    if not private and len(winners) > 1:
+        counts = Counter(unit for pages in winners.values() for unit in pages)
+        for stat in report["engines"]:
+            stat["unique_pages"] = sum(counts[u] == 1 for u in winners[stat["engine"]])
+    return report
+
+
+def write_summary(path: Path, prefix: Path) -> None:
+    if path.resolve() in {Path(f"{prefix}.json").resolve(), Path(f"{prefix}.md").resolve()}:
+        raise ValueError("summary would overwrite raw data")
+    report = summarize(*read_experiment(path))
+    lines = []
+    for title, table in report.items():
+        lines.append(f"## {title.title()}\n")
+        if not table:
+            lines.append("No reportable groups.\n")
+            continue
+        lines.append("| " + " | ".join(table[0]) + " |")
+        lines.append("|" + "---|" * len(table[0]))
+        for row in table:
+            lines.append(
+                "| " + " | ".join("—" if v is None else str(v) for v in row.values()) + " |"
+            )
+        lines.append("")
+    Path(f"{prefix}.json").write_text(json.dumps(report, indent=2) + "\n")
+    Path(f"{prefix}.md").write_text("\n".join(lines))
+
+
+def ladder_stats(lines: Iterable[str]) -> dict:
+    """Aggregate batch JSONL without retaining page fields or error messages."""
+    pages = 0
+    winners: Counter = Counter()
+    failures: Counter = Counter()
+    attempts: Counter = Counter()
+    times, costs = [], []
+    names = set(list_engine_names())
+    for line in lines:
+        row = json.loads(line)
+        pages += 1
+        for attempt in row.get("attempts", []):
+            attempts[attempt["kind"]] += 1
+        if "error" in row:
+            failures[row.get("reason", "unknown")] += 1
+            if not row.get("attempts"):
+                for entry in row.get("failures", []):
+                    name, _, kind = entry.partition(":")
+                    if name in names:
+                        attempts[kind.partition(":")[0]] += 1
+            continue
+        winners[row["engine"]] += 1
+        if row.get("elapsed_ms") is not None:
+            times.append(row["elapsed_ms"])
+        if row.get("cost_usd") is not None:
+            costs.append(row["cost_usd"])
+    return dict(
+        pages=pages,
+        opened=winners.total(),
+        opened_pct=pct(winners.total(), pages),
+        winners=winners,
+        failures=failures,
+        attempt_kinds=attempts,
+        timed_winners=len(times),
+        median_winner_ms=statistics.median(times) if times else None,
+        winners_with_cost_field=len(costs),
+        reported_winner_usd=round(sum(costs), 8) if costs else None,
+    )
+
+
+def estimate(path: Path) -> list[dict]:
+    config, rows = read_experiment(path)
+    if config["private"]:
+        raise ValueError("use a public calibration run")
+    results = []
+    for engine in list_engine_names():
+        measured = [r["wall_s"] for r in rows if r["engine"] == engine and r["seconds"] is not None]
+        unit = price(engine)
+        for corpus, size in (
+            ("public", sum(allowed(engine, url) for _, url, _ in PUBLIC)),
+            ("private", 1000),
+        ):
+            calls = config["runs"] * size
+            results.append(
+                dict(
+                    engine=engine,
+                    corpus=corpus,
+                    calls=calls,
+                    usd=round(unit * calls, 6) if unit is not None else None,
+                    hours=round(statistics.mean(measured) * calls / 3600, 4) if measured else None,
+                )
+            )
+    return results
+
+
 async def ladder(args: argparse.Namespace) -> None:
     opts = (
         ScrapeOptions(engines=tuple(args.engines.split(","))) if args.engines else ScrapeOptions()
@@ -390,7 +599,7 @@ async def ladder(args: argparse.Namespace) -> None:
     sem = asyncio.Semaphore(args.workers)
     jobs = {s: [one(u, p, opts, sem) for u, p in sites] for s, sites in SITES.items()}
     results = {s: await asyncio.gather(*js) for s, js in jobs.items()}
-    rows = [r | {"system": s} for s, rs in results.items() for r in rs]
+    rows: list[dict] = [r | {"system": s} for s, rs in results.items() for r in rs]
     total, passed = len(rows), sum(r["ok"] for r in rows)
     for s, rs in results.items():
         print(
@@ -434,9 +643,21 @@ def main() -> None:
     bench.add_argument("--seed", type=int, default=96)
     bench.add_argument("--limit", type=int)
     bench.add_argument("--private", type=Path)
+    summary = commands.add_parser("summary")
+    summary.add_argument("raw", type=Path)
+    summary.add_argument("--out", type=Path, required=True, help="prefix for .md and .json")
+    commands.add_parser("estimate").add_argument("raw", type=Path)
+    commands.add_parser("production").add_argument("batch", type=Path)
     args = ap.parse_args()
     if args.command == "compare":
         compare(args)
+    elif args.command == "summary":
+        write_summary(args.raw, args.out)
+    elif args.command == "estimate":
+        print(json.dumps(estimate(args.raw), indent=2))
+    elif args.command == "production":
+        with args.batch.open() as stream:
+            print(json.dumps(ladder_stats(stream), indent=2))
     else:
         asyncio.run(ladder(args))
 
