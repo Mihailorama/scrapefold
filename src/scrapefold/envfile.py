@@ -1,5 +1,6 @@
-"""Private provider keys. Real environment, then Scrapefold, then Enrichfold."""
+"""Host settings and private provider keys. Real environment, then Scrapefold, then Enrichfold."""
 
+import logging
 import os
 from pathlib import Path
 from threading import Lock
@@ -25,3 +26,22 @@ def ensure_env_loaded() -> None:
         if _loaded_pid != os.getpid():
             load_env_file()
             _loaded_pid = os.getpid()
+
+
+def extra_engines() -> tuple[str, ...]:
+    """Read host preferences after ensure_env_loaded(), preserving the requested order."""
+    from scrapefold.engines import resolve_alias
+    from scrapefold.ladders import FREE_BROWSERS
+
+    names = []
+    for item in os.getenv("SCRAPEFOLD_EXTRA_ENGINES", "").split(","):
+        name = resolve_alias(item.strip().lower())
+        if not name or name in names:
+            continue
+        if name not in FREE_BROWSERS:
+            logging.getLogger(__name__).warning(
+                "SCRAPEFOLD_EXTRA_ENGINES: ignoring %r (expected a free local browser)", name
+            )
+            continue
+        names.append(name)
+    return tuple(names)

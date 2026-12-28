@@ -472,6 +472,18 @@ def test_doctor_general_readiness(runner, monkeypatch):
     assert all(info["install"] for info in data.values())
 
 
+def test_doctor_optional_browsers(runner, monkeypatch):
+    monkeypatch.setenv("SCRAPEFOLD_EXTRA_ENGINES", "fortress")
+    monkeypatch.setattr("scrapefold.engines.base.find_spec", lambda name: None)
+    monkeypatch.setattr("scrapefold.engines.moli.resolve_binary", lambda *_: None)
+    report = json.loads(runner.invoke(app, ["doctor", "--json"]).stdout)
+    assert report["general"]["fortress"]["status"] == "not installed"
+    assert "scrapefold[fortress]" in report["general"]["fortress"]["install"]
+    assert set(report["optional"]) == {"moli", "clearcote", "shardbrowser"}
+    assert "shardx install" in report["optional"]["shardbrowser"]["install"]
+    assert report["optional"]["moli"]["status"] == "not installed"
+
+
 def test_fetch_mode(runner, stub_scrape):
     assert runner.invoke(app, ["fetch", "https://example.com/", "--mode", "fast"]).exit_code == 0
     assert stub_scrape["mode"] == "fast"

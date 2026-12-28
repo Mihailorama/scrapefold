@@ -359,16 +359,18 @@ def _doctor_report() -> dict[str, Any]:
     import platform
 
     from scrapefold.engines import get_engine
-    from scrapefold.ladders import flatten_ladder, get_ladder
+    from scrapefold.envfile import extra_engines
+    from scrapefold.ladders import OPT_IN_BROWSERS, flatten_ladder, get_ladder, with_extra_browsers
 
-    names = flatten_ladder(get_ladder("static_general"))
+    names = flatten_ladder(with_extra_browsers(get_ladder("static_general"), extra_engines()))
+    optional = [name for name in OPT_IN_BROWSERS if name not in names]
     general: dict[str, dict[str, str]] = {}
     engines: dict[str, str] = {}
     for name in list_engine_names():
         try:
             cls = get_engine(name)
             engines[name] = "ok"
-            if name in names:
+            if name in names or name in optional:
                 engine = cls()
                 if not engine.is_installed():
                     status = "not installed"
@@ -381,7 +383,7 @@ def _doctor_report() -> dict[str, Any]:
         except Exception as exc:
             engines[name] = f"unavailable: {exc}"
             status = "not installed"
-        if name in names:
+        if name in names or name in optional:
             general[name] = {"status": status, "install": _install_hint(name)}
 
     return {
@@ -390,6 +392,7 @@ def _doctor_report() -> dict[str, Any]:
         "mcp_extra": importlib.util.find_spec("mcp") is not None,
         "engines": engines,
         "general": {name: general[name] for name in names},
+        "optional": {name: general[name] for name in optional},
     }
 
 
@@ -401,6 +404,9 @@ def _install_hint(name: str) -> str:
         in {
             "impersonate",
             "obscura",
+            "shardbrowser",
+            "clearcote",
+            "fortress",
             "scrapling",
             "cloakbrowser",
             "camoufox",
@@ -416,11 +422,12 @@ def _install_hint(name: str) -> str:
         "obscura": "install -Dm755 ./obscura ~/.local/bin/obscura",
         "scrapling": "scrapling install",
         "camoufox": "python -m camoufox fetch",
+        "shardbrowser": "shardx install",
         "cloakbrowser": "cloakbrowser login",
         "crawl4ai": "crawl4ai-setup",
     }
-    if name == "lightpanda":
-        return "install -Dm755 ./lightpanda ~/.local/bin/lightpanda"
+    if name in {"lightpanda", "moli"}:
+        return f"install -Dm755 ./{name} ~/.local/bin/{name}"
     command = f"pip install {package}"
     return f"{command} && {setup[extra]}" if extra in setup else command
 
@@ -447,9 +454,11 @@ def doctor(
     typer.echo(f"engines: {len(ok)}/{len(report['engines'])} importable")
     for name, status in missing.items():
         typer.echo(f"  {name}: {status}")
-    typer.echo("General ladder")
-    for name, info in report["general"].items():
-        typer.echo(f"  {name}: {info['status']} — {info['install']}")
+    for key, title in (("general", "General ladder"), ("optional", "Optional browsers")):
+        if report[key]:
+            typer.echo(title)
+            for name, info in report[key].items():
+                typer.echo(f"  {name}: {info['status']} — {info['install']}")
 
 
 # ---------------------------------------------------------------------------
