@@ -35,8 +35,19 @@ button[aria-pressed=true] { background:var(--accent); color:var(--bg); font-weig
 .picker { display:grid; grid-template-columns:212px minmax(0,1fr); gap:20px }
 #tasks { display:flex; flex-direction:column; gap:5px }
 #tasks button { text-align:left; font-size:15px }
-#result { background:var(--card); padding:22px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere }
-#result h3 { margin:0; font-size:22px }
+#shortlist,#result { background:var(--card); padding:22px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere }
+#shortlist h3,#result h3 { margin:0; font-size:22px }
+#conditions { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:16px; padding-bottom:20px; margin-bottom:18px; border-bottom:1px solid var(--line) }
+#conditions label { color:var(--muted); font-size:14px; min-width:0 }
+#conditions select { display:block; margin-top:5px; background:var(--bg); width:100%; min-height:44px; font-size:16px; color:var(--text) }
+#conditions select:disabled { cursor:default; color:var(--muted); opacity:1 }
+#agent { color:var(--bg); background:var(--accent); font-weight:700; font-size:15px; min-height:44px }
+#agent:hover { background:var(--text) }
+#tools li { padding-block:6px }
+#tools strong { display:inline-block; width:68px; font-size:14px }
+#tools code { min-width:208px }
+#tools span { color:var(--muted); font-size:15px }
+#guide,#shortlist .note { font-size:14px; margin-bottom:0; max-width:none }
 .row { justify-content:space-between; gap:8px }
 code,pre,td:first-child,td:last-child { font-family:"SF Mono",Menlo,Consolas,monospace; font-size:14px }
 pre { background:var(--bg); border-radius:8px; padding:14px; white-space:pre-wrap; color:var(--ok); margin:12px 0 }
@@ -65,10 +76,13 @@ td:first-child { color:var(--text) }
 tr:hover { background:var(--card) }
 #faq { max-width:76ch; overflow-wrap:anywhere }
 @media(max-width:720px) {
+  #conditions { grid-template-columns:1fr; gap:10px }
+  #tools code { min-width:0; max-width:100%; margin-right:0 }
+  #tools span { display:block }
   .picker { grid-template-columns:100% }
   #tasks { display:grid; grid-template-columns:1fr 1fr }
   #tasks button { padding:9px; font-size:14px }
-  #result { padding:15px }
+  #shortlist,#result { padding:15px }
   nav { gap:10px; padding-block:12px }
   h1 { margin-top:28px }
 }
@@ -82,6 +96,44 @@ tr:hover { background:var(--card) }
 <main>
 <h1>Which web scraping tool or search API for which task</h1>
 <h2>Pick by task</h2>
+<section id="shortlist" aria-labelledby="pick-title" hidden>
+  <div id="conditions">
+    <label>Source
+      <select id="source">
+        <option value="web">Web</option>
+        <option value="reddit">Social networks · Reddit</option>
+        <option value="telegram">Influencers · Telegram</option>
+        <option value="amazon">Marketplaces · Amazon</option>
+        <option value="avito">Classifieds · Avito</option>
+      </select>
+    </label>
+    <label>Geography
+      <select id="geo">
+        <option value="global">Any region</option>
+        <option value="ru">Russian sites</option>
+      </select>
+    </label>
+    <label>Budget
+      <select id="budget">
+        <option value="keyless">Free without a key</option>
+        <option value="tier">Free tier</option>
+        <option value="paid">Paid tools allowed</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <h3 id="pick-title">Try these in order</h3>
+    <button id="agent" aria-live="polite">Copy for your agent</button>
+  </div>
+  <div class="legend"><span class="free">○ No key</span> &nbsp; <span class="key">◆ Key required</span></div>
+  <div id="brief" aria-live="polite">
+    <ol id="tools"></ol>
+    <p id="guide"></p>
+    <pre id="commands"></pre>
+  </div>
+  <p class="note">Share this pick by copying the page URL. Geography applies to web searches. Platform picks use the selected site.</p>
+</section>
+<h2>Full routes and commands</h2>
 <div class="picker">
   <div id="tasks" role="group" aria-label="Task"></div>
   <section id="result" aria-live="polite">
@@ -183,6 +235,98 @@ if (location.hostname === 'scrapefold.com') {
   analytics.dataset.ga4 = 'G-4ZY26YBTS8';
   document.head.append(analytics);
 }
+const redditAccess = 'Reddit search uses REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET. If set, MONID_API_KEY takes priority and can spend credit.';
+function engineTag(name, keyed, info) {
+  const tag = document.createElement('code');
+  tag.className = keyed ? 'key' : 'free';
+  tag.textContent = (keyed ? '◆ ' : '○ ') + name;
+  tag.title = info.env.join(', ');
+  return tag;
+}
+function fetchReason(info) {
+  const has = flag => info.capabilities.includes(flag);
+  if (has('site_classified')) return info.requires_api_key
+    ? 'Site-specific access with ' + info.env.join(' and ') + '.'
+    : 'Site-specific reader without a key.';
+  if (has('output_native_markdown')) return 'Returns native Markdown and supports JavaScript.';
+  if (has('screenshot')) return 'Can render JavaScript and capture screenshots.';
+  if (has('js_rendering')) return has('stealth') ? 'Combines JavaScript rendering with stealth.' : 'Runs JavaScript for dynamic pages.';
+  return has('stealth') ? 'Adds stealth without running JavaScript.' : 'Reads plain HTML without a browser.';
+}
+function shortlist(data) {
+  const source = $('source'), geo = $('geo'), budget = $('budget');
+  const controls = [source, geo, budget];
+  const params = new URLSearchParams(location.search);
+  for (const control of controls) {
+    const value = params.get(control.id);
+    if ([...control.options].some(option => option.value === value)) control.value = value;
+  }
+  const sources = {
+    web: ['static_general', '', 'page'],
+    ru: ['geofenced', 'ru', 'Russian page'],
+    reddit: ['reddit', 'reddit.com', 'Reddit thread'],
+    telegram: ['telegram', 't.me', 'public Telegram channel'],
+    amazon: ['amazon_product', 'amazon.com', 'Amazon product'],
+    avito: ['classifieds', 'avito.ru', 'Avito listing']
+  };
+  const searchReasons = {
+    duckduckgo: 'Searches the web without a key.',
+    reddit: 'Finds posts in a subreddit and includes comments.',
+    serpapi_yandex: 'Searches Yandex for Russian sites.',
+    google: 'Tries configured Google providers in order.',
+    exa: 'One key covers both web search and page fetches.'
+  };
+  function update() {
+    geo.disabled = source.value !== 'web';
+    if (geo.disabled) geo.value = source.value === 'avito' ? 'ru' : 'global';
+    const url = new URL(location.href);
+    for (const control of controls) url.searchParams.set(control.id, control.value);
+    history.replaceState(null, '', url);
+
+    const [route, site, target] = sources[source.value === 'web' && geo.value === 'ru' ? 'ru' : source.value];
+    const pick = data.picks[route][budget.value];
+    $('tools').replaceChildren();
+    function add(stage, name, info, reason) {
+      const row = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = stage;
+      const why = document.createElement('span');
+      why.textContent = reason;
+      row.append(label, ' ', engineTag(name, info.requires_api_key, info), ' ', why);
+      $('tools').append(row);
+    }
+    add('Search', pick.search, data.search[pick.search], searchReasons[pick.search]);
+    for (const name of pick.fetch) add('Fetch', name, data.fetch[name], fetchReason(data.fetch[name]));
+
+    const nativeReddit = pick.search === 'reddit';
+    const scope = site && !nativeReddit ? `site:${site} ` : '';
+    const subreddit = nativeReddit ? ' --subreddit "$SUBREDDIT"' : '';
+    const guide = ['Set QUERY to your search terms.'];
+    if (nativeReddit) guide.push('Set SUBREDDIT to the community name.', redditAccess);
+    if (source.value === 'reddit' && !nativeReddit) guide.push('This finds indexed pages only.');
+    guide.push(`Set URL to the ${target} link you choose. Fetch stops at the first usable response.`);
+    if (geo.value === 'ru') guide.push('For a Russian exit, configure SCRAPEFOLD_RU_PROXY.');
+    if (budget.value === 'tier') guide.push('Remove keyed engines from --engines unless you have confirmed enough free quota.');
+    if (budget.value === 'paid') guide.push('Keyed tools may charge per attempt.');
+    $('guide').textContent = guide.join(' ');
+    $('commands').textContent = `scrapefold search "${scope}$QUERY" --engine ${pick.search}${subreddit} --count 3 --json\n` +
+      `scrapefold fetch "$URL" --engines ${pick.fetch.join(',')} --json`;
+    $('agent').textContent = 'Copy for your agent';
+  }
+  $('conditions').onchange = update;
+  $('agent').onclick = async () => {
+    try {
+      const choice = controls.map(control => control.selectedOptions[0].textContent).join(' · ');
+      await navigator.clipboard.writeText(choice + '\n' + $('brief').innerText);
+      $('agent').textContent = 'Copied';
+    } catch {
+      window.getSelection().selectAllChildren($('brief'));
+      $('agent').textContent = 'Select text to copy';
+    }
+  };
+  update();
+  $('shortlist').hidden = false;
+}
 const notes = {
   "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
   "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
@@ -258,12 +402,10 @@ function picker(data) {
     function step(names, registry) {
       const li = document.createElement('li');
       for (const name of names) {
-        const info = registry[name], tag = document.createElement('code');
+        const info = registry[name];
         const keyed = info.requires_api_key || (task === 'LinkedIn' && name === 'keenable');
-        tag.className = keyed ? 'key' : 'free';
-        tag.textContent = (keyed ? '◆ ' : '○ ') + name;
+        const tag = engineTag(name, keyed, info);
         if (info.free_tier) tag.append(Object.assign(document.createElement('span'), {className:'free', textContent:' ✓'}));
-        tag.title = info.env.join(', ');
         li.append(tag);
       }
       $('steps').append(li);
@@ -278,8 +420,8 @@ function picker(data) {
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
       if (task === "Classifieds") $("command").textContent = "scrapefold classifieds https://www.avito.ru/moskva/kvartiry/prodam --pages 2 --json";
       if (task === 'Reddit') {
-        $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
-        $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
+        $('command').textContent = 'scrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json\nscrapefold fetch "$URL" --json';
+        $('detail').textContent += ' ' + redditAccess + ' Set URL to a thread link from the results.';
       }
     } else if (task === 'Page monitoring') {
       $('command').textContent = 'scrapefold monitor list --json';
@@ -322,6 +464,7 @@ fetch('engines.json').then(response => {
   if (!response.ok) throw new Error(response.statusText);
   return response.json();
 }).then(data => {
+  shortlist(data);
   picker(data);
   catalogTable('fetch', data.fetch);
   catalogTable('search', data.search);
