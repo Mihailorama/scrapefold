@@ -1,19 +1,23 @@
 # Watch HTML pages with changedetection.io and Scrapefold
 
-Use [the fetcher plugin](../../integrations/changedetection) on individual watches that
-get a block page or need JavaScript. It returns HTML for changedetection.io's CSS and
-XPath filters, the response headers, HTTP status and final URL. The plugin uses
+Select Scrapefold for individual watches that get a block page or need JavaScript.
+The [fetcher](../../src/scrapefold/integrations/changedetection.py) ships with Scrapefold.
+It returns HTML for changedetection.io's CSS and XPath filters, the response headers,
+HTTP status and final URL. The plugin uses
 [changedetection.io's fetcher hook](https://github.com/dgtlmoon/changedetection.io/blob/da4e6b238725d1dd35c1e617bc6e51084e958d4f/changedetectionio/pluggy_interface.py#L99-L107).
 Neither application needs a patch.
 
 ## Install
 
-From the Scrapefold checkout, use the Python environment that runs changedetection.io.
-The optional extra installs Scrapefold and its HTTP impersonation dependency.
+In the Python environment that runs changedetection.io, install a Scrapefold release
+that includes the fetcher. The `impersonate` extra adds the second HTTP client.
 
 ```sh
-python -m pip install './integrations/changedetection[scrapefold]'
+python -m pip install 'scrapefold[impersonate]'
 ```
+
+To try an unreleased checkout, run `python -m pip install '.[impersonate]'` from
+the Scrapefold repository root instead.
 
 Restart changedetection.io. Check **Settings → Info** for `cdio_scrapefold`, then
 select **Scrapefold** as the watch's fetch method. The API value is
@@ -40,7 +44,7 @@ as a process argument. Keep secrets out of paths. Enabling Lightpanda rejects
 watches with request headers, proxies, query strings or fragments. The HTTP engines
 require same-host redirects. Lightpanda checks the destination after navigation, so
 use network isolation if the browser must never reach internal addresses. A watch
-proxy requires an engine that supports it, such as `impersonate`.
+proxy works with both HTTP engines.
 
 A non-200 response is a watch error unless **Ignore status codes** is enabled.
 Missing status, missing HTML and suspected block pages with HTTP 200 fail the
@@ -59,8 +63,10 @@ one request per line.
 
 After each check finishes, open its history or read
 `GET /api/v1/watch/{uuid}/history/latest`. Expect the example domain's explanatory
-paragraph and the rendered quotations respectively. For the offline regression
-tests, install the repository's test dependencies in the same environment and run
-`python -m pytest -q integrations/changedetection/tests`.
+paragraph and the rendered quotations respectively.
+
+To run the offline tests from the Scrapefold repository root, use
+`python -m pip install -e '.[test]'` and `python -m pytest -q tests/test_changedetection.py`.
+The tests use a stub of the host's plugin API and run without changedetection.io installed.
 
 Tracked in SCRAPEFOLD-45.
