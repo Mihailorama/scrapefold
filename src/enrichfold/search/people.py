@@ -40,32 +40,37 @@ class PeopleSearchProvider(Protocol):
 _PROFILE = re.compile(
     r"(?:https?://)?(?:www\.|[a-z]{2}\.)?linkedin\.com/in/([^/?#\s]+)/?(?:[?#].*)?", re.I
 )
-_JOB = re.compile(r"([^:]+?) (?:at|@) (.+)")
+_EMPHASIS = re.compile(r"\*+|(?<!\w)_+|_+(?!\w)")
+_JOB = re.compile(r"([^:]+?)\s+(?:at|@)\s+(.+)")
 
 
 def _profile(hit: SearchResult, url: str) -> PersonProfile:
-    title = re.sub(r"(?:^|[-\u2013\u2014|]\s*)LinkedIn$", "", hit.title.strip(), flags=re.I)
+    title = _EMPHASIS.sub("", hit.title).strip()
+    snippet = _EMPHASIS.sub("", hit.snippet).strip()
+    title = re.sub(r"(?:^|[-\u2013\u2014|]\s*)LinkedIn$", "", title, flags=re.I)
     name, *details = re.split(r"\s+[-\u2013\u2014]\s+", title.strip(), maxsplit=2)
     headline = details[0] if details else ""
     company = details[1] if len(details) > 1 else ""
 
-    if not name and (view := re.search(r"View (.+?)[\u2019']s profile\b", hit.snippet, re.I)):
-        name = view[1]
+    if not name and (view := re.search(r"View (.+?)[\u2019']s profile\b", snippet, re.I)):
+        name = view[1].strip()
     if not company:
-        intro = re.split(r"[·•|\n]", hit.snippet, maxsplit=1)[0].strip()
+        intro = re.split(r"[·•|\n]", snippet, maxsplit=1)[0].strip()
         if job := _JOB.fullmatch(headline):
             headline, company = job.groups()
         elif job := _JOB.fullmatch(intro):
-            headline = headline or job[1]
-            company = job[2]
+            if not headline and not re.search(r"^As\b|\b(?:I|my|we|our)\b", job[1], re.I):
+                headline = job[1]
+            company = re.split(r"[,.]|\s+I\b", job[2], maxsplit=1)[0].strip()
     fields = {
         key.lower(): value.strip()
-        for key, value in re.findall(r"\b(Location|Experience):\s*([^·•|\n]+)", hit.snippet, re.I)
+        for key, value in re.findall(r"\b(Location|Experience):\s*([^·•|\n]+)", snippet, re.I)
     }
+    company = company or fields.get("experience", "")
     return PersonProfile(
-        name=name,
-        headline=headline,
-        company=company or fields.get("experience", ""),
+        name=name.title() if name.islower() else name,
+        headline=headline if len(headline) <= 120 else "",
+        company=company if len(company) <= 120 else "",
         location=fields.get("location", ""),
         profile_url=url,
         engine=hit.engines[0] if hit.engines else "",

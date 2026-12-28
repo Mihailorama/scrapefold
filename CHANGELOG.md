@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
-- Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
 
 ### Added
 
 - Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
+- Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
 
 ## [0.21.0] - 2026-12-28
 

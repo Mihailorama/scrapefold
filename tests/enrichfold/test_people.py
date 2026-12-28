@@ -91,6 +91,62 @@ async def test_snippet_fills_missing_details(stub: AsyncMock) -> None:
     assert (jo.name, jo.headline, jo.company) == ("Jo Ng", "VP Sales", "West")
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("** Berlin, Germany", "Berlin, Germany"),
+        ("** Berlin und Umgebung, Deutschland", "Berlin und Umgebung, Deutschland"),
+    ],
+)
+async def test_strip_emphasis_from_profile_fields(stub: AsyncMock, raw: str, expected: str) -> None:
+    snippet = f"**Location:{raw} · 500+ connections"
+    stub.return_value = [
+        SearchHit(
+            "https://linkedin.com/in/ada",
+            " **Ada Lin** - _Head of **Data**_ - *Zalando* | LinkedIn ",
+            snippet,
+        )
+    ]
+    (lead,) = await search_people(location="Berlin")
+    assert (lead.name, lead.headline, lead.company) == ("Ada Lin", "Head of Data", "Zalando")
+    assert lead.location == expected
+    assert lead.snippet == snippet
+
+
+@pytest.mark.parametrize(
+    "intro",
+    [
+        "As the Head of Data Science and Analytics at "
+        "Zalando, Europe's leading online fashion platform, I lead a team ... web analytics.",
+        "I work at Zalando. I lead a team.",
+        "I work at Zalando I lead a team.",
+    ],
+)
+async def test_bio_only_supplies_the_organisation(stub: AsyncMock, intro: str) -> None:
+    stub.return_value = [SearchHit("https://linkedin.com/in/ada", "Ada Lin | LinkedIn", intro)]
+    (lead,) = await search_people(role="Head of Data", company="Zalando", location="Berlin")
+    assert (lead.headline, lead.company) == ("", "Zalando")
+
+
+async def test_drop_overlong_job_fields(stub: AsyncMock) -> None:
+    long_text = "x" * 121
+    stub.return_value = [
+        SearchHit("https://linkedin.com/in/ada", "Ada Lin", f"{long_text} at {long_text}")
+    ]
+    (lead,) = await search_people(company="Zalando")
+    assert (lead.headline, lead.company) == ("", "")
+
+
+async def test_title_case_only_lowercase_names(stub: AsyncMock) -> None:
+    stub.return_value = [
+        SearchHit("https://linkedin.com/in/arina", "arina izmailova"),
+        SearchHit("https://linkedin.com/in/alex", "LinkedIn", "View dr. alexander borek's profile"),
+        SearchHit("https://linkedin.com/in/jo", "Jo McDonald"),
+    ]
+    leads = await search_people(company="Zalando")
+    assert [lead.name for lead in leads] == ["Arina Izmailova", "Dr. Alexander Borek", "Jo McDonald"]
+
+
 async def test_no_hits(stub: AsyncMock) -> None:
     assert await search_people(keywords="quantum optics") == []
     stub.assert_awaited_once_with("site:linkedin.com/in quantum optics", SearchOptions())
