@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Add `SearchResult.published_at` and [`ground_value`](docs/enrichfold/README.md#ground-a-value-in-search-results) to trace a value to its best-ranked source and count supporting results (ENRICHFOLD-6).
 - Bundle a [changedetection.io fetcher](docs/integrations/changedetection.md) with Scrapefold for HTML watches with local HTTP fallback and optional JavaScript rendering (SCRAPEFOLD-45).
 
 - Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).

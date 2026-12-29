@@ -6,6 +6,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -51,6 +52,12 @@ class TregSearchEngine(SearchEngine):
                     title=str(item.get("title") or item.get("name") or ""),
                     snippet=str(
                         item.get("snippet") or item.get("description") or item.get("content") or ""
+                    ),
+                    published_at=parse_date(
+                        item.get("published_at")
+                        or item.get("publishedDate")
+                        or item.get("published_date")
+                        or item.get("date")
                     ),
                     raw=raw,
                 )

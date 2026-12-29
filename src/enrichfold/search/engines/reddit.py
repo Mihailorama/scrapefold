@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from enrichfold.monid import MonidClient, MonidResponse
+from enrichfold.search.dates import parse_date, unix_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -107,6 +108,8 @@ class RedditSearchEngine(SearchEngine):
                     url=url,
                     title=post["title"],
                     snippet="\n".join(filter(None, lines)),
+                    published_at=parse_date(post.get("created_at") or post.get("published_at"))
+                    or unix_date(post.get("created_utc")),
                     raw={
                         "comments": comments,
                         "search": _receipt(listing),
@@ -169,6 +172,7 @@ class RedditSearchEngine(SearchEngine):
                         url=_ORIGIN + post["permalink"],
                         title=post["title"],
                         snippet="\n".join(filter(None, lines)),
+                        published_at=unix_date(post.get("created_utc")),
                         raw={"comments": comments},
                     )
                 )

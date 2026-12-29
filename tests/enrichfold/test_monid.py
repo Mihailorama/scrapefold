@@ -130,7 +130,7 @@ async def test_reddit_search(httpx_mock, monkeypatch):
             output={
                 "posts": [
                     {"link": url.replace("Python", "other")},
-                    {"title": "News", "link": url},
+                    {"title": "News", "link": url, "created_at": "2026-02-04T12:00:00Z"},
                     {"link": url},
                 ]
             },
@@ -144,6 +144,7 @@ async def test_reddit_search(httpx_mock, monkeypatch):
     assert run.engines[0].cost_units == 0.00030
     (hit,) = run.results
     assert hit.url == url and hit.snippet == "Comment: A & B"
+    assert hit.published_at == "2026-02-04"
     assert hit.raw_by_engine["reddit"]["thread"] == {"run_id": "run2", "cost_usd": "0.00015"}
     _, listing, _, thread = httpx_mock.get_requests()
     assert json.loads(listing.content)["input"]["q"] == "asyncio (subreddit:Python)"

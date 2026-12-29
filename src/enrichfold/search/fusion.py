@@ -71,6 +71,7 @@ def reciprocal_rank_fusion(
                     "raw_by_engine": {},
                     "title": "",
                     "snippet": "",
+                    "published_at": None,
                     "url": hit.url,
                     "best_position": position,
                 }
@@ -79,6 +80,10 @@ def reciprocal_rank_fusion(
             entry["breakdown"][engine] = entry["breakdown"].get(engine, 0.0) + contribution
             entry["engines"].add(engine)
             entry["raw_by_engine"][engine] = dict(hit.raw)
+            if hit.published_at and (
+                entry["published_at"] is None or hit.published_at < entry["published_at"]
+            ):
+                entry["published_at"] = hit.published_at
             # Canonical url is the one from the engine that ranked it highest
             # (lowest position); first-seen wins ties.
             if position < entry["best_position"]:
@@ -102,6 +107,7 @@ def reciprocal_rank_fusion(
                 engines=tuple(sorted(entry["engines"])),
                 score_breakdown=dict(entry["breakdown"]),
                 raw_by_engine=entry["raw_by_engine"],
+                published_at=entry["published_at"],
             ),
         )
         for key, entry in agg.items()

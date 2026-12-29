@@ -27,6 +27,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -125,6 +126,7 @@ class ExaSearchEngine(SearchEngine):
                     url=url,
                     title=result.get("title", "") or "",
                     snippet=_snippet_for(result),
+                    published_at=parse_date(result.get("publishedDate")),
                     raw=dict(result),
                 )
             )

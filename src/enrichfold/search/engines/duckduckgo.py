@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -50,23 +51,29 @@ def _unwrap_ddg(href: str) -> str:
 
 
 class _DDGResultParser(HTMLParser):
-    """Collects ``result__a`` anchors (title + href) and ``result__snippet`` text."""
+    """Collect result links, snippets and optional timestamps beside the URL."""
 
     def __init__(self) -> None:
         super().__init__()
         self.results: list[dict[str, str]] = []
         self._in_title = False
         self._in_snippet = False
+        self._in_extras = False
         self._current_href: str | None = None
+        self._current_result: dict[str, str] | None = None
         self._title_parts: list[str] = []
         self._snippet_parts: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag != "a":
+        if tag not in ("a", "div"):
             return
         attrd = dict(attrs)
         classes = (attrd.get("class") or "").split()
-        if "result__a" in classes:
+        if tag == "div":
+            if "result" in classes:
+                self._current_result = None
+            self._in_extras = "result__extras__url" in classes
+        elif "result__a" in classes:
             self._in_title = True
             self._current_href = attrd.get("href")
             self._title_parts = []
@@ -79,8 +86,12 @@ class _DDGResultParser(HTMLParser):
             self._title_parts.append(data)
         elif self._in_snippet:
             self._snippet_parts.append(data)
+        elif self._in_extras and self._current_result and (date := parse_date(data)):
+            self._current_result["published_at"] = date
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "div":
+            self._in_extras = False
         if tag != "a":
             return
         if self._in_title:
@@ -88,13 +99,14 @@ class _DDGResultParser(HTMLParser):
             url = _unwrap_ddg(self._current_href or "")
             title = "".join(self._title_parts).strip()
             self._current_href = None
-            if url:
-                self.results.append({"url": url, "title": title, "snippet": ""})
+            self._current_result = {"url": url, "title": title, "snippet": ""} if url else None
+            if self._current_result:
+                self.results.append(self._current_result)
         elif self._in_snippet:
             self._in_snippet = False
             snippet = "".join(self._snippet_parts).strip()
-            if self.results and not self.results[-1]["snippet"]:
-                self.results[-1]["snippet"] = snippet
+            if self._current_result and not self._current_result["snippet"]:
+                self._current_result["snippet"] = snippet
 
 
 class DuckDuckGoSearchEngine(SearchEngine):
@@ -131,6 +143,7 @@ class DuckDuckGoSearchEngine(SearchEngine):
                     url=item["url"],
                     title=item["title"],
                     snippet=item["snippet"],
+                    published_at=item.get("published_at"),
                     raw=raw,
                 )
             )
