@@ -1,0 +1,381 @@
+{
+  "checked": "2026-12-29",
+  "groups": {
+    "DuckDuckGo": {
+      "duckduckgo": {
+        "results": "DuckDuckGo, links mostly from Bing",
+        "entry": 0,
+        "lowest": "$0",
+        "free": "No key or API charge",
+        "text": "Snippets only",
+        "strength": "Works without credentials.",
+        "limit": "DuckDuckGo showed a bot check in our test on 2026-12-29.",
+        "sources": [
+          "https://duckduckgo.com/duckduckgo-help-pages/results/sources"
+        ]
+      }
+    },
+    "Google": {
+      "google": {
+        "results": "Google via fallback",
+        "entry": 1,
+        "lowest": "From $0.136",
+        "free": "Provider allowance",
+        "text": "Snippets only",
+        "strength": "Tries the next configured provider on error.",
+        "limit": "The rate depends on which provider answers.",
+        "sources": [
+          "https://serper.dev/",
+          "https://www.scrapingdog.com/pricing"
+        ]
+      },
+      "serper": {
+        "results": "Google",
+        "entry": 1,
+        "lowest": "$0.30 at 12.5M queries",
+        "free": "2,500 queries",
+        "text": "Snippets only",
+        "strength": "Supports country and language settings.",
+        "limit": "Prepaid credits expire after six months.",
+        "sources": [
+          "https://serper.dev/"
+        ]
+      },
+      "scrapingdog": {
+        "results": "Google Light",
+        "entry": 1,
+        "lowest": "$0.136 at $30,000/month",
+        "free": "20 Light searches",
+        "text": "Snippets only",
+        "strength": "Supports country targeting.",
+        "limit": "Advanced results double the five-credit cost.",
+        "sources": [
+          "https://www.scrapingdog.com/pricing",
+          "https://docs.scrapingdog.com/google-search-scraper-api"
+        ]
+      },
+      "dataforseo_standard": {
+        "results": "Google, standard queue",
+        "entry": 1.2,
+        "lowest": "$1.20",
+        "free": "$1 trial",
+        "text": "Snippets only",
+        "strength": "Checks for poisoned results by default.",
+        "limit": "Polling can take minutes.",
+        "sources": [
+          "https://dataforseo.com/pricing/serp/google-organic-serp-api",
+          "https://dataforseo.com/pricing"
+        ]
+      },
+      "brightdata": {
+        "results": "Google",
+        "entry": 1.5,
+        "lowest": "$1.30 for extra requests on Scale",
+        "free": "5,000 requests/month",
+        "text": "Snippets only",
+        "strength": "Bills successful requests only.",
+        "limit": "Needs a SERP zone and an API key.",
+        "sources": [
+          "https://brightdata.com/pricing/serp"
+        ]
+      },
+      "dataforseo": {
+        "results": "Google, live",
+        "entry": 4,
+        "lowest": "$4",
+        "free": "$1 trial",
+        "text": "Snippets only",
+        "strength": "Checks for poisoned results in one live call.",
+        "limit": "Each additional page costs extra.",
+        "sources": [
+          "https://dataforseo.com/pricing/serp/google-organic-serp-api",
+          "https://dataforseo.com/pricing"
+        ]
+      },
+      "searchapi": {
+        "results": "Google",
+        "entry": 4,
+        "lowest": "$1 at 5M searches",
+        "free": "100 searches at signup",
+        "text": "Snippets only",
+        "strength": "Supports country and language settings.",
+        "limit": "Hourly limit of 20% of the plan quota.",
+        "sources": [
+          "https://www.searchapi.io/pricing"
+        ]
+      },
+      "outscraper": {
+        "results": "Google, separate from fallback",
+        "entry": 5,
+        "lowest": "$3 above 100,000 pages",
+        "free": "First 10 pages",
+        "text": "Snippets only",
+        "strength": "Supports region and language settings.",
+        "limit": "Requests one page per query.",
+        "sources": [
+          "https://outscraper.com/pricing/"
+        ]
+      },
+      "serpapi_google": {
+        "results": "Google via SerpApi",
+        "entry": 25,
+        "lowest": "$2.75 reserved plus $3,750/month",
+        "free": "250 searches/month shared",
+        "text": "Snippets only",
+        "strength": "Cached searches use no quota.",
+        "limit": "Starter allows 200 searches per hour.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/search-api"
+        ]
+      }
+    },
+    "Yandex": {
+      "serpapi_yandex": {
+        "results": "Yandex via SerpApi",
+        "entry": 25,
+        "lowest": "$2.75 reserved plus $3,750/month",
+        "free": "250 searches/month shared",
+        "text": "Snippets only",
+        "strength": "Requests fresh results from yandex.ru.",
+        "limit": "Bypasses the free cache on every request.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/yandex-search-api"
+        ]
+      }
+    },
+    "Bing": {
+      "serpapi_bing": {
+        "results": "Bing via SerpApi",
+        "entry": 25,
+        "lowest": "$2.75 reserved plus $3,750/month",
+        "free": "250 searches/month shared",
+        "text": "Snippets only",
+        "strength": "Supports a language and country pair.",
+        "limit": "Uses one shared SerpApi quota with Google and Yandex.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/bing-search-api"
+        ]
+      }
+    },
+    "Independent and AI web search": {
+      "jina": {
+        "results": "Jina Reader",
+        "entry": 0.5,
+        "lowest": "$0.45 minimum",
+        "free": "10M tokens for noncommercial use",
+        "text": "Full text in raw results",
+        "strength": "Reads pages with the search.",
+        "limit": "Bills at least 10,000 tokens per request.",
+        "sources": [
+          "https://jina.ai/pricing",
+          "https://jina.ai/reader/"
+        ]
+      },
+      "parallel": {
+        "results": "Parallel Fast",
+        "entry": 1,
+        "lowest": "$1",
+        "free": "$5/month with a card and up to $80 at signup",
+        "text": "Excerpts",
+        "strength": "Returns passages for each query.",
+        "limit": "Results beyond ten cost extra.",
+        "sources": [
+          "https://docs.parallel.ai/getting-started/pricing",
+          "https://parallel.ai/pricing"
+        ]
+      },
+      "seltz": {
+        "results": "Seltz Pro",
+        "entry": 3,
+        "lowest": "$3",
+        "free": "$25/month",
+        "text": "Page text",
+        "strength": "Reranks results from its own index.",
+        "limit": "Returns up to 20,000 characters per result by default.",
+        "sources": [
+          "https://docs.seltz.ai/pricing.md",
+          "https://docs.seltz.ai/search/guides/choose-a-tier.md",
+          "https://docs.seltz.ai/search/search-concepts.md"
+        ]
+      },
+      "keenable": {
+        "results": "Keenable",
+        "entry": 4,
+        "lowest": "$1 with dedicated capacity at 100+ requests/s",
+        "free": "100,000 requests/month with a key",
+        "text": "Snippets only",
+        "strength": "Also works without a key when named.",
+        "limit": "Keyless requests share a pool of 1,000 per hour per IP.",
+        "sources": [
+          "https://keenable.ai/pricing"
+        ]
+      },
+      "browserbase": {
+        "results": "Parallel Advanced via Browserbase",
+        "entry": 5,
+        "lowest": "$5",
+        "free": "1,000 searches/month shared",
+        "text": "No, titles and links",
+        "strength": "Can switch providers for unsupported parameters.",
+        "limit": "Returns up to 25 results per call.",
+        "sources": [
+          "https://docs.browserbase.com/platform/search/overview",
+          "https://www.browserbase.com/pricing"
+        ]
+      },
+      "linkup": {
+        "results": "Linkup Standard",
+        "entry": 5,
+        "lowest": "$5",
+        "free": "Refill to $20/month for eligible work emails",
+        "text": "Excerpts",
+        "strength": "Selects passages relevant to the query.",
+        "limit": "A written answer costs extra.",
+        "sources": [
+          "https://docs.linkup.so/pages/documentation/development/pricing",
+          "https://docs.linkup.so/pages/documentation/endpoints/search/overview"
+        ]
+      },
+      "nimble": {
+        "results": "Nimble Standard",
+        "entry": 5,
+        "lowest": "$5",
+        "free": "5,000 API calls/month",
+        "text": "Descriptions",
+        "strength": "Supports location and locale.",
+        "limit": "Full pages cost extra.",
+        "sources": [
+          "https://docs.nimbleway.com/nimble-sdk/admin/pricing.md",
+          "https://docs.nimbleway.com/nimble-sdk/web-tools/search.md"
+        ]
+      },
+      "tinyfish": {
+        "results": "TinyFish",
+        "entry": 5,
+        "lowest": "$1.50 with a $3 one-hour FastPass",
+        "free": "Hobby, 30 requests/min",
+        "text": "Snippets only",
+        "strength": "Builder has no monthly minimum.",
+        "limit": "Hobby stops at the free limit.",
+        "sources": [
+          "https://www.tinyfish.ai/pricing",
+          "https://docs.tinyfish.ai/account-billing/limits"
+        ]
+      },
+      "you": {
+        "results": "You.com web or news",
+        "entry": 5,
+        "lowest": "$5",
+        "free": "$10 at signup plus $90 after verification",
+        "text": "Descriptions",
+        "strength": "Includes up to 100 results per call.",
+        "limit": "Live page extraction costs extra.",
+        "sources": [
+          "https://you.com/docs/pricing.md"
+        ]
+      },
+      "exa": {
+        "results": "Exa Auto",
+        "entry": 7,
+        "lowest": "$7",
+        "free": "$10/month plus $10 signup bonus",
+        "text": "No text requested",
+        "strength": "Supports optional page text and highlights.",
+        "limit": "Results beyond ten cost extra.",
+        "sources": [
+          "https://exa.ai/pricing",
+          "https://exa.ai/docs/reference/search"
+        ]
+      },
+      "tavily": {
+        "results": "Tavily Basic",
+        "entry": 8,
+        "lowest": "$5 on Growth",
+        "free": "1,000 credits/month",
+        "text": "Excerpts",
+        "strength": "One credit covers a basic search.",
+        "limit": "The adapter omits raw page content.",
+        "sources": [
+          "https://docs.tavily.com/documentation/api-credits",
+          "https://docs.tavily.com/documentation/api-reference/endpoint/search"
+        ]
+      }
+    },
+    "News": {
+      "sproutsdata": {
+        "results": "SproutsData news articles",
+        "entry": 5.95,
+        "lowest": "$5.95",
+        "free": "Signup balance expires after 90 days",
+        "text": "Summaries",
+        "strength": "Empty searches are free.",
+        "limit": "Auto charges extra after ten rows.",
+        "sources": [
+          "https://dashboard.sproutsdata.ai/docs/guides/credits",
+          "https://sproutsdata.ai/pricing"
+        ]
+      },
+      "twingly": {
+        "results": "Twingly News",
+        "entry": null,
+        "lowest": "not published",
+        "free": "100 trial requests",
+        "text": "Article text in raw results",
+        "strength": "Filters articles by country.",
+        "limit": "Five requests per second per key.",
+        "sources": [
+          "https://www.twingly.com/news-api/"
+        ]
+      }
+    },
+    "Social": {
+      "reddit": {
+        "results": "Reddit via OAuth or Monid",
+        "entry": 1.65,
+        "lowest": "$1.65 via Monid for 10 threads",
+        "free": "Not specified",
+        "text": "Posts and comments",
+        "strength": "Includes up to three comments per post.",
+        "limit": "Monid bills one search plus one call per retained thread.",
+        "sources": [
+          "https://monid.ai/tools/reddit.md",
+          "reddit.md"
+        ]
+      },
+      "lurkapi": {
+        "results": "X via LurkAPI",
+        "entry": 8.36,
+        "lowest": "$5.31 at 500,000 credits",
+        "free": "100 credits at signup, refills to 20 daily",
+        "text": "Post text",
+        "strength": "Supports X search operators.",
+        "limit": "One page costs nine credits.",
+        "sources": [
+          "https://lurkapi.com/docs/twitter/search",
+          "https://lurkapi.com/pricing"
+        ]
+      }
+    },
+    "Other": {
+      "treg": {
+        "results": "Treg web providers",
+        "entry": 0.89,
+        "lowest": "$0.89",
+        "free": "$1 signup credit",
+        "text": "Varies by provider",
+        "strength": "Selects a provider for each query.",
+        "limit": "Fields vary by provider.",
+        "sources": [
+          "https://treg.to/catalog/web",
+          "https://treg.to/pricing"
+        ]
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ from html import escape
 from pathlib import Path
 
 from enrichfold.search import PerplexityAnswerEngine
+from enrichfold.search.api import _NOT_DEFAULT
 from enrichfold.search.engines.google_search import GOOGLE_ORDER
 from enrichfold.search.places import PROVIDERS
 from scrapefold.engines import get_engine, list_engine_names
@@ -124,6 +125,7 @@ def catalog() -> dict:
             for route in PAID_SEARCH
         },
         "google": list(GOOGLE_ORDER),
+        "named_only": sorted(_NOT_DEFAULT),
         "monitor": get_engine("firecrawl").NAME,
         "answer": {
             "name": PerplexityAnswerEngine.NAME,
@@ -143,8 +145,8 @@ def render(page: str, data: dict) -> str:
     fetch, search = data["fetch"], data["search"]
     description = (
         f"Pick the right tool for each job from {len(fetch)} fetch engines and {len(search)} search APIs "
-        "in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. "
-        "Firecrawl, Exa, Tavily and more, compared."
+        "in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. "
+        "Compare search sources, prices and free allowances."
     )
     markdown = ", ".join(
         n
@@ -159,23 +161,23 @@ def render(page: str, data: dict) -> str:
     faq = [
         (
             "Firecrawl alternatives",
-            "What are the best Firecrawl alternatives?",
+            "Which engines return Markdown without a key?",
             f"For native Markdown without an API key, try {markdown}. For a native crawl endpoint, the registry lists {crawlers}.",
         ),
         (
-            "Exa vs Tavily, and when you need neither",
-            "Exa vs Tavily: which one?",
-            f"Exa handles both URL fetches and search with {search['exa']['env'][0]}. Tavily is a search engine here and uses {search['tavily']['env'][0]}. For keyless search, try {keyless}.",
+            "Web search without a key",
+            "What runs without API keys?",
+            f"Run scrapefold search with a query to use {keyless}. Add --engines keenable to use the shared public quota at Keenable instead.",
         ),
         (
-            "Best SERP API for agents",
-            "Which SERP API is best for AI agents?",
-            f"For Google results with fallback, choose google. It tries configured providers in this order: {', '.join(data['google'])}.",
+            "Google, Yandex and Bing",
+            "Which provider returns the results?",
+            f"Google tries configured providers in this order. {', '.join(data['google'])}. Outscraper returns Google results separately. Choose serpapi_yandex for Yandex or serpapi_bing for Bing.",
         ),
         (
             "Web search MCP",
-            "Is there a web search MCP server that combines several engines?",
-            f"Yes. Install {mcp['extra']} and start {mcp['command']}. Pass exa,tavily as the {mcp['parameter']} parameter of the {mcp['tool']} tool to combine both.",
+            "How do I combine search engines?",
+            f"Install {mcp['extra']} and start {mcp['command']}. Leave {mcp['parameter']} unset for the default {mcp['tool']} or pass a comma-separated list such as duckduckgo,google.",
         ),
         (
             "Reddit",

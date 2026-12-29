@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Compare and select every search engine in [Tools](docs/tools/index.html#comparison) with prices and free allowances. Update Google fallback order and cost estimates (ENRICHFOLD-39).
 - Search Bing with `--engines serpapi_bing` and `SERPAPI_API_KEY`. It runs only when named (ENRICHFOLD-39).
 - Add `SearchResult.published_at` and [`ground_value`](docs/enrichfold/README.md#ground-a-value-in-search-results) to trace a value to its best-ranked source and count supporting results (ENRICHFOLD-6).
 - Bundle a [changedetection.io fetcher](docs/integrations/changedetection.md) with Scrapefold for HTML watches with local HTTP fallback and optional JavaScript rendering (SCRAPEFOLD-45).

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Best Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
+<title>Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
 <!-- generated meta -->
-<meta name="description" content="Pick the right tool for each job from 53 fetch engines and 28 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
-<meta property="og:title" content="Best Web Scraping Tools and Search APIs, by Task | Scrapefold">
-<meta property="og:description" content="Pick the right tool for each job from 53 fetch engines and 28 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta name="description" content="Pick the right tool for each job from 53 fetch engines and 28 search APIs in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Compare search sources, prices and free allowances.">
+<meta property="og:title" content="Web Scraping Tools and Search APIs, by Task | Scrapefold">
+<meta property="og:description" content="Pick the right tool for each job from 53 fetch engines and 28 search APIs in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Compare search sources, prices and free allowances.">
 <!-- end meta -->
 <link rel="canonical" href="https://scrapefold.com/tools/"> <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity (canonical loads nothing) -->
 <link rel="icon" href="../assets/favicon.svg">
@@ -74,8 +74,29 @@ th[aria-sort=descending] button::after { content:" ↓" }
 td { padding:11px 13px; border-top:1px solid var(--line); color:var(--muted) }
 td:first-child { color:var(--text) }
 tr:hover { background:var(--card) }
+#result.searching .output { position:sticky; top:0; z-index:1; padding-block:8px; background:var(--card) }
+#access { margin:0; font-size:14px }
+#web a { scroll-margin-top:260px }
+#command span { display:inline-block }
+#choices { padding:0; border:0; margin:0; min-width:0 }
+#choices legend { font-weight:700; padding:0 }
+#choices h4 { margin:12px 0 3px; border-top:1px solid var(--line); padding-top:10px }
+#choices label { display:inline-flex; align-items:center; gap:7px; padding:7px 15px 7px 0; cursor:pointer; font-size:14px }
+#choices input { width:17px; height:17px; margin:0; accent-color:var(--accent); scroll-margin-top:270px }
+#choices label:has(:checked) { color:var(--ok) }
+#prices h3 { margin-top:32px; color:var(--accent) }
+#prices article { display:grid; grid-template-columns:1.15fr 1fr 1fr 1.4fr; gap:16px; border-top:1px solid var(--line); padding:16px 0; font-size:14px; overflow-wrap:anywhere }
+#prices h4 { margin:0 0 4px; font: bold 15px monospace }
+#prices a { display:inline-block; padding:6px 12px 0 0 }
+#prices dl { margin:0 }
+#prices dt { color:var(--muted) }
+#prices dd { margin:0 }
+#prices dd + dt { margin-top:8px }
 #faq { max-width:76ch; overflow-wrap:anywhere }
 @media(max-width:720px) {
+  #prices article { grid-template-columns:1fr 1fr; gap:12px; font-size:15px }
+  #prices article > :first-child,#prices article > :last-child { grid-column:1 / -1 }
+  #choices label { min-height:44px }
   #conditions { grid-template-columns:1fr; gap:10px }
   #tools code { min-width:0; max-width:100%; margin-right:0 }
   #tools span { display:block }
@@ -91,7 +112,7 @@ tr:hover { background:var(--card) }
 <body>
 <nav aria-label="Main">
   <a href="/"><img src="../assets/favicon.svg" width="22" height="22" alt="">Scrapefold</a>
-  <a href="#fetch">Fetch</a><a href="#search">Search</a><a href="#faq">FAQ</a>
+  <a href="#fetch">Fetch</a><a href="#search">Search</a><a href="#comparison">Prices</a><a href="#faq">FAQ</a>
 </nav>
 <main>
 <h1>Which web scraping tool or search API for which task</h1>
@@ -137,8 +158,17 @@ tr:hover { background:var(--card) }
 <div class="picker">
   <div id="tasks" role="group" aria-label="Task"></div>
   <section id="result" aria-live="polite">
-    <div class="row"><h3 id="task">Loading engines…</h3><button id="copy" hidden>Copy command</button></div>
-    <pre id="command"></pre>
+    <div class="output">
+      <div class="row"><h3 id="task">Loading engines…</h3><button id="copy" hidden>Copy command</button></div>
+      <pre id="command"></pre>
+      <div id="access" class="note" hidden></div>
+    </div>
+    <div id="web" hidden>
+      <p>By default, Scrapefold runs DuckDuckGo and configured engines in parallel and merges their rankings, skipping engines marked “only when named”. Google counts as one engine with fallback.</p>
+      <p id="fallback"></p>
+      <p><a href="#comparison">Compare prices and results</a></p>
+      <fieldset id="choices"><legend>Choose a search engine</legend></fieldset>
+    </div>
     <div class="row"><strong id="route"></strong><select id="vendor" aria-label="Detected protection" hidden></select></div>
     <div class="legend"><span class="free">○ No key</span> &nbsp; <span id="tier" class="free">✓ Free tier</span> &nbsp; <span class="key">◆ Key required</span></div>
     <ol id="steps"></ol>
@@ -150,26 +180,32 @@ tr:hover { background:var(--card) }
 <p class="note">Install <code>scrapefold</code> for the CLI commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
 <section id="catalog">
   <div class="row"><label for="filter">Filter both tables</label><input id="filter" type="search" placeholder="Engine, capability or variable"></div>
-  <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials.</p>
+  <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials. Keenable also accepts keyless searches when named.</p>
   <h2 id="fetch">All fetch engines</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="fetch"><table aria-labelledby="fetch"></table></div>
   <h2 id="search">All search engines</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="search"><table aria-labelledby="search"></table></div>
 </section>
+<section aria-labelledby="comparison">
+  <h2 id="comparison">Compare search engines</h2>
+  <p class="note">Prices in USD per 1,000 searches, checked <time id="checked"></time>. The command requests ten results. Entry uses pay as you go or the first paid plan. The lowest rate can require a commitment. Jina rates are minimums. Reddit assumes ten threads per Monid search.</p>
+  <p class="note">Page text describes the search response. The CLI shows the snippet field. Python also exposes raw results in <code>raw_by_engine</code>.</p>
+  <div id="prices"></div>
+</section>
 <section id="faq" aria-label="Frequently asked questions">
 <!-- generated faq -->
 <h2>Firecrawl alternatives</h2>
-<h3>What are the best Firecrawl alternatives?</h3>
+<h3>Which engines return Markdown without a key?</h3>
 <p>For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl.</p>
-<h2>Exa vs Tavily, and when you need neither</h2>
-<h3>Exa vs Tavily: which one?</h3>
-<p>Exa handles both URL fetches and search with EXA_API_KEY. Tavily is a search engine here and uses TAVILY_API_KEY. For keyless search, try duckduckgo.</p>
-<h2>Best SERP API for agents</h2>
-<h3>Which SERP API is best for AI agents?</h3>
-<p>For Google results with fallback, choose google. It tries configured providers in this order: serper, scrapingdog, dataforseo, brightdata, searchapi, serpapi_google.</p>
+<h2>Web search without a key</h2>
+<h3>What runs without API keys?</h3>
+<p>Run scrapefold search with a query to use duckduckgo. Add --engines keenable to use the shared public quota at Keenable instead.</p>
+<h2>Google, Yandex and Bing</h2>
+<h3>Which provider returns the results?</h3>
+<p>Google tries configured providers in this order. serper, scrapingdog, brightdata, dataforseo, searchapi, serpapi_google. Outscraper returns Google results separately. Choose serpapi_yandex for Yandex or serpapi_bing for Bing.</p>
 <h2>Web search MCP</h2>
-<h3>Is there a web search MCP server that combines several engines?</h3>
-<p>Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both.</p>
+<h3>How do I combine search engines?</h3>
+<p>Install scrapefold[mcp] and start scrapefold mcp. Leave engines unset for the default search or pass a comma-separated list such as duckduckgo,google.</p>
 <h2>Reddit</h2>
 <h3>How do I scrape Reddit?</h3>
 <p>Run scrapefold scrape https://www.reddit.com/r/python/ to fetch a subreddit. The first step races available engines from this group: lurkapi, scrapecreators, socialcrawl, apify_actor, requests, impersonate.</p>
@@ -179,7 +215,7 @@ tr:hover { background:var(--card) }
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "What are the best Firecrawl alternatives?",
+      "name": "Which engines return Markdown without a key?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl."
@@ -187,26 +223,26 @@ tr:hover { background:var(--card) }
     },
     {
       "@type": "Question",
-      "name": "Exa vs Tavily: which one?",
+      "name": "What runs without API keys?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Exa handles both URL fetches and search with EXA_API_KEY. Tavily is a search engine here and uses TAVILY_API_KEY. For keyless search, try duckduckgo."
+        "text": "Run scrapefold search with a query to use duckduckgo. Add --engines keenable to use the shared public quota at Keenable instead."
       }
     },
     {
       "@type": "Question",
-      "name": "Which SERP API is best for AI agents?",
+      "name": "Which provider returns the results?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For Google results with fallback, choose google. It tries configured providers in this order: serper, scrapingdog, dataforseo, brightdata, searchapi, serpapi_google."
+        "text": "Google tries configured providers in this order. serper, scrapingdog, brightdata, dataforseo, searchapi, serpapi_google. Outscraper returns Google results separately. Choose serpapi_yandex for Yandex or serpapi_bing for Bing."
       }
     },
     {
       "@type": "Question",
-      "name": "Is there a web search MCP server that combines several engines?",
+      "name": "How do I combine search engines?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both."
+        "text": "Install scrapefold[mcp] and start scrapefold mcp. Leave engines unset for the default search or pass a comma-separated list such as duckduckgo,google."
       }
     },
     {
@@ -331,8 +367,8 @@ const notes = {
   "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
   "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
   "Page monitoring": "A scheduled monitor keeps check history and page diffs between visits.",
-  "Web search": "Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.",
-  "Answer with citations": "Use Exa for individual hits. This command returns a written answer with its source links.",
+  "Web search": "To merge two rankings, pass both names together with --engines duckduckgo,google.",
+  "Answer with citations": "Use search for individual hits. This command returns a written answer with its source links.",
   "Reddit": "Search finds candidate discussions. Fetch the thread URL to try Reddit-specific providers alongside direct requests.",
   "LinkedIn": "The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.",
   "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
@@ -386,6 +422,56 @@ function catalogTable(kind, engines) {
   $('filter').addEventListener('input', draw);
   draw();
 }
+function searchChoices(data, comparison) {
+  function element(parent, tag, text = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  function choice(name, title) {
+    const label = element($('choices'), 'label');
+    const radio = element(label, 'input');
+    radio.type = 'radio';
+    radio.name = 'engine';
+    radio.value = name;
+    radio.checked = !name;
+    label.append(title);
+  }
+  $('checked').textContent = comparison.checked;
+  $('fallback').textContent = 'Google tries configured providers until one answers. ' + data.google.join(' → ') + '. Outscraper runs separately.';
+  choice('', 'Default search');
+  for (const [group, engines] of Object.entries(comparison.groups)) {
+    element($('choices'), 'h4', group);
+    element($('prices'), 'h3', group);
+    const rows = Object.entries(engines).sort(([,a], [,b]) => (a.entry ?? Infinity) - (b.entry ?? Infinity));
+    for (const [name, info] of rows) {
+      const named = data.named_only.includes(name);
+      choice(name, name + (named ? ' · only when named' : ''));
+      const article = element($('prices'), 'article');
+      const title = element(article, 'div');
+      element(title, 'h4', name);
+      element(title, 'div', info.results);
+      if (named) element(title, 'div', 'Only when named').className = 'key';
+      info.sources.forEach((url, i) => {
+        const link = element(title, 'a', i ? 'Source ' + (i + 1) : 'Source');
+        link.href = url;
+        link.setAttribute('aria-label', name + ' source ' + (i + 1));
+      });
+      function pair(first, a, second, b) {
+        const list = element(article, 'dl');
+        element(list, 'dt', first);
+        element(list, 'dd', a);
+        element(list, 'dt', second);
+        element(list, 'dd', b);
+      }
+      const entry = info.entry == null ? 'not published' : '$' + info.entry;
+      pair('Entry / 1,000', name === 'google' ? 'From ' + entry : entry, 'Lowest / 1,000', info.lowest);
+      pair('Free allowance', info.free, 'Page text', info.text);
+      pair('Strength', info.strength, 'Limitation', info.limit);
+    }
+  }
+}
 function picker(data) {
   const vendor = $('vendor');
   for (const label of ['Cloudflare','DataDome','Akamai','PerimeterX']) {
@@ -395,7 +481,15 @@ function picker(data) {
     for (const button of $('tasks').children) button.setAttribute('aria-pressed', button.textContent === task);
     $('task').textContent = task;
     $('copy').textContent = 'Copy command';
-    $('why').replaceChildren(Object.assign(document.createElement('strong'), {textContent:'Why not just Exa? '}), notes[task]);
+    $('why').textContent = notes[task];
+    const web = task === 'Web search';
+    $('web').hidden = !web;
+    $('result').classList.toggle('searching', web);
+    $('access').hidden = !web;
+    $('route').hidden = web;
+    $('detail').hidden = web;
+    $('steps').hidden = web;
+    document.querySelector('#result .legend').hidden = web;
     $('tier').hidden = !data.examples[task] && task !== 'Protected site';
     vendor.hidden = task !== 'Protected site';
     $('steps').replaceChildren();
@@ -428,11 +522,22 @@ function picker(data) {
       $('route').textContent = 'Scheduled page checks';
       step([data.monitor], data.fetch);
       $('detail').textContent = 'Set FIRECRAWL_API_KEY. Use monitor create to schedule paid checks, checks to list runs, check to read diffs and delete to stop monitoring.';
-    } else if (task === 'Web search') {
-      $('command').textContent = 'scrapefold search "python async" --engines exa,tavily --json';
-      $('route').textContent = 'Parallel search · merged results';
-      step(['exa','tavily'], data.search);
-      $('detail').textContent = 'For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: ' + data.google.join(' → ') + '.';
+    } else if (web) {
+      const name = $('choices').querySelector(':checked').value;
+      $('command').textContent = 'scrapefold search "python async" ';
+      const flags = document.createElement('span');
+      flags.textContent = name ? '--engines ' + name + ' --json' : '--json';
+      $('command').append(flags);
+      const access = {
+        '': 'No key needed. Configured engines can spend credit.',
+        duckduckgo: 'No key needed.',
+        google: 'Set credentials for at least one Google fallback provider.',
+        keenable: 'No key needed when named. Set KEENABLE_API_KEY to include it by default.',
+        reddit: redditAccess,
+        brightdata: 'Set BRIGHTDATA_API_KEY and BRIGHTDATA_SERP_ZONE.',
+        dataforseo: 'Set DATAFORSEO_LOGIN or DATAFORSEO_USERNAME, plus DATAFORSEO_PASSWORD.'
+      };
+      $('access').textContent = access[name === 'dataforseo_standard' ? 'dataforseo' : name] || 'Set ' + data.search[name].env.join(' or ') + '.';
     } else {
       const answer = task === 'Answer with citations';
       const provider = answer ? data.answer : data.places;
@@ -450,6 +555,7 @@ function picker(data) {
     button.onclick = () => show(task);
     $('tasks').append(button);
   }
+  $('choices').onchange = () => show('Web search');
   vendor.onchange = () => show('Protected site');
   $('copy').hidden = !navigator.clipboard;
   $('copy').onclick = async () => {
@@ -460,11 +566,14 @@ function picker(data) {
   };
   show('Page to Markdown');
 }
-fetch('engines.json').then(response => {
+async function load(file) {
+  const response = await fetch(file);
   if (!response.ok) throw new Error(response.statusText);
   return response.json();
-}).then(data => {
+}
+Promise.all([load('engines.json'), load('search.json')]).then(([data, comparison]) => {
   shortlist(data);
+  searchChoices(data, comparison);
   picker(data);
   catalogTable('fetch', data.fetch);
   catalogTable('search', data.search);

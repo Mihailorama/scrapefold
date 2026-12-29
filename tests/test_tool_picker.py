@@ -4,6 +4,8 @@ import json
 import runpy
 from pathlib import Path
 
+from enrichfold.search.engines import get_search_engine, list_search_engine_names
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "docs/tools"
 DATA = json.loads((TOOLS / "engines.json").read_text())
@@ -22,6 +24,20 @@ def test_tool_picker_matches_registries() -> None:
     assert set(data["google"]) <= data["search"].keys()
     assert data["fetch"][data["monitor"]]["env"] == ["FIRECRAWL_API_KEY"]
     assert "scrapefold monitor list --json" in page
+
+
+def test_search_comparison_matches_registry_and_costs() -> None:
+    groups = json.loads((TOOLS / "search.json").read_text())["groups"]
+    rows = {name: row for group in groups.values() for name, row in group.items()}
+    assert len(rows) == sum(map(len, groups.values()))
+    assert rows.keys() == set(list_search_engine_names())
+    for name, row in rows.items():
+        assert row["sources"] and row["results"] and row["strength"] and row["limit"]
+        estimate = get_search_engine(name).ESTIMATED_COST_USD
+        if estimate is not None:
+            assert estimate == row["entry"] / 1000, name
+    prices = [groups["Google"][name]["entry"] for name in DATA["google"]]
+    assert prices == sorted(prices)
 
 
 def test_picks_follow_route_and_budget() -> None:

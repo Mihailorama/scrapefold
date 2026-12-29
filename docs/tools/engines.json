@@ -1557,10 +1557,18 @@
   "google": [
     "serper",
     "scrapingdog",
-    "dataforseo",
     "brightdata",
+    "dataforseo",
     "searchapi",
     "serpapi_google"
+  ],
+  "named_only": [
+    "dataforseo_standard",
+    "lurkapi",
+    "reddit",
+    "serpapi_bing",
+    "serpapi_yandex",
+    "sproutsdata"
   ],
   "monitor": "firecrawl",
   "answer": {
