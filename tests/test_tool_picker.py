@@ -27,11 +27,17 @@ def test_tool_picker_matches_registries() -> None:
 
 
 def test_search_comparison_matches_registry_and_costs() -> None:
-    groups = json.loads((TOOLS / "search.json").read_text())["groups"]
+    comparison = json.loads((TOOLS / "search.json").read_text())
+    groups = comparison["groups"]
+    for name in {*DATA["fetch"], DATA["answer"]["name"], DATA["places"]["name"]}:
+        assert comparison["otherNames"][name].strip(), name
     rows = {name: row for group in groups.values() for name, row in group.items()}
     assert len(rows) == sum(map(len, groups.values()))
     assert rows.keys() == set(list_search_engine_names())
     for name, row in rows.items():
+        assert row["name"].strip(), name
+        if row["entry"] is not None:
+            assert 0 <= row["lowest"] <= row["entry"], name
         assert row["sources"] and row["results"] and row["strength"] and row["limit"]
         estimate = get_search_engine(name).ESTIMATED_COST_USD
         if estimate is not None:

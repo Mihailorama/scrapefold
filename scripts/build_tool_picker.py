@@ -148,13 +148,24 @@ def render(page: str, data: dict) -> str:
         "in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. "
         "Compare search sources, prices and free allowances."
     )
+    comparison = json.loads((TOOLS / "search.json").read_text())
+    products = comparison["otherNames"]
+    engines = {k: v["name"] for group in comparison["groups"].values() for k, v in group.items()}
+
+    def label(name: str, names: dict) -> str:
+        return f"{names[name]} (`{name}`)"
+
     markdown = ", ".join(
-        n
+        label(n, products)
         for n, info in fetch.items()
         if not info["requires_api_key"] and "output_native_markdown" in info["capabilities"]
     )
-    crawlers = ", ".join(n for n, info in fetch.items() if "crawl_native" in info["capabilities"])
-    keyless = ", ".join(n for n, info in search.items() if not info["requires_api_key"])
+    crawlers = ", ".join(
+        label(n, products) for n, info in fetch.items() if "crawl_native" in info["capabilities"]
+    )
+    keyless = ", ".join(
+        label(n, engines) for n, info in search.items() if not info["requires_api_key"]
+    )
     reddit = data["examples"]["Reddit"]
     first = data["ladders"][reddit["route"]][0]
     mcp = data["mcp"]
@@ -167,22 +178,24 @@ def render(page: str, data: dict) -> str:
         (
             "Web search without a key",
             "What runs without API keys?",
-            f"Run scrapefold search with a query to use {keyless}. Add --engines keenable to use the shared public quota at Keenable instead.",
+            f"Run `scrapefold search` with a query to use {keyless}. For the shared public quota at {engines['keenable']}, add `--engines keenable`.",
         ),
         (
             "Google, Yandex and Bing",
             "Which provider returns the results?",
-            f"Google tries configured providers in this order. {', '.join(data['google'])}. Outscraper returns Google results separately. Choose serpapi_yandex for Yandex or serpapi_bing for Bing.",
+            f"Google tries configured providers in order, starting with {label(data['google'][0], engines)}. "
+            f"{label('outscraper', engines)} runs separately. Choose {label('serpapi_yandex', engines)} "
+            f"or {label('serpapi_bing', engines)} for other indexes.",
         ),
         (
             "Web search MCP",
             "How do I combine search engines?",
-            f"Install {mcp['extra']} and start {mcp['command']}. Leave {mcp['parameter']} unset for the default {mcp['tool']} or pass a comma-separated list such as duckduckgo,google.",
+            f"Install {mcp['extra']} and start {mcp['command']}. Leave {mcp['parameter']} unset for the default {mcp['tool']} or pass a comma-separated list. For DuckDuckGo and Google, use `duckduckgo,google`.",
         ),
         (
             "Reddit",
             "How do I scrape Reddit?",
-            f"Run scrapefold scrape {reddit['url']} to fetch a subreddit. The first step races available engines from this group: {', '.join(first)}.",
+            f"Run `scrapefold scrape {reddit['url']}` to fetch a subreddit. The first step races available engines from this group: {', '.join(label(n, products) for n in first)}.",
         ),
     ]
     title = page.split("<title>")[1].split("</title>")[0]
@@ -193,12 +206,20 @@ def render(page: str, data: dict) -> str:
         "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
-            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a.replace("`", "")},
+            }
             for _, q, a in faq
         ],
     }
+
+    def format_answer(answer: str) -> str:
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", escape(answer))
+
     answers = "\n".join(
-        f"<h2>{escape(h)}</h2>\n<h3>{escape(q)}</h3>\n<p>{escape(a)}</p>" for h, q, a in faq
+        f"<h2>{escape(h)}</h2>\n<h3>{escape(q)}</h3>\n<p>{format_answer(a)}</p>" for h, q, a in faq
     )
     answers += f'\n<script type="application/ld+json">{json.dumps(schema, indent=2)}</script>'
     for marker, content in (("meta", meta), ("faq", answers)):
