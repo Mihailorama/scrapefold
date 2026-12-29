@@ -129,18 +129,21 @@ async def test_driver_quit_called_on_success() -> None:
     driver.quit.assert_called_once()
 
 
-async def test_cancellation_waits_for_driver_quit() -> None:
+@pytest.mark.parametrize("during_launch", [True, False])
+async def test_cancellation_waits_for_driver_quit(during_launch: bool) -> None:
     driver = _make_driver()
     loop = asyncio.get_running_loop()
     started = asyncio.Event()
     release = Event()
 
-    def navigate(url: str) -> None:
+    def block(*args: object, **kwargs: object) -> MagicMock:
         loop.call_soon_threadsafe(started.set)
         release.wait(timeout=5)
+        return driver
 
-    driver.get.side_effect = navigate
-    with _AllPatches(driver):
+    with _AllPatches(driver) as (_, mocks):
+        operation = mocks["webdriver"].Chrome if during_launch else driver.get
+        operation.side_effect = block
         task = asyncio.create_task(
             _engine().scrape("https://example.com/", ScrapeOptions(wait_ms=0))
         )
@@ -148,11 +151,15 @@ async def test_cancellation_waits_for_driver_quit() -> None:
             await asyncio.wait_for(started.wait(), 2)
             task.cancel()
             await asyncio.sleep(0)
+            task.cancel()  # Engine timeout during cleanup.
+            await asyncio.sleep(0)
             assert not task.done()
         finally:
             release.set()
         with pytest.raises(asyncio.CancelledError):
             await task
+        if during_launch:
+            driver.get.assert_not_called()
         driver.quit.assert_called_once()
 
 
