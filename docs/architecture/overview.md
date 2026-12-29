@@ -1,6 +1,6 @@
 ---
 purpose: "High-level architecture — package layout, engine ABC, router, crawler, public API."
-updated: "2026-06-29"
+updated: "2026-12-29"
 related:
   - ../conventions/golden-rules.md
   - ../workflows/testing.md
@@ -186,7 +186,7 @@ A local 404 or 410 can be a block. After Requests returns one, the router tries 
 
 ### LinkedIn (specialized — never starts with `requests`)
 
-LinkedIn ladders skip plain HTTP. They start with Scrapingdog's dedicated JSON endpoint (the one ai-utils routes these URLs to, AIDE-164), then a paid race over vendor-specialized endpoints. Example for `linkedin_profile`:
+LinkedIn ladders skip plain HTTP. They start with Scrapingdog's dedicated JSON endpoint (the one ai-utils routes these URLs to, AIDE-164), then try paid vendor-specific endpoints sequentially. Example for `linkedin_profile`:
 
 ```python
 (
@@ -241,7 +241,7 @@ _estimate_step_cost(step, avg_response_mb=2.0) -> float
 
 ### AutoThrottle — adaptive crawl politeness
 
-`scrapefold/crawler/throttle.py` adds a Scrapy-style per-host `AutoThrottle` controller for the (serial) `crawl()` walk. It holds no sockets: the loop sleeps `delay_for(host)` before each page fetch and calls `record(host, latency_s=…, status_code=…)` after. Per host it keeps an EWMA of response latency, eases the delay toward `ewma_latency / target_concurrency` (`new = (current + target) / 2`), **never decreases** the delay on a non-2xx response, and applies an explicit exponential (2×) backoff on `429` / `503` — or on a hard fetch failure (`failed=True`, engine ladder exhausted) — all clamped to `[min_delay, max_delay]`. Enabled with `opts.autothrottle=True`; tuned via `extra["autothrottle_target_concurrency" | "start_delay" | "max_delay" | "min_delay"]`. Fully opt-in and crawler-local: with `autothrottle=False` the loop never sleeps, and engines / `ScrapeResult` / single-URL `scrape()` are untouched. Keeps a large crawl from hammering a slow or rate-limiting origin (and inviting the blocks the stealth engines were added to dodge).
+`scrapefold/crawler/throttle.py` adds a Scrapy-style per-host `AutoThrottle` controller for `crawl()` with serial page fetching. It holds no sockets: the loop sleeps `delay_for(host)` before each page fetch and calls `record(host, latency_s=…, status_code=…)` after. Per host it keeps an EWMA of response latency, eases the delay toward `ewma_latency / target_concurrency` (`new = (current + target) / 2`), **never decreases** the delay on a non-2xx response, and applies an explicit exponential (2×) backoff on `429` / `503` — or on a hard fetch failure (`failed=True`, engine ladder exhausted) — all clamped to `[min_delay, max_delay]`. Enabled with `opts.autothrottle=True`; tuned via `extra["autothrottle_target_concurrency" | "start_delay" | "max_delay" | "min_delay"]`. Fully opt-in and crawler-local: with `autothrottle=False` the loop never sleeps, and engines / `ScrapeResult` / single-URL `scrape()` are untouched. Keeps a large crawl from hammering a slow or rate-limiting origin (and inviting the blocks the stealth engines were added to dodge).
 
 ### LLM-schema extraction — the `ScrapeResult.json` slot for any engine
 
@@ -262,9 +262,21 @@ The walk stops when any of:
 
 A typical scrape of a friendly site costs one `requests` call (~200 ms, $0). The full ladder runs only for hostile sites.
 
-### Parallel mode — only when explicitly requested
+### Page concurrency and free engine races
 
-`opts.parallel=True` runs every engine in `opts.engines` concurrently and uses an LLM judge to pick / merge. This is **opt-in** and intended for offline quality benchmarking, not for routine scraping. The default `parallel=False` walks the ladder sequentially and stops early.
+`crawl_site(root, concurrency=4)` reserves a page slot for each pending BFS
+request. The crawler expands links in queue order and stores final fetch
+outcomes by discovery index. It drains page workers before closing the shared
+engine pool. Polite mode and AutoThrottle use one worker.
+
+Time, cost and engine-count budgets apply to each URL walk. A crawl shares
+a single slot for billable calls across URLs. Paid and mixed steps run in
+order so an early success avoids later charges. A free `winner_only` step
+can race when the whole group fits the remaining engine count, the walk
+uses neither polite mode nor proxies, and the router isn't confirming a
+missing page. The first usable response cancels the other attempts. When
+all fail, the longest elapsed time counts against the walk and the router
+checks blocked responses in ladder order. Explicit engine lists stay serial.
 
 ## Beyond scrape/crawl — search, citations, change detection
 

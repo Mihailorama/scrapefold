@@ -1,6 +1,6 @@
 ---
 purpose: "Prioritized register of known follow-up items deferred from earlier PRs."
-updated: "2026-08-18"
+updated: "2026-12-29"
 related:
   - architecture/overview.md
   - ../CHANGELOG.md
@@ -22,18 +22,12 @@ in the ladders.py file alone.
 **Post-0.3 status:**
 
 - v0.3.0 shipped the social-normalization layer, `apify_actor`, Telegram,
-  TGStat, Telemetr, LabelUp, PixelRAG, and SocialCrawl. The router still
-  walks `RaceStep` entries sequentially.
+  TGStat, Telemetr, LabelUp, PixelRAG, and SocialCrawl. That release walked
+  `RaceStep` entries sequentially.
 
-**Post-0.4 (Unreleased) status: all seven items resolved** — see each item's
-Resolution note. The RaceStep-coupled ones (#1, #2, #4) are resolved *for the
-sequential walk*: budget-mode resets are wired, per-attempt billing implements
-`sum_all` semantics for real spend, and declared race billing modes are pinned
-to engine capabilities by a golden test. `winner_only`/`max` become
-behaviorally distinct only when a future router cycle lands concurrent
-fan-out with cancellation; `derive_budget_accounting` is the ready-made
-data-driven default for that cycle. Sequential walking remains the
-consumer-safe default.
+**Post-0.4 status:** all seven items resolved. SCRAPEFOLD-6 adds
+[concurrent free races](architecture/overview.md#page-concurrency-and-free-engine-races)
+while keeping paid and mixed steps sequential.
 
 ### 1. `budget_mode` wiring in the router — RESOLVED (Unreleased)
 
@@ -59,17 +53,10 @@ consumer-safe default.
 - **Where:** `src/scrapefold/router.py` — the `_AttemptResult.cost_delta`
   accumulator applied by `_walk_inner` for every invoked engine; module
   docstring documents the race-billing semantics.
-- **Resolution:** under the sequential race walk, **every engine that is
-  actually invoked credits its cost to the walk budget** — an attempt that
-  returns a blocked/suspicious page (or errors after issuing the request) was
-  still billed vendor-side, so the walk counts it. That is exactly `sum_all`
-  semantics and matches real spend, because sequentially every attempted
-  engine truly issues its own request. `winner_only`/`max` are
-  *scheduling-dependent* refinements that only diverge from `sum_all` once
-  concurrent fan-out can cancel losers before they bill; the sequential walk
-  deliberately does not under-count spend by honoring them early. Declared
-  modes are kept consistent with engine capabilities by
-  `derive_budget_accounting` + the ladder golden test (item #4).
+- **Resolution:** paid and mixed steps charge the walk for every attempted
+  request, including blocked pages and vendor errors. Only free `winner_only`
+  groups can overlap. The router checks engine capabilities even when the
+  step declares `winner_only`.
 - **Tests:** `tests/test_router.py` — the named
   `test_router_race_step_bills_all_engines_when_sum_all` (both blocked race
   members' costs deplete the budget; the next tier's cost gate then rejects
@@ -83,7 +70,7 @@ consumer-safe default.
   `engine_cls.CAPABILITIES.avg_response_mb_estimate` and passes it to
   `estimate_step_cost(_cost_step, avg_response_mb=engine_mb)` when building
   the per-engine cost estimate. Because billing happens per *engine attempt*
-  (races are walked sequentially — see #2), each racing engine gets its own
+  (see #2), each racing engine gets its own
   estimate, which supersedes the sketch's "max across the racing engines".
   Per-engine values are now set (item #5), so gb-billed browser engines are
   costed at their real session sizes.
@@ -105,9 +92,7 @@ consumer-safe default.
   (unshipped names like `brightdata_*` are skipped). The dataclass default
   stays `winner_only`, but it is no longer *trusted*: the ladder golden test
   asserts every `RaceStep`'s declared mode equals the derivation — a race
-  that adds a billed engine without flipping to `sum_all` now fails CI. The
-  helper is also the ready-made data-driven default for the future concurrent
-  fan-out cycle.
+  that adds a billed engine without flipping to `sum_all` now fails CI.
 - **Tests:** `tests/test_ladders.py` —
   `test_every_race_billing_mode_matches_engine_derivation` (the golden
   snapshot over all `LADDERS`), `test_derive_budget_accounting_flags_billed_engine`,
@@ -284,10 +269,8 @@ unsupported opts, no vendor LLM SDK).
 - **Where:** `src/scrapefold/crawler/throttle.py` (`AutoThrottle` + `host_of`),
   wired into the `crawl()` walk in `src/scrapefold/crawler/__init__.py`; new
   `ScrapeOptions.autothrottle` (+ `extra["autothrottle_*"]` tuning knobs).
-- **Resolution:** `crawl()` is a *serial* walk (not the fixed fan-out the
-  original sketch assumed), so the [Scrapy](https://github.com/scrapy/scrapy)
-  mechanism is adopted as its core primitive — an adaptive per-host *delay*
-  rather than a semaphore. When `opts.autothrottle` is set, `_build_throttle`
+- **Resolution:** `opts.autothrottle=True` keeps page fetching serial so
+  each response informs the next delay. `_build_throttle`
   constructs an `AutoThrottle`; the loop sleeps `delay_for(host)` before each
   fetch and folds `(latency, status_code)` back via `record(...)` after. Per
   host it keeps an EWMA of latency, eases the delay toward
