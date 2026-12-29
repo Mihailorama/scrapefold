@@ -10,14 +10,13 @@ The SDK is lazy-imported inside ``_fetch`` so that importing scrapefold does
 NOT require scrapling to be installed.
 
 Introspected signature (scrapling 0.4.x):
-  StealthyFetcher.fetch(url: str, **kwargs: Unpack[StealthSession]) -> Response
+  StealthyFetcher.async_fetch(url: str, **kwargs: Unpack[StealthSession]) -> Response
   StealthSession key fields: useragent, extra_headers, cookies, timeout,
       wait, wait_selector, proxy
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any
 
@@ -60,7 +59,7 @@ def _load_stealth_fetcher() -> Any:
 
 
 def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
-    """Map unified ScrapeOptions to StealthyFetcher.fetch kwargs.
+    """Map unified ScrapeOptions to StealthyFetcher.async_fetch kwargs.
 
         Supported StealthSession kwargs used:
           useragent    — from opts.user_agent
@@ -158,14 +157,14 @@ class ScraplingStealthEngine(ScrapeEngine):
     )
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        """Call StealthyFetcher.fetch (sync) in a thread, map response to ScrapeResult."""
+        """Call StealthyFetcher.async_fetch and map response to ScrapeResult."""
         fetcher_cls = _load_stealth_fetcher()
         kwargs = _adapt(opts, url)
 
         logger.debug("scrapling_stealth fetch url=%s kwargs=%s", url, list(kwargs))
 
-        # StealthyFetcher.fetch is synchronous — run in thread to stay async
-        response = await asyncio.to_thread(fetcher_cls.fetch, url, **kwargs)
+        # Cancelling a thread would leave its browser running after a lost race.
+        response = await fetcher_cls.async_fetch(url, **kwargs)
 
         html = str(response.html_content)
         text, markdown = html_to_both(html, base_url=url)

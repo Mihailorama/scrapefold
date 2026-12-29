@@ -186,7 +186,13 @@ class SeleniumEngine(ScrapeEngine):
             finally:
                 driver.quit()
 
-        html, screenshot_b64 = await asyncio.to_thread(_sync_fetch)
+        # A cancelled to_thread await does not stop Chrome. Join through driver.quit().
+        session = asyncio.create_task(asyncio.to_thread(_sync_fetch))
+        try:
+            html, screenshot_b64 = await asyncio.shield(session)
+        except asyncio.CancelledError:
+            await asyncio.gather(session, return_exceptions=True)
+            raise
 
         text, markdown = html_to_both(html, base_url=url)
 

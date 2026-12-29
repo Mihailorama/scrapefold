@@ -7,8 +7,10 @@ no real network calls are made.  Follows the offline-by-default golden rule.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import inspect
+from threading import Event
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -125,6 +127,33 @@ async def test_driver_quit_called_on_success() -> None:
         await _engine().scrape("https://example.com/")
 
     driver.quit.assert_called_once()
+
+
+async def test_cancellation_waits_for_driver_quit() -> None:
+    driver = _make_driver()
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = Event()
+
+    def navigate(url: str) -> None:
+        loop.call_soon_threadsafe(started.set)
+        release.wait(timeout=5)
+
+    driver.get.side_effect = navigate
+    with _AllPatches(driver):
+        task = asyncio.create_task(
+            _engine().scrape("https://example.com/", ScrapeOptions(wait_ms=0))
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            task.cancel()
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        driver.quit.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
