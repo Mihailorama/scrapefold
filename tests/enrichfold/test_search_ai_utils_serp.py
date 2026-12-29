@@ -129,6 +129,39 @@ async def test_serpapi_error_raises_but_no_results_is_empty(
         await engine.search("q")
 
 
+@pytest.mark.parametrize(
+    ("opts", "sent"),
+    [
+        (SearchOptions(), {}),
+        (SearchOptions(country="us"), {"cc": "us"}),
+        (SearchOptions(country="us", language="en"), {"mkt": "en-US"}),
+    ],
+)
+async def test_serpapi_bing_market_and_relative_links(
+    httpx_mock: HTTPXMock, opts: SearchOptions, sent: dict[str, str]
+) -> None:
+    rows = [{"link": "/videos/relatedvideo?q=q"}, {"link": "https://b.test/", "title": "B"}]
+    httpx_mock.add_response(json={"organic_results": rows})
+    hits = await get_search_engine("serpapi_bing")(api_key="k").search("q", opts)
+    assert [(h.url, h.rank) for h in hits] == [("https://b.test/", 0)]
+    params = httpx_mock.get_request().url.params
+    assert params["engine"] == "bing"
+    assert {key: params[key] for key in ("cc", "mkt") if key in params} == sent
+
+
+async def test_serpapi_yandex_drops_ads_before_the_cut(httpx_mock: HTTPXMock) -> None:
+    rows = [
+        {"link": "https://yabs.yandex.ru/count/x"},
+        {"position": 2},
+        {"link": "https://a.test/"},
+    ]
+    httpx_mock.add_response(json={"organic_results": rows})
+    hits = await get_search_engine("serpapi_yandex")(api_key="k").search(
+        "q", SearchOptions(count=1)
+    )
+    assert [h.url for h in hits] == ["https://a.test/"]
+
+
 def test_serpapi_reads_ai_utils_env_name(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
     monkeypatch.setenv("SERAPI_API_KEY", "legacy")
@@ -230,7 +263,8 @@ async def test_outscraper_pending_or_error_reply_raises(
 
 
 @pytest.mark.parametrize(
-    "name", ["jina", "serpapi_google", "serpapi_yandex", "scrapingdog", "outscraper"]
+    "name",
+    ["jina", "serpapi_google", "serpapi_yandex", "serpapi_bing", "scrapingdog", "outscraper"],
 )
 def test_registered_and_keyed(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     for env in (
@@ -251,7 +285,8 @@ _SECRET = "sk-secret-123"
 
 
 @pytest.mark.parametrize(
-    "name", ["jina", "serpapi_google", "serpapi_yandex", "scrapingdog", "outscraper"]
+    "name",
+    ["jina", "serpapi_google", "serpapi_yandex", "serpapi_bing", "scrapingdog", "outscraper"],
 )
 @pytest.mark.parametrize(
     ("status", "kwargs"),
