@@ -50,6 +50,19 @@ pip install scrapefold
 
 Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scrapefold escalates only as far as it has to. [See the full quickstart →](#why-scrapefold)
 
+### Download a file
+
+```python
+from scrapefold import fetch_file
+
+file = await fetch_file("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf")
+print(file.filename, file.content_type, file.final_url, len(file.content))
+```
+
+`fetch_file` returns the file bytes in memory. It uses direct HTTP(S) and pins a checked public IP at each hop, with up to five redirects. HTTP errors raise `httpx.HTTPStatusError`. There is no engine fallback.
+
+The default `timeout_s=30` covers DNS, redirects and the transfer. `max_bytes` defaults to 20 MiB. Exceeding it on the wire or after gzip decoding raises `scrapefold.FileTooLargeError`. The suggested filename comes from `Content-Disposition`, the final URL path or a type-based default. Missing or generic content types are checked against PDF, PNG, JPEG, ZIP and Office signatures.
+
 ## Engine Comparison
 
 > Each row reflects the engine's typical behaviour against the four hardest target classes: static HTML, JS-rendered SPA, Cloudflare/Datadome-walled, and IP-geofenced. Run your own: `scrapefold list-engines` then `scrapefold scrape <url> --engines <name>`.

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Add [`fetch_file()`](README.md#download-a-file) for size-limited public downloads with file bytes, content type, final URL and a sanitized filename (SCRAPEFOLD-25).
 - Add free TikTok, YouTube Data API and Wikidata follower counts with account checks, source URLs and observation dates (SCRAPEFOLD-29).
 - Serve free `scrape_url` calls over [authenticated, stateless HTTP](docs/tools/mcp-http.md) with public-IP pinning and isolated rendering (SCRAPEFOLD-103).
 
