@@ -19,11 +19,11 @@ from scrapefold.engines.base import (
     EngineCapabilities,
     EngineError,
     RedirectScopeViolation,
-    ScrapeEngine,
     _parse_slot,
 )
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import ScrapeOptions, build_target_headers
+from scrapefold.pool import _HttpEngine
 from scrapefold.result import ScrapeResult
 
 logger = logging.getLogger(__name__)
@@ -143,7 +143,7 @@ async def _fetch_with_same_host_redirects(
     return resp  # type: ignore[return-value]  # always assigned inside the loop
 
 
-class RequestsEngine(ScrapeEngine):
+class RequestsEngine(_HttpEngine):
     """Async HTTP GET engine backed by httpx.
 
     Supports plain HTML, JSON, and plain-text responses. Non-2xx responses
@@ -203,7 +203,9 @@ class RequestsEngine(ScrapeEngine):
             scope = {"root": url}
 
         connect = opts.extra.get("_connect_timeout_s", 8 if opts.country else opts.timeout_s)
-        async with httpx.AsyncClient(
+        async with self._client(
+            url,
+            httpx.AsyncClient,
             proxy=opts.proxy,
             timeout=httpx.Timeout(float(opts.timeout_s), connect=min(connect, opts.timeout_s)),
             follow_redirects=scope is None,  # manual loop when scope is set

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Reuse HTTP connections for same-origin pages in `scrape_many` and `crawl_site` with `requests` and `impersonate` (SCRAPEFOLD-8).
 - Add free TikTok, YouTube Data API and Wikidata follower counts with account checks, source URLs and observation dates (SCRAPEFOLD-29).
 - Serve free `scrape_url` calls over [authenticated, stateless HTTP](docs/tools/mcp-http.md) with public-IP pinning and isolated rendering (SCRAPEFOLD-103).
 
