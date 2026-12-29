@@ -1,17 +1,19 @@
 """Tests for ScraplingStealthEngine.
 
-All tests mock ``StealthyFetcher`` — no real network calls, no browser needed.
+All tests mock ``AsyncStealthySession`` — no real network calls, no browser needed.
 Follows the offline-by-default golden rule.
 
 SDK signatures pinned here (test 7 regression guard):
-  StealthyFetcher.async_fetch(url: str, **kwargs: Unpack[StealthSession]) -> Response
+  AsyncStealthySession(**kwargs: Unpack[StealthSession]).fetch(url: str) -> Response
   Key StealthSession kwargs: useragent, extra_headers, cookies, timeout, wait,
       wait_selector, proxy
 """
 
 from __future__ import annotations
 
-from typing import Any
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -39,11 +41,14 @@ def _engine() -> ScraplingStealthEngine:
     return ScraplingStealthEngine()
 
 
-def _patch_fetcher(response: MagicMock) -> Any:
-    """Patch StealthyFetcher at the engine module level with an async mock."""
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=response)
-    return patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls)
+@contextmanager
+def _patch_session(response: MagicMock) -> Iterator[MagicMock]:
+    session_cls = MagicMock(return_value=AsyncMock())
+    session_cls.return_value.fetch.return_value = response
+    with patch(
+        "scrapefold.engines.scrapling_stealth._load_stealth_session", return_value=session_cls
+    ):
+        yield session_cls
 
 
 # ---------------------------------------------------------------------------
@@ -54,7 +59,7 @@ def _patch_fetcher(response: MagicMock) -> Any:
 @pytest.mark.anyio
 async def test_basic_fetch_success() -> None:
     resp = _make_response()
-    with _patch_fetcher(resp):
+    with _patch_session(resp):
         result = await _engine().scrape("https://example.com/")
 
     assert result.engine == "scrapling_stealth"
@@ -64,27 +69,55 @@ async def test_basic_fetch_success() -> None:
     assert result.cost_usd == 0.0
 
 
+@pytest.mark.parametrize("stage", ["start", "fetch", "close"])
+async def test_cancellation_drains_driver(stage: str) -> None:
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    finished = False
+
+    async def block(*args: object) -> None:
+        nonlocal finished
+        entered.set()
+        await release.wait()
+        finished = True
+
+    with _patch_session(_make_response()) as session_cls:
+        session = session_cls.return_value
+        getattr(session, stage).side_effect = block
+        task = asyncio.create_task(_engine().scrape("https://example.com/"))
+        await asyncio.wait_for(entered.wait(), 2)
+        task.cancel()
+        if stage != "fetch":
+            await asyncio.sleep(0)
+            assert not task.done()
+            task.cancel()  # A second cancellation must not interrupt cleanup.
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task, 2)
+        assert finished == (stage != "fetch")
+        session.close.assert_awaited_once()
+        if stage == "start":
+            session.fetch.assert_not_awaited()
+
+
 # ---------------------------------------------------------------------------
-# 2. user_agent → useragent kwarg forwarded to StealthyFetcher.async_fetch
+# 2. user_agent → useragent kwarg forwarded to AsyncStealthySession
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.anyio
 async def test_user_agent_forwarded() -> None:
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         opts = ScrapeOptions(user_agent="MyBot/1.0")
         await _engine().scrape("https://example.com/", opts)
 
-    call_kwargs = mock_cls.async_fetch.call_args[1]
+    call_kwargs = session_cls.call_args[1]
     assert call_kwargs.get("useragent") == "MyBot/1.0"
 
 
 # ---------------------------------------------------------------------------
-# 3. cookies dict forwarded to StealthyFetcher.async_fetch
+# 3. cookies dict forwarded to AsyncStealthySession
 # ---------------------------------------------------------------------------
 
 
@@ -93,15 +126,13 @@ async def test_cookies_converted_to_playwright_format() -> None:
     """Cookies must reach Playwright as a list of objects scoped to the URL,
     not as a raw dict (Playwright's add_cookies rejects raw dicts)."""
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
     target = "https://example.com/dashboard"
 
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         opts = ScrapeOptions(cookies={"session": "abc", "lang": "en"})
         await _engine().scrape(target, opts)
 
-    cookies = mock_cls.async_fetch.call_args[1].get("cookies")
+    cookies = session_cls.call_args[1].get("cookies")
     assert isinstance(cookies, list)
     assert {"name": "session", "value": "abc", "url": target} in cookies
     assert {"name": "lang", "value": "en", "url": target} in cookies
@@ -115,14 +146,11 @@ async def test_cookies_converted_to_playwright_format() -> None:
 @pytest.mark.anyio
 async def test_custom_headers_forwarded() -> None:
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         opts = ScrapeOptions(custom_headers={"X-Token": "my-token"})
         await _engine().scrape("https://example.com/", opts)
 
-    call_kwargs = mock_cls.async_fetch.call_args[1]
+    call_kwargs = session_cls.call_args[1]
     extra_headers = call_kwargs.get("extra_headers") or {}
     assert extra_headers.get("X-Token") == "my-token"
 
@@ -135,7 +163,7 @@ async def test_custom_headers_forwarded() -> None:
 @pytest.mark.anyio
 async def test_unsupported_options_dropped() -> None:
     resp = _make_response()
-    with _patch_fetcher(resp):
+    with _patch_session(resp):
         opts = ScrapeOptions(country="ru")
         # Must not raise — country is silently dropped
         result = await _engine().scrape("https://example.com/", opts)
@@ -150,13 +178,8 @@ async def test_unsupported_options_dropped() -> None:
 
 @pytest.mark.anyio
 async def test_sdk_exception_wrapped_in_engine_error() -> None:
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(side_effect=RuntimeError("browser crashed"))
-
-    with (
-        patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls),
-        pytest.raises(EngineError) as exc_info,
-    ):
+    with _patch_session(_make_response()) as session_cls, pytest.raises(EngineError) as exc_info:
+        session_cls.return_value.fetch.side_effect = RuntimeError("browser crashed")
         await _engine().scrape("https://example.com/")
 
     assert exc_info.value.engine == "scrapling_stealth"
@@ -170,15 +193,13 @@ async def test_sdk_exception_wrapped_in_engine_error() -> None:
 
 
 def test_regression_kwargs_match_sdk_signature() -> None:
-    scrapling = pytest.importorskip("scrapling")
     import inspect
 
-    StealthyFetcher = scrapling.StealthyFetcher  # noqa: N806 (SDK class name)
-    sig = inspect.signature(StealthyFetcher.async_fetch)
-    # fetch accepts **kwargs: Unpack[StealthSession] — parameter is **kwargs
-    param_names = list(sig.parameters.keys())
-    assert "url" in param_names
-    assert "kwargs" in param_names
+    session = pytest.importorskip("scrapling.fetchers").AsyncStealthySession
+    assert "kwargs" in inspect.signature(session).parameters
+    assert "url" in inspect.signature(session.fetch).parameters
+    for method in (session.start, session.fetch, session.close):
+        assert inspect.iscoroutinefunction(method)
 
     # Pin the StealthSession fields our engine uses
     from scrapling.engines._browsers._types import StealthSession
@@ -209,14 +230,11 @@ def test_is_available_true(installed_sdk: None) -> None:
 @pytest.mark.anyio
 async def test_wait_ms_forwarded() -> None:
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         opts = ScrapeOptions(wait_ms=3000)
         await _engine().scrape("https://example.com/", opts)
 
-    call_kwargs = mock_cls.async_fetch.call_args[1]
+    call_kwargs = session_cls.call_args[1]
     assert call_kwargs.get("wait") == 3000
 
 
@@ -227,13 +245,10 @@ async def test_timeout_forwarded_even_at_default() -> None:
     forwarded as ms.
     """
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         await _engine().scrape("https://example.com/", ScrapeOptions())
 
-    assert mock_cls.async_fetch.call_args[1].get("timeout") == ScrapeOptions().timeout_s * 1000
+    assert session_cls.call_args[1].get("timeout") == ScrapeOptions().timeout_s * 1000
 
 
 # ---------------------------------------------------------------------------
@@ -244,14 +259,11 @@ async def test_timeout_forwarded_even_at_default() -> None:
 @pytest.mark.anyio
 async def test_wait_for_selector_forwarded() -> None:
     resp = _make_response()
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=resp)
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(resp) as session_cls:
         opts = ScrapeOptions(wait_for_selector=".content")
         await _engine().scrape("https://example.com/", opts)
 
-    call_kwargs = mock_cls.async_fetch.call_args[1]
+    call_kwargs = session_cls.call_args[1]
     assert call_kwargs.get("wait_selector") == ".content"
 
 
@@ -288,13 +300,10 @@ def test_scrapling_proxy_in_supported_options() -> None:
 @pytest.mark.anyio
 async def test_network_idle_on_by_default_like_ai_utils() -> None:
     """SCRAPEFOLD-26: ai-utils calls StealthyFetcher.fetch(..., network_idle=True)."""
-    mock_cls = MagicMock()
-    mock_cls.async_fetch = AsyncMock(return_value=_make_response())
-
-    with patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls):
+    with _patch_session(_make_response()) as session_cls:
         await _engine().scrape("https://example.com/", ScrapeOptions())
-        assert mock_cls.async_fetch.call_args[1]["network_idle"] is True
+        assert session_cls.call_args[1]["network_idle"] is True
 
         opts = ScrapeOptions(extra={"scrapling_network_idle": False})
         await _engine().scrape("https://example.com/", opts)
-        assert mock_cls.async_fetch.call_args[1]["network_idle"] is False
+        assert session_cls.call_args[1]["network_idle"] is False
