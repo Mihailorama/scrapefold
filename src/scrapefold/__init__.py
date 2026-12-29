@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, TypeVar
 from enrichfold.contacts import contacts_for
 from enrichfold.search import ask, find_places
 from scrapefold._log_redact import install as _install_log_redaction
+from scrapefold._network import FileTooLargeError
 from scrapefold.citations import (
     Citation,
     CitationReport,
@@ -55,6 +56,7 @@ from scrapefold.engines.base import (
     ScrapeEngine,
 )
 from scrapefold.extract import ExtractionError, TextLLMCallable, extract, extract_into
+from scrapefold.files import FileResult, fetch_file
 from scrapefold.ladders import (
     AllEnginesFailed,
     BudgetExceeded,
@@ -110,6 +112,8 @@ __all__ = [
     "EngineError",
     "EnginePool",
     "ExtractionError",
+    "FileResult",
+    "FileTooLargeError",
     "Media",
     "Policy",
     "PoliteWaitTooLong",
@@ -147,6 +151,7 @@ __all__ = [
     "discover_urls",
     "extract",
     "extract_into",
+    "fetch_file",
     "find_citations",
     "find_places",
     "fuse",

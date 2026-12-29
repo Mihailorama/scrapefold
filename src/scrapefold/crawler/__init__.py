@@ -280,7 +280,7 @@ async def crawl(
         ttl_days = int(opts.extra.get("cache_ttl_days", 7))
         cache = Cache(dir=Path(str(cache_dir_raw)), ttl_days=ttl_days)
 
-    pool = EnginePool()
+    pool = EnginePool(_reuse_http=True)
     results: list[ScrapeResult] = []
     failures: list[str] = []
     follow_subdomains = opts.follow_subdomains

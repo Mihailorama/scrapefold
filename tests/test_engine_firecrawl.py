@@ -254,6 +254,7 @@ async def test_screenshot_url_is_downloaded_in_library_without_logging_query(
         result = await FirecrawlEngine(api_key="fc-test").scrape(
             _TEST_URL, ScrapeOptions(take_screenshot=True)
         )
+    assert result.screenshot_b64 is not None
     assert base64.b64decode(result.screenshot_b64, validate=True) == fake_png_bytes
     assert "fixture-signature" not in caplog.text
     assert "Expires=123" not in caplog.text
@@ -261,13 +262,24 @@ async def test_screenshot_url_is_downloaded_in_library_without_logging_query(
 
 @pytest.mark.parametrize(
     "screenshot",
-    ["not-base64", "data:image/png;base64,%%%%", "data:text/plain;base64,YQ==", {"url": "invalid"}],
+    [
+        "not-base64",
+        "data:image/png;base64,%%%%",
+        "data:text/plain;base64,YQ==",
+        {"url": "invalid"},
+        "https://cdn.example.com:bad/shot.png?signature=fixture-signature",
+    ],
 )
-async def test_invalid_optional_screenshot_keeps_page_content(screenshot: object) -> None:
+async def test_invalid_optional_screenshot_keeps_page_content(
+    screenshot: object, caplog: pytest.LogCaptureFixture
+) -> None:
     app_class = _make_app_mock(_make_sdk_document(screenshot=screenshot))
     with patch("scrapefold.engines.firecrawl.AsyncFirecrawlApp", app_class):
         result = await FirecrawlEngine(api_key="fc-test").scrape(_TEST_URL)
     assert result.screenshot_b64 is None
+    assert "Hello" in result.text
+    assert "firecrawl screenshot normalization failed" in caplog.text
+    assert "fixture-signature" not in caplog.text
     assert result.html == "<h1>Hello</h1><p>World</p>"
     assert result.markdown == "# Hello\n\nWorld"
 
