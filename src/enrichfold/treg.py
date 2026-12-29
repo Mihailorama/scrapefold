@@ -23,13 +23,14 @@ class TregResponse:
     call_id: str | None
     cost_usd: float
     served_by: str | None
+    cost_reported: bool = True
 
 
 class TregClient:
     """Call a catalog endpoint with a Treg token; return its unmodified JSON."""
 
     def __init__(self, token: str | None = None, *, org: str | None = None) -> None:
-        self.token = (token or os.getenv("TREG_TOKEN", "")).strip()
+        self.token = (token or os.getenv("TREG_TOKEN") or "").strip()
         if not self.token:
             raise ValueError("Treg requires token or TREG_TOKEN")
         self.org = org or os.getenv("TREG_ORG")
@@ -91,6 +92,7 @@ class TregClient:
             call_id=response.headers.get("X-Treg-Call-Id"),
             cost_usd=cost_usd,
             served_by=response.headers.get("X-Treg-Served-By"),
+            cost_reported="X-Treg-Cost-Micro" in response.headers,
         )
 
 

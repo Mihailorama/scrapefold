@@ -9,7 +9,8 @@ Adding a new search engine
 --------------------------
 1. Create ``src/enrichfold/search/engines/<name>.py`` with a class
    ``class XSearchEngine(SearchEngine):``.
-2. Set ``NAME``, ``REQUIRES_API_KEY``, ``ESTIMATED_COST_USD``.
+2. Set ``NAME``, ``REQUIRES_API_KEY`` and, if known, ``ESTIMATED_COST_USD``.
+   Call ``self._report_cost(amount_usd)`` for a provider-reported charge, even on zero hits.
 3. Implement ``async def _search(self, query, opts) -> list[SearchHit]``.
 4. Register it in ``search/engines/__init__.py``.
 5. Add tests under ``tests/test_search_<name>.py``.
@@ -18,6 +19,7 @@ Adding a new search engine
 from __future__ import annotations
 
 import logging
+import math
 import re
 import time
 from abc import ABC, abstractmethod
@@ -73,10 +75,21 @@ class SearchEngine(ABC):
 
     NAME: ClassVar[str] = ""
     REQUIRES_API_KEY: ClassVar[bool] = True
-    ESTIMATED_COST_USD: ClassVar[float] = 0.0
+    ESTIMATED_COST_USD: ClassVar[float | None] = None
+    # The fan-out creates a fresh instance per attempt, including duplicate selections.
+    reported_cost_usd: float | None = None
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key
+
+    def _report_cost(self, amount: Any) -> None:
+        """Ignore invalid receipt fields without discarding otherwise usable hits."""
+        try:
+            cost = float(amount)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not isinstance(amount, bool) and math.isfinite(cost) and cost >= 0:
+            self.reported_cost_usd = cost
 
     # ------------------------------------------------------------------
     # Public API

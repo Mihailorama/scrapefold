@@ -26,6 +26,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -66,7 +67,7 @@ class SerperSearchEngine(SearchEngine):
             data = response.json()
 
         hits: list[SearchHit] = []
-        for item in data.get("organic") or []:
+        for item in data.get("organic") or data.get("news") or []:
             if not isinstance(item, dict):
                 continue
             url = item.get("link")
@@ -77,6 +78,7 @@ class SerperSearchEngine(SearchEngine):
                     url=url,
                     title=item.get("title", "") or "",
                     snippet=item.get("snippet", "") or "",
+                    published_at=parse_date(item.get("date")),
                     raw=dict(item),
                 )
             )

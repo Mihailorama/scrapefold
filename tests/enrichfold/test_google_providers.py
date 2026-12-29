@@ -44,7 +44,7 @@ def _dfs_reply(status=20000, items=()):
     }
 
 
-async def test_dataforseo_live(httpx_mock):
+async def test_dataforseo_live_search(httpx_mock):
     httpx_mock.add_response(
         url="https://api.dataforseo.com/v3/serp/google/organic/live/regular",
         json=_dfs_reply(
@@ -54,6 +54,7 @@ async def test_dataforseo_live(httpx_mock):
                     "url": "https://a.es",
                     "title": "A",
                     "description": "d",
+                    "timestamp": "2026-02-04 12:01:00 +00:00",
                 },
                 {"type": "people_also_ask"},
             ]
@@ -61,6 +62,7 @@ async def test_dataforseo_live(httpx_mock):
     )
     hits = await DataForSEOSearchEngine("l", "p").search("q", SearchOptions(count=5, language="es"))
     assert [(h.url, h.snippet, h.engine) for h in hits] == [("https://a.es", "d", "dataforseo")]
+    assert hits[0].published_at == "2026-02-04"
     req = httpx_mock.get_request()
     assert req.headers["Authorization"].startswith("Basic ")
     assert json.loads(req.content) == [
@@ -68,17 +70,18 @@ async def test_dataforseo_live(httpx_mock):
     ]
 
 
-async def test_dataforseo_standard_polls(httpx_mock, monkeypatch):
+async def test_dataforseo_standard_search_polls(httpx_mock, monkeypatch):
     monkeypatch.setattr(DataForSEOStandardSearchEngine, "POLL_S", 0)
     base = "https://api.dataforseo.com/v3/serp/google/organic"
     httpx_mock.add_response(url=f"{base}/task_post", json=_dfs_reply(status=20100))
     httpx_mock.add_response(url=f"{base}/task_get/regular/t1", json=_dfs_reply(status=40602))
     httpx_mock.add_response(
         url=f"{base}/task_get/regular/t1",
-        json=_dfs_reply(items=[{"type": "organic", "url": "https://b.es"}]),
+        json=_dfs_reply(items=[{"type": "organic", "url": "https://b.es", "date": "2026-02-04"}]),
     )
     hits = await DataForSEOStandardSearchEngine("l", "p").search("q")
     assert [h.url for h in hits] == ["https://b.es"]
+    assert hits[0].published_at == "2026-02-04"
 
 
 async def test_searchapi(httpx_mock):
@@ -92,7 +95,7 @@ async def test_searchapi(httpx_mock):
     assert req.url.params["engine"] == "google" and req.url.params["gl"] == "es"
 
 
-async def test_google_falls_back_to_next_provider(httpx_mock, monkeypatch, no_google_keys):
+async def test_google_search_falls_back_to_next_provider(httpx_mock, monkeypatch, no_google_keys):
     monkeypatch.setenv("DATAFORSEO_LOGIN", "l")
     monkeypatch.setenv("DATAFORSEO_PASSWORD", "p")
     monkeypatch.setenv("SEARCHAPI_API_KEY", "k")
@@ -100,9 +103,12 @@ async def test_google_falls_back_to_next_provider(httpx_mock, monkeypatch, no_go
         url="https://api.dataforseo.com/v3/serp/google/organic/live/regular",
         status_code=500,
     )
-    httpx_mock.add_response(json={"organic_results": [{"link": "https://c.es"}]})
+    httpx_mock.add_response(
+        json={"organic_results": [{"link": "https://c.es", "date": "2026-02-04"}]}
+    )
     hits = await GoogleSearchEngine().search("q")
     assert [(h.url, h.engine) for h in hits] == [("https://c.es", "searchapi")]
+    assert hits[0].published_at == "2026-02-04"
 
 
 def test_default_search_pays_google_once(monkeypatch, no_google_keys):

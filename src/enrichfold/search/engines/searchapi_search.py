@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, check_response
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -50,6 +51,7 @@ class SearchApiSearchEngine(SearchEngine):
                 url=i["link"],
                 title=i.get("title") or "",
                 snippet=i.get("snippet") or "",
+                published_at=parse_date(i.get("iso_date") or i.get("date")),
                 raw=i,
             )
             for i in response.json().get("organic_results") or []

@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import (
     SearchEngine,
     SearchEngineError,
@@ -76,6 +77,7 @@ class BrightDataSearchEngine(SearchEngine):
                 url=url,
                 title=item.get("title") or "",
                 snippet=item.get("description") or "",
+                published_at=parse_date(item.get("date")),
                 raw=item,
             )
             for url, item in zip(urls, items, strict=True)

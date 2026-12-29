@@ -81,6 +81,9 @@ class GoogleSearchEngine(SearchEngine):
                 logger.warning("google: %s failed, trying the next provider: %s", engine.NAME, exc)
                 errors.append(f"{engine.NAME}: {exc}")
                 continue
+            self.reported_cost_usd = engine.reported_cost_usd
+            if self.reported_cost_usd is None:
+                self.reported_cost_usd = engine.ESTIMATED_COST_USD
             if not any(is_google_redirect(h.url) for h in hits):
                 return hits
             async with httpx.AsyncClient(timeout=10.0) as client:
