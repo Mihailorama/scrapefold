@@ -15,6 +15,7 @@ from collections import Counter
 
 # Requests renders links as [label](URL) in Markdown and label (URL) in text.
 _NAV_LINK_RE = re.compile(r"(?:[-*+] )?(?:\[[^\]]+\]|[^\n\[#]+ )\(https?://")
+_LINK_RE = re.compile(r"(?:\]|\S )\(https?://")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -76,9 +77,16 @@ def strip_repeated_blocks(docs: list[str], min_share: float = 0.5) -> list[str]:
         kept = blocks[lo:hi]
         # Requests can render <title> before the nav. Keep it even if it is prose.
         if lo == 0 and hi > 2 and _is_title_line(kept[0]):
+            # Logos and menu labels may have no link, so cut up to the last block with one.
+            # Headings are content, and so are sentences unless they open with a link.
             end = 1
-            while end < hi and repeated[end] and _NAV_LINK_RE.match(kept[end].lstrip()):
-                end += 1
+            for i in range(1, hi):
+                block = kept[i].strip()
+                sentence = block.endswith((".", "!", "?")) and not _NAV_LINK_RE.match(block)
+                if not repeated[i] or block.startswith("#") or sentence:
+                    break
+                if _LINK_RE.search(block):
+                    end = i + 1
             del kept[1:end]
         out.append("\n\n".join(kept) if kept else doc)
     return out

@@ -35,3 +35,22 @@ def test_unique_first_paragraph_keeps_shared_content(shared: str) -> None:
 def test_navigation_without_title() -> None:
     docs = [f"[Home](https://example.com/)\n\n# Page {i}\n\nBody {i}" for i in range(3)]
     assert strip_repeated_blocks(docs) == [f"# Page {i}\n\nBody {i}" for i in range(3)]
+
+
+def test_unlinked_menu_labels_before_a_link_are_removed() -> None:
+    nav = (
+        "Logo\n\n- Platform\n- [Security](https://s.test/security)\n\n[Sign in](https://s.test/in)"
+    )
+    docs = [
+        f"Page {i} | Site\n\n{nav}\n\nTagline\n\n# Heading {i}\n\nUnique body {i}."
+        for i in range(4)
+    ]
+    assert strip_repeated_blocks(docs)[0] == (
+        "Page 0 | Site\n\nTagline\n\n# Heading 0\n\nUnique body 0."
+    )
+
+
+def test_repeated_heading_after_title_stops_the_cut() -> None:
+    link = "[Docs](https://s.test/docs)"
+    docs = [f"Page {i}\n\n## Parameters\n\n{link}\n\nUnique body {i}." for i in range(4)]
+    assert strip_repeated_blocks(docs) == docs
