@@ -9,6 +9,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 from typer.testing import CliRunner
 
+from enrichfold.search import SearchOptions, search
 from scrapefold.cli import app
 
 
@@ -49,6 +50,20 @@ def test_topic(flags: list[str], httpx_mock: HTTPXMock) -> None:
     assert row["engine"] == "reddit"
     assert row["url"].startswith("https://www.reddit.com/r/redditdev/comments/2gmzqe/")
     assert "Top comment: Quick question" in row["snippet"]
+
+
+async def test_post_date_is_utc(httpx_mock: HTTPXMock) -> None:
+    post = {
+        "id": "abc",
+        "title": "Launch",
+        "permalink": "/r/example/comments/abc/launch/",
+        "created_utc": 1798242900.0,
+    }
+    httpx_mock.add_response(json={"access_token": "fake"})
+    httpx_mock.add_response(json={"data": {"children": [{"kind": "t3", "data": post}]}})
+    httpx_mock.add_response(status_code=404)
+    (result,) = await search("launch", SearchOptions(engines=("reddit",)))
+    assert result.published_at == "2026-12-25"
 
 
 def test_blocked(httpx_mock: HTTPXMock) -> None:

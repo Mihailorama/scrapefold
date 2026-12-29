@@ -165,6 +165,15 @@ result = ResearchEngine([
 
 ## Web search and Scrapefold pages
 
+For an audit record, use `run = await search_detailed(query, opts)` from `enrichfold.search`.
+`run.results` contains the same fused results as `search()`. Each entry in `run.engines`
+records the engine, elapsed `ms`, `ok`, `error`, and the number of hits (`results`) before
+fusion. `cost_units` is the reported USD cost, an explicit per-call estimate on success,
+or `None` if unknown. The `google` engine records one attempt including fallback time
+and uses the answering provider's cost. If every engine fails, the detailed call returns the attempts
+with empty results. `search()` and the CLI keep their existing errors. Successful
+`enrichfold search --json` output includes the same stats in a top-level `engines` list.
+
 Install `scrapefold` to use both search and URL fetching. The async
 `ExaSearchEngine.search_with_receipt(query, opts)` returns ranked hits and
 `cost_usd_micros`, even for empty results. A missing cost is `None`, distinct from zero.
@@ -199,6 +208,32 @@ Each result passed to `map_results` has `url`, `title`, `description`,
 `engines`, and `acquired_at`. Pass `usage_units` and reserve at least that many
 units in its `ProviderSpec` when enforcing a research budget. The page mapper
 receives `url`, `text`, `markdown`, `html`, `json`, `engine`, and `acquired_at`.
+
+### Ground a value in search results
+
+```python
+from enrichfold.search import ground_value, search
+
+results = await search("North Works products")
+evidence = ground_value("North Works, solar panels", results)
+if evidence:
+    print(evidence.url, evidence.source_date, evidence.support_count, evidence.confidence)
+```
+
+`ground_value` checks the combined title and snippet of each result without
+fetching pages. It ignores case and collapses whitespace. Every comma-separated
+part must occur in the same result. The returned `enrichfold.search.Evidence`
+uses the best-ranked match's URL, title, snippet and publication date
+(`source_date`). Its `provider` tuple lists all engines that returned that URL.
+
+Each supporting result counts once, even if several engines found it.
+Confidence is 0.7 for one result, plus 0.1 per additional result, capped at
+0.95. With no match, the helper returns `None`. Callers decide whether to use
+a fallback confidence of 0.3.
+
+`SearchResult.published_at` is the earliest known publication date for the URL
+in `YYYY-MM-DD` format. Missing, invalid or relative dates stay `None`.
+`search --json` includes `published_at` only when known.
 
 ## Answer engines with citations
 
@@ -488,7 +523,7 @@ kept: it still opens the result in a browser.
 
 `--json` output is stable:
 
-- `search`: `{"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}`
+- `search`: `{"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}` with optional `published_at` per result and an optional top-level `engines` list of per-engine stats
 - `ask`: `{"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}`
 - errors: `{"error": "..."}` on stdout and exit code 1
 

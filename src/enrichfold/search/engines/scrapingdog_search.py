@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, check_response
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -50,6 +51,7 @@ class ScrapingdogSearchEngine(SearchEngine):
                 url=item["link"],
                 title=item.get("title") or "",
                 snippet=item.get("snippet") or "",
+                published_at=parse_date(item.get("date")),
                 raw=item,
             )
             for item in data.get("organic_results") or []

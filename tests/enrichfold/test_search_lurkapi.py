@@ -35,7 +35,10 @@ def test_x_search_cli(monkeypatch, capsys, httpx_mock: HTTPXMock) -> None:
     (request,) = httpx_mock.get_requests()
     assert request.headers["x-api-key"] == "test"
     assert request.headers["user-agent"] == "scrapefold"
-    assert json.loads(capsys.readouterr().out) == {
+    output = json.loads(capsys.readouterr().out)
+    (stat,) = output.pop("engines")
+    assert stat["engine"] == "lurkapi" and stat["results"] == 1 and stat["cost_units"] is None
+    assert output == {
         "query": "first snow",
         "results": [
             {
@@ -44,6 +47,7 @@ def test_x_search_cli(monkeypatch, capsys, httpx_mock: HTTPXMock) -> None:
                 "url": tweet["url"],
                 "title": "Acme",
                 "snippet": "@acme · 2026-12-19 · First snow",
+                "published_at": "2026-12-19",
                 "score": round(1 / 61, 6),
             }
         ],
@@ -75,6 +79,7 @@ async def test_reels_keep_rank_and_nullable_fields(httpx_mock: HTTPXMock) -> Non
         (other["url"], "@ski", "@ski", 1),
     ]
     assert hits[0].raw == reel
+    assert [h.published_at for h in hits] == ["2026-12-25", None]
 
 
 async def test_empty_page_and_timeout(httpx_mock: HTTPXMock) -> None:

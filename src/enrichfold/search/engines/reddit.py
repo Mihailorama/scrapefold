@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from enrichfold.monid import MonidClient, MonidResponse
+from enrichfold.search.dates import parse_date, unix_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -74,6 +75,7 @@ class RedditSearchEngine(SearchEngine):
             max_cost_usd=cap,
             timeout_s=opts.timeout_s,
         )
+        cost = listing.cost_usd
         hits = []
         seen = set()
         allowed = {name.lower() for name in groups}
@@ -92,6 +94,9 @@ class RedditSearchEngine(SearchEngine):
                 max_cost_usd=cap,
                 timeout_s=opts.timeout_s,
             )
+            cost = (
+                cost + thread.cost_usd if cost is not None and thread.cost_usd is not None else None
+            )
             comments = [
                 _text(c["content_html"])
                 for c in thread.data.get("comments") or []
@@ -103,6 +108,8 @@ class RedditSearchEngine(SearchEngine):
                     url=url,
                     title=post["title"],
                     snippet="\n".join(filter(None, lines)),
+                    published_at=parse_date(post.get("created_at") or post.get("published_at"))
+                    or unix_date(post.get("created_utc")),
                     raw={
                         "comments": comments,
                         "search": _receipt(listing),
@@ -112,6 +119,7 @@ class RedditSearchEngine(SearchEngine):
             )
             if len(hits) >= opts.count:
                 break
+        self._report_cost(cost)
         return hits
 
     async def _oauth(self, query: str, groups: list[str], opts: SearchOptions) -> list[SearchHit]:
@@ -164,6 +172,7 @@ class RedditSearchEngine(SearchEngine):
                         url=_ORIGIN + post["permalink"],
                         title=post["title"],
                         snippet="\n".join(filter(None, lines)),
+                        published_at=unix_date(post.get("created_utc")),
                         raw={"comments": comments},
                     )
                 )

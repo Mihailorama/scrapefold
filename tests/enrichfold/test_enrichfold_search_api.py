@@ -1,15 +1,13 @@
-"""Tests for the public search() fan-out + fusion entrypoint.
-
-The search registry is monkeypatched with in-memory fake engines, so no HTTP
-happens and the test exercises only the orchestration + fusion wiring.
-"""
+"""Offline search fan-out and fusion with fake engines and mocked receipts."""
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
+from enrichfold.search import EngineStat, SearchRun, search, search_detailed
 from enrichfold.search import engines as engines_mod
-from enrichfold.search.api import search
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -18,6 +16,7 @@ from enrichfold.search.types import SearchHit
 class _FakeA(SearchEngine):
     NAME = "fake_a"
     REQUIRES_API_KEY = False
+    ESTIMATED_COST_USD = 0.0
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         return [SearchHit(url="https://one.com"), SearchHit(url="https://two.com")]
@@ -37,6 +36,15 @@ class _FakeBoom(SearchEngine):
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         raise RuntimeError("boom")
+
+
+class _FakeTimeout(SearchEngine):
+    NAME = "fake_timeout"
+
+    async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
+        async with asyncio.timeout(0):
+            await asyncio.sleep(0)
+        return []
 
 
 def _patch_registry(monkeypatch: pytest.MonkeyPatch, mapping: dict) -> None:
@@ -81,10 +89,69 @@ async def test_one_engine_failing_still_yields_results(
 async def test_all_engines_failing_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_registry(monkeypatch, {"fake_boom": lambda: _FakeBoom})
 
+    run = await search_detailed("q")
+    assert run.results == []
+    assert len(run.engines) == 1 and not run.engines[0].ok
+
     with pytest.raises(SearchEngineError) as exc_info:
         await search("q")
 
     assert exc_info.value.engine == "search"
+
+
+async def test_detailed_keeps_attempts_in_order_before_fusion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_registry(
+        monkeypatch,
+        {
+            "fake_a": lambda: _FakeA,
+            "fake_b": lambda: _FakeB,
+            "fake_boom": lambda: _FakeBoom,
+            "fake_timeout": lambda: _FakeTimeout,
+        },
+    )
+    opts = SearchOptions(engines=("fake_timeout", "fake_b", "fake_boom", "fake_a"), count=1)
+    run = await search_detailed("q", opts)
+
+    assert isinstance(run, SearchRun)
+    assert run.results == await search("q", opts)
+    assert len(run.results) == 1 and run.results[0].consensus == 2
+    assert tuple(s.engine for s in run.engines) == opts.engines
+    assert all(s.ms >= 0 for s in run.engines)
+    timed_out, unknown, failed, free = run.engines
+    assert not timed_out.ok and timed_out.error == "TimeoutError" and timed_out.results == 0
+    assert not failed.ok and "boom" in failed.error and failed.results == 0
+    assert failed.cost_units is timed_out.cost_units is None
+    assert unknown == EngineStat("fake_b", unknown.ms, True, None, None, 2)
+    assert free == EngineStat("fake_a", free.ms, True, None, 0.0, 2)
+
+
+@pytest.mark.parametrize("charge", [0.0, 0.006, None])
+async def test_detailed_empty_receipt_or_estimate(charge, httpx_mock, monkeypatch):
+    from enrichfold.search.engines.exa_search import ExaSearchEngine
+
+    monkeypatch.setenv("EXA_API_KEY", "test")
+    httpx_mock.add_response(json={"results": [], "costDollars": {"total": charge}})
+    run = await search_detailed("q", SearchOptions(engines=("exa",)))
+    assert run.results == []
+    (stat,) = run.engines
+    expected = charge if charge is not None else ExaSearchEngine.ESTIMATED_COST_USD
+    assert stat == EngineStat("exa", stat.ms, True, None, expected, 0)
+
+
+async def test_google_cost_follows_fallback_provider(monkeypatch, httpx_mock):
+    from enrichfold.search.engines.serper_search import SerperSearchEngine
+
+    monkeypatch.setattr(
+        "enrichfold.search.engines.google_search.ready_google_engines",
+        lambda: [_FakeBoom(), SerperSearchEngine("test")],
+    )
+    httpx_mock.add_response(json={"organic": [{"link": "https://example.org"}]})
+    run = await search_detailed("q", SearchOptions(engines=("google",)))
+    assert run.results[0].engines == ("serper",)
+    (stat,) = run.engines
+    assert stat.engine == "google" and stat.cost_units == SerperSearchEngine.ESTIMATED_COST_USD
 
 
 async def test_explicit_engines_selection(monkeypatch: pytest.MonkeyPatch) -> None:

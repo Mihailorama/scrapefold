@@ -137,6 +137,9 @@ async def test_actor_id_from_extra_overrides_default() -> None:
         await engine.scrape(_IG_URL, opts)
 
     client_cls.return_value.actor.assert_called_once_with("customer/custom-actor")
+    client_cls.return_value.actor.return_value.call.assert_awaited_once_with(
+        run_input={"startUrls": [{"url": _IG_URL}]}
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -174,18 +177,58 @@ async def test_unknown_host_with_override_succeeds() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_url_passed_to_actor_input() -> None:
+@pytest.mark.parametrize(
+    "url,results_type,direct_url",
+    [
+        (_IG_URL, "posts", _IG_URL),
+        ("https://instagram.com/natgeo?next=/p/", "posts", "https://instagram.com/natgeo?next=/p/"),
+        ("https://instagram.com/p/AbC/?x=1", "details", "https://instagram.com/p/AbC/?x=1"),
+        ("https://www.instagram.com/reel/AbC", "details", "https://www.instagram.com/reel/AbC"),
+        ("https://instagram.com/reels/AbC/", "details", "https://instagram.com/reels/AbC/"),
+        ("https://instagram.com/a.b/p/AbC/", "details", "https://instagram.com/a.b/p/AbC/"),
+        ("https://instagram.com/a.b/reel/AbC", "details", "https://instagram.com/a.b/reel/AbC"),
+        (_IG_URL + "reels/?x=1", "reels", _IG_URL),
+        ("https://instagram.com/a.b/reels", "reels", "https://instagram.com/a.b/"),
+        (_IG_URL + "tagged/", "mentions", _IG_URL),
+        ("https://instagram.com/a.b/tagged?x=1", "mentions", "https://instagram.com/a.b/"),
+    ],
+)
+async def test_instagram_input(url: str, results_type: str, direct_url: str) -> None:
     from scrapefold.engines.apify_actor import ApifyActorEngine
 
     client_cls = _make_client_async_cls()
     with patch("scrapefold.engines.apify_actor.ApifyClientAsync", client_cls):
-        engine = ApifyActorEngine(api_key="apify-test")
-        await engine.scrape(_IG_URL)
+        result = await ApifyActorEngine(api_key="apify-test").scrape(url)
 
-    actor_client = client_cls.return_value.actor.return_value
-    run_input = actor_client.call.call_args.kwargs["run_input"]
-    assert _IG_URL in str(run_input)
-    assert run_input["startUrls"] == [{"url": _IG_URL}]
+    assert result.url == url
+    client_cls.return_value.actor.return_value.call.assert_awaited_once_with(
+        run_input={
+            "directUrls": [direct_url],
+            "resultsType": results_type,
+            "resultsLimit": 1 if results_type == "details" else 12,
+        }
+    )
+
+
+async def test_instagram_actor_id_and_overrides() -> None:
+    from scrapefold.engines.apify_actor import ApifyActorEngine
+
+    instagram_scraper = "shu8hvrXbJbY3Eb9W"  # public id of apify/instagram-scraper
+    opts = ScrapeOptions(
+        extra={
+            "apify_actor_id": instagram_scraper,
+            "apify_resultsType": "posts",
+            "apify_resultsLimit": 7,
+            "apify_directUrls": [_IG_URL],
+        }
+    )
+    client_cls = _make_client_async_cls()
+    with patch("scrapefold.engines.apify_actor.ApifyClientAsync", client_cls):
+        await ApifyActorEngine(api_key="apify-test").scrape("https://instagram.com/p/AbC/", opts)
+
+    client_cls.return_value.actor.return_value.call.assert_awaited_once_with(
+        run_input={"directUrls": [_IG_URL], "resultsType": "posts", "resultsLimit": 7}
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -233,6 +276,45 @@ async def test_empty_dataset_raises_engine_error() -> None:
             await engine.scrape(_IG_URL)
 
     assert exc_info.value.engine == "apify_actor"
+
+
+@pytest.mark.parametrize(
+    "items,reason",
+    [
+        ([], "no dataset items"),
+        ([{"error": "no_items"}], "no_items"),
+        ([{"error": "no_items"}, {"error": "private"}], "no_items"),
+    ],
+)
+async def test_actor_failure_falls_through(items: list[dict], reason: str) -> None:
+    from scrapefold import AllEnginesFailed, scrape
+    from scrapefold.engines.apify_actor import ApifyActorEngine
+    from scrapefold.engines.requests import RequestsEngine
+
+    fallback = ScrapeResult(_IG_URL, "post", "post", None, "requests", 0)
+    with (
+        patch("scrapefold.engines.apify_actor.ApifyClientAsync", _make_client_async_cls(items)),
+        patch.object(ApifyActorEngine, "is_available", return_value=True),
+        patch.object(RequestsEngine, "scrape", return_value=fallback),
+    ):
+        result = await scrape(_IG_URL, ScrapeOptions(engines=("apify_actor", "requests")))
+        assert result.engine == "requests"
+        assert result.attempts[0].kind == "error"
+        assert reason in result.attempts[0].message
+
+        with pytest.raises(AllEnginesFailed, match=reason):
+            await scrape(_IG_URL, ScrapeOptions(engines=("apify_actor",)))
+
+
+async def test_mixed_dataset_preserves_full_list() -> None:
+    from scrapefold.engines.apify_actor import ApifyActorEngine
+
+    items: list[dict] = [{"error": "no_items"}, _SAMPLE_POST]
+    with patch("scrapefold.engines.apify_actor.ApifyClientAsync", _make_client_async_cls(items)):
+        result = await ApifyActorEngine(api_key="apify-test").scrape(_IG_URL)
+
+    assert result.json == items
+    assert result.cost_usd == pytest.approx(0.003)  # billed per result
 
 
 # ---------------------------------------------------------------------------

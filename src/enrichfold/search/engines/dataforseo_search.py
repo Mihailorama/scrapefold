@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import (
     SearchEngine,
     SearchEngineError,
@@ -57,6 +58,7 @@ def _hits(data: dict[str, Any], count: int) -> list[SearchHit]:
             url=i["url"],
             title=i.get("title") or "",
             snippet=i.get("description") or "",
+            published_at=parse_date(i.get("timestamp") or i.get("date")),
             raw=i,
         )
         for i in items
