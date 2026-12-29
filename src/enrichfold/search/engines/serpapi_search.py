@@ -43,7 +43,7 @@ def _is_organic(item: dict[str, Any]) -> bool:
 
 class _SerpApiEngine(SearchEngine):
     REQUIRES_API_KEY = True
-    ESTIMATED_COST_USD = 0.01
+    ESTIMATED_COST_USD = 0.025  # Starter, shared across Google, Yandex and Bing
     ENGINE: ClassVar[str] = ""
 
     def __init__(self, api_key: str | None = None) -> None:

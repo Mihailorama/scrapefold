@@ -73,7 +73,7 @@ class ExaSearchEngine(SearchEngine):
 
     NAME = "exa"
     REQUIRES_API_KEY = True
-    ESTIMATED_COST_USD = 0.005
+    ESTIMATED_COST_USD = 0.007  # Auto, up to 10 results
 
     def __init__(self, api_key: str | None = None) -> None:
         super().__init__(api_key or os.getenv("EXA_API_KEY"))

@@ -1,9 +1,9 @@
 """``google``: the cheapest ready Google SERP provider, with fallback (ENRICHFOLD-36).
 
-Tries ``GOOGLE_ORDER`` (cheapest first, prices per 1K searches as of
-2026-12-13) and returns the first provider that answers. Hits keep the
+Tries ``GOOGLE_ORDER`` (by entry price per 1K ten-result searches,
+2026-12-29) and returns the first provider that answers. Hits keep the
 provider's name in ``engine``. The default fused search uses this one engine
-instead of every keyed Google provider, so a query is paid once.
+for the providers below. Outscraper runs separately.
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ from enrichfold.search.types import SearchHit
 logger = logging.getLogger(__name__)
 
 GOOGLE_ORDER: tuple[str, ...] = (
-    "serper",  # $1.00 -> $0.30
-    "scrapingdog",  # ~$1 -> $0.26
-    "dataforseo",  # live $2.00 (standard queue $0.60: dataforseo_standard)
+    "serper",  # $1.00 per 1K
+    "scrapingdog",  # $1.00, Light
     "brightdata",  # $1.50
-    "searchapi",  # $1-4
-    "serpapi_google",  # $9-25
+    "dataforseo",  # $4.00 live with poisoned results resolved ($1.20 queued)
+    "searchapi",  # $4.00
+    "serpapi_google",  # $25.00, Starter
 )
 
 
