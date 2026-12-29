@@ -35,7 +35,10 @@ def test_x_search_cli(monkeypatch, capsys, httpx_mock: HTTPXMock) -> None:
     (request,) = httpx_mock.get_requests()
     assert request.headers["x-api-key"] == "test"
     assert request.headers["user-agent"] == "scrapefold"
-    assert json.loads(capsys.readouterr().out) == {
+    output = json.loads(capsys.readouterr().out)
+    (stat,) = output.pop("engines")
+    assert stat["engine"] == "lurkapi" and stat["results"] == 1 and stat["cost_units"] is None
+    assert output == {
         "query": "first snow",
         "results": [
             {

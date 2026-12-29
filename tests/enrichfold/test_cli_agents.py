@@ -6,7 +6,8 @@ from typer.testing import CliRunner
 
 from enrichfold import cli
 from enrichfold.config import load_env_file
-from enrichfold.search import AnswerResult, Citation, SearchEngineError, SearchResult
+from enrichfold.search import AnswerResult, Citation, SearchEngine, SearchEngineError, SearchHit
+from enrichfold.search.engines.exa_search import ExaSearchEngine
 from scrapefold.cli import app
 
 
@@ -35,24 +36,20 @@ def test_env_file_refused_when_group_readable(tmp_path, monkeypatch):
 
 
 def test_search_json_schema(monkeypatch, capsys):
-    async def fake_search(query, opts):
-        return [
-            SearchResult(
-                url="https://a.com",
-                title="A",
-                snippet="s",
-                score=0.5,
-                engines=("exa", "tavily"),
-                score_breakdown={"exa": 0.5},
-            )
-        ]
+    async def fake_search(self, query, opts):
+        if self.NAME == "serper":
+            raise SearchEngineError(self.NAME, "HTTP 403 api_key=sentinel")
+        return [SearchHit(url="https://a.com", title="A", snippet="s", engine=self.NAME)]
 
-    monkeypatch.setattr("enrichfold.search.search", fake_search)
+    monkeypatch.setattr(SearchEngine, "search", fake_search)
+    ticks = iter([0, 0.125, 0.125, 0.375, 0.375, 0.875] * 2)
+    monkeypatch.setattr("enrichfold.search.api.monotonic", ticks.__next__)
+    args = ["search", "q", "--engines", "exa,tavily,serper", "--json"]
     with pytest.raises(SystemExit) as exit_:
-        cli.main(["search", "q", "--json"])
+        cli.main(args)
     assert exit_.value.code == 0
     output = capsys.readouterr().out
-    new = CliRunner().invoke(app, ["search", "q", "--json"])
+    new = CliRunner().invoke(app, args)
     assert new.exit_code == 0 and new.stdout == output
     assert json.loads(output) == {
         "query": "q",
@@ -63,24 +60,51 @@ def test_search_json_schema(monkeypatch, capsys):
                 "title": "A",
                 "url": "https://a.com",
                 "snippet": "s",
-                "score": 0.5,
+                "score": round(2 / 61, 6),
             }
+        ],
+        "engines": [
+            {
+                "engine": "exa",
+                "ms": 125,
+                "ok": True,
+                "error": None,
+                "cost_units": ExaSearchEngine.ESTIMATED_COST_USD,
+                "results": 1,
+            },
+            {
+                "engine": "tavily",
+                "ms": 250,
+                "ok": True,
+                "error": None,
+                "cost_units": None,
+                "results": 1,
+            },
+            {
+                "engine": "serper",
+                "ms": 500,
+                "ok": False,
+                "error": "[serper] HTTP 403 api_key=[redacted]",
+                "cost_units": None,
+                "results": 0,
+            },
         ],
     }
 
 
 def test_search_json_error(monkeypatch, capsys):
-    async def failing(query, opts):
-        raise SearchEngineError("search", "all search engines failed")
+    async def failing(self, query, opts):
+        raise SearchEngineError(self.NAME, "failed")
 
-    monkeypatch.setattr("enrichfold.search.search", failing)
+    monkeypatch.setattr(SearchEngine, "search", failing)
+    args = ["search", "q", "--engines", "exa", "--json"]
     with pytest.raises(SystemExit) as exit_:
-        cli.main(["search", "q", "--json"])
+        cli.main(args)
     assert exit_.value.code == 1
     error = capsys.readouterr().out
     assert list(json.loads(error)) == ["error"]
     assert "all search engines failed" in json.loads(error)["error"]
-    new = CliRunner().invoke(app, ["search", "q", "--json"])
+    new = CliRunner().invoke(app, args)
     assert new.exit_code == 1 and new.stdout == error
 
 

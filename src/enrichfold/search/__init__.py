@@ -20,7 +20,7 @@ from enrichfold.search.answer import (
     PerplexityAnswerEngine,
     ask,
 )
-from enrichfold.search.api import search
+from enrichfold.search.api import search, search_detailed
 from enrichfold.search.engines import get_search_engine, list_search_engine_names
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.fusion import fuse, reciprocal_rank_fusion
@@ -28,13 +28,14 @@ from enrichfold.search.options import SearchOptions
 from enrichfold.search.people import PeopleSearchProvider, PersonProfile, search_people
 from enrichfold.search.places import Place, PlacesResult, find_places
 from enrichfold.search.places_browser import find_places_browser
-from enrichfold.search.types import SearchHit, SearchResult
+from enrichfold.search.types import EngineStat, SearchHit, SearchResult, SearchRun
 
 __all__ = [
     "AnswerEngine",
     "AnswerEngineUnavailable",
     "AnswerResult",
     "Citation",
+    "EngineStat",
     "GeminiAnswerEngine",
     "GrokAnswerEngine",
     "OpenAIAnswerEngine",
@@ -49,6 +50,7 @@ __all__ = [
     "SearchHit",
     "SearchOptions",
     "SearchResult",
+    "SearchRun",
     "ask",
     "find_places",
     "find_places_browser",
@@ -57,5 +59,6 @@ __all__ = [
     "list_search_engine_names",
     "reciprocal_rank_fusion",
     "search",
+    "search_detailed",
     "search_people",
 ]

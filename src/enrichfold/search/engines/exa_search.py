@@ -57,6 +57,16 @@ class ExaSearchReceipt:
     cost_usd_micros: int | None
 
 
+def _cost_usd(data: dict[str, Any]) -> Decimal | None:
+    charge = data.get("costDollars")
+    total = charge.get("total") if isinstance(charge, dict) else None
+    if type(total) in (float, int):
+        dollars = Decimal(str(total))
+        if dollars.is_finite() and dollars >= 0:
+            return dollars
+    return None
+
+
 class ExaSearchEngine(SearchEngine):
     """Exa web search engine (https://api.exa.ai/search)."""
 
@@ -68,7 +78,9 @@ class ExaSearchEngine(SearchEngine):
         super().__init__(api_key or os.getenv("EXA_API_KEY"))
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
-        return self._hits(await self._request(query, opts))
+        data = await self._request(query, opts)
+        self._report_cost(_cost_usd(data))
+        return self._hits(data)
 
     async def search_with_receipt(
         self, query: str, opts: SearchOptions | None = None
@@ -78,13 +90,10 @@ class ExaSearchEngine(SearchEngine):
             data = await self._request(query, opts or SearchOptions())
         except (httpx.HTTPError, ValueError) as exc:
             raise SearchEngineError(self.NAME, type(exc).__name__) from exc
-        charge = data.get("costDollars")
-        total = charge.get("total") if isinstance(charge, dict) else None
+        dollars = _cost_usd(data)
         micros = None
-        if type(total) in (float, int):
-            dollars = Decimal(str(total))
-            if dollars.is_finite() and dollars >= 0:
-                micros = int((dollars * 1_000_000).to_integral_value(rounding=ROUND_CEILING))
+        if dollars is not None:
+            micros = int((dollars * 1_000_000).to_integral_value(rounding=ROUND_CEILING))
         hits = [
             replace(hit, rank=rank, engine=self.NAME) for rank, hit in enumerate(self._hits(data))
         ]

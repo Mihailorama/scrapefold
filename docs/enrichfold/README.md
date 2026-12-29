@@ -165,6 +165,15 @@ result = ResearchEngine([
 
 ## Web search and Scrapefold pages
 
+For an audit record, use `run = await search_detailed(query, opts)` from `enrichfold.search`.
+`run.results` contains the same fused results as `search()`. Each entry in `run.engines`
+records the engine, elapsed `ms`, `ok`, `error`, and the number of hits (`results`) before
+fusion. `cost_units` is the reported USD cost, an explicit per-call estimate on success,
+or `None` if unknown. The `google` engine records one attempt including fallback time
+and uses the answering provider's cost. If every engine fails, the detailed call returns the attempts
+with empty results. `search()` and the CLI keep their existing errors. Successful
+`enrichfold search --json` output includes the same stats in a top-level `engines` list.
+
 Install `scrapefold` to use both search and URL fetching. The async
 `ExaSearchEngine.search_with_receipt(query, opts)` returns ranked hits and
 `cost_usd_micros`, even for empty results. A missing cost is `None`, distinct from zero.
