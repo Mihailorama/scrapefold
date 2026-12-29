@@ -141,6 +141,12 @@ def build_server() -> MCPServer:
 
 def main() -> None:
     """Console-script entry point for ``scrapefold-mcp`` (stdio transport)."""
+    if sys.argv[1:] == ["--http"]:
+        from scrapefold.gateway.server import main as serve_http
+
+        serve_http()
+        return
+
     from scrapefold.envfile import load_env_file
 
     load_env_file()
