@@ -6,7 +6,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src/ src/
-RUN apt-get update && apt-get install -y --no-install-recommends libseccomp2 \
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 libseccomp2 \
     && pip install --no-cache-dir '.[http]' \
     && playwright install --with-deps --only-shell chromium \
     && rm -rf /var/lib/apt/lists/* \
