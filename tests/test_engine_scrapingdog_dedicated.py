@@ -204,11 +204,7 @@ def test_registered() -> None:
 def test_first_paid_step_of_ai_utils_classes(site_class: str) -> None:
     ladder = get_ladder(site_class)
     # LinkedIn tries the keyless linkedin_public and keenable first (SCRAPEFOLD-32).
-    free: tuple[str, ...] = (
-        ("linkedin_public", "keenable") if site_class.startswith("linkedin") else ()
-    )
-    if site_class == "twitter":
-        free = ("wikidata",)
+    free = ("linkedin_public", "keenable") if site_class.startswith("linkedin") else ()
     assert [step_engines(s)[0] for s in ladder[: len(free)]] == list(free)
     assert step_engines(ladder[len(free)]) == ("scrapingdog_dedicated",)
     # The previous ladder stays behind it as the fallback.

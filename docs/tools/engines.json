@@ -961,9 +961,6 @@
     ],
     "twitter": [
       [
-        "wikidata"
-      ],
-      [
         "scrapingdog_dedicated"
       ],
       [
@@ -979,12 +976,12 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "instagram": [
-      [
-        "wikidata"
-      ],
       [
         "lurkapi",
         "scrapecreators",
@@ -998,14 +995,14 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "tiktok": [
       [
         "tiktok_public"
-      ],
-      [
-        "wikidata"
       ],
       [
         "lurkapi",
@@ -1019,12 +1016,12 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "facebook": [
-      [
-        "wikidata"
-      ],
       [
         "socialcrawl",
         "apify_actor",
@@ -1032,14 +1029,14 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "youtube": [
       [
         "youtube_data"
-      ],
-      [
-        "wikidata"
       ],
       [
         "socialcrawl",
@@ -1054,6 +1051,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "reddit": [

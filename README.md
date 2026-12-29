@@ -226,7 +226,8 @@ request, pass 2–50 distinct comma-separated channel IDs as the first argument
 to `scrape` with `ScrapeOptions(engines=("youtube_data",))`. The result holds
 a list of profiles in input order. Hidden or missing counts fail the request.
 
-`wikidata` follows these readers and runs first on Instagram, Facebook and X.
+`wikidata` runs last on TikTok, YouTube, Instagram, Facebook and X, after all
+allowed live readers have failed or been skipped.
 It returns the latest unambiguous [P8687](https://www.wikidata.org/wiki/Property:P8687)
 observation with a day-precision P585 date. **This can be years old.** Check
 `followers_as_of` before using it. X and YouTube handles require an explicit

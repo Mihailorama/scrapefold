@@ -4,8 +4,9 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from scrapefold import AllEnginesFailed, Policy, ScrapeOptions, scrape
-from scrapefold.engines.base import EngineError
+from scrapefold import AllEnginesFailed, Policy, ScrapeOptions, ScrapeResult, scrape
+from scrapefold.engines import get_engine
+from scrapefold.engines.base import EngineError, ScrapeEngine
 from scrapefold.engines.wikidata import WikidataEngine
 from scrapefold.ladders import flatten_ladder, get_ladder
 from scrapefold.social import Profile, normalize_social
@@ -26,32 +27,51 @@ def _row(
     }
 
 
+def _stub_live(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    async def fetch(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        return ScrapeResult(
+            url=url,
+            text="Live result",
+            markdown="Live result",
+            html=None,
+            engine=self.NAME,
+            elapsed_ms=0,
+        )
+
+    cls = get_engine(name)
+    monkeypatch.setattr(cls, "is_available", lambda self: True)
+    monkeypatch.setattr(cls, "_fetch", fetch)
+
+
 @pytest.mark.parametrize(
-    ("site", "url", "prop", "account"),
+    ("site", "url", "prop", "account", "live"),
     [
-        ("instagram", "https://www.instagram.com/club/", "P2003", "club"),
-        ("facebook", "https://facebook.com/club", "P2013", "club"),
-        ("twitter", "https://x.com/i/user/123", "P6552", "123"),
-        ("tiktok", "https://www.tiktok.com/@club", "P7085", "club"),
-        ("youtube", "https://www.youtube.com/channel/" + _ID, "P2397", _ID),
+        ("instagram", "https://www.instagram.com/club/", "P2003", "club", "lurkapi"),
+        ("facebook", "https://facebook.com/club", "P2013", "club", "socialcrawl"),
+        ("twitter", "https://x.com/i/user/123", "P6552", "123", "scrapingdog_dedicated"),
+        ("tiktok", "https://www.tiktok.com/@club", "P7085", "club", "lurkapi"),
+        ("youtube", "https://www.youtube.com/channel/" + _ID, "P2397", _ID, "socialcrawl"),
     ],
 )
-async def test_free_ladder(
+async def test_live_first_then_wikidata_when_paid_disabled(
     httpx_mock: HTTPXMock,
     monkeypatch: pytest.MonkeyPatch,
     site: str,
     url: str,
     prop: str,
     account: str,
+    live: str,
 ) -> None:
     monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
     if site == "tiktok":
-        httpx_mock.add_response(url=url, status_code=429)
-    first = {"tiktok": ("tiktok_public",), "youtube": ("youtube_data",)}.get(site, ())
-    assert flatten_ladder(get_ladder(site))[: len(first) + 1] == (*first, "wikidata")
+        for _ in range(2):
+            httpx_mock.add_response(url=url, status_code=429)
+    _stub_live(monkeypatch, live)
+    assert flatten_ladder(get_ladder(site))[-1] == "wikidata"
     httpx_mock.add_response(
         json={"results": {"bindings": [_row(account), _row(account, "2021-01-01", "83")]}}
     )
+    assert (await scrape(url)).engine == live
     result = await scrape(url, _FREE)
     assert result.engine == "wikidata" and result.cost_usd == 0
     p = result.social
@@ -145,3 +165,31 @@ async def test_timeout(httpx_mock: HTTPXMock) -> None:
         await WikidataEngine().scrape("P2003:club", ScrapeOptions(timeout_s=3))
     req = httpx_mock.get_request()
     assert req and req.extensions["timeout"]["read"] == 3
+
+
+@pytest.mark.parametrize(
+    ("site", "path", "live"),
+    [
+        ("tiktok", "/@club/video/123", "lurkapi"),
+        ("tiktok", "/@club/photo/123", "lurkapi"),
+        ("tiktok", "/@club/playlist/highlights-123", "lurkapi"),
+        ("tiktok", "/search?q=club", "lurkapi"),
+        ("youtube", "/watch?v=abc", "socialcrawl"),
+        ("youtube", "/post/abc", "socialcrawl"),
+        ("youtube", "/playlist?list=abc", "socialcrawl"),
+        ("youtube", "/results?search_query=club", "socialcrawl"),
+    ],
+)
+async def test_non_profile_reaches_original_live_engine(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    site: str,
+    path: str,
+    live: str,
+) -> None:
+    monkeypatch.setenv("YOUTUBE_API_KEY", "fixture")
+    _stub_live(monkeypatch, live)
+    url = f"https://www.{site}.com{path}"
+    result = await scrape(url)
+    assert (result.engine, result.url) == (live, url)
+    assert not httpx_mock.get_requests()
