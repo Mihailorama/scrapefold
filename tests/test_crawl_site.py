@@ -1006,7 +1006,7 @@ async def test_each_walk_keeps_its_time_and_cost_ceiling(
         engines=("metered", "fallback"), timeout_s=timeout, extra={"max_cost_usd": cost}
     )
     result = await scrapefold.crawl_site("https://example.com/", opts, tmp_path / "budget.md")
-    assert calls == ["metered"] * 3 and peak == 1
+    assert calls == ["metered"] * 3 and peak == 3  # parallel, same spend
     assert len(result.failures) == 3
 
 

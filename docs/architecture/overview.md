@@ -269,8 +269,8 @@ request. The crawler expands links in queue order and stores final fetch
 outcomes by discovery index. It drains page workers before closing the shared
 engine pool. Polite mode and AutoThrottle use one worker.
 
-Time, cost and engine-count budgets apply to each URL walk. A crawl shares
-a single slot for billable calls across URLs. Paid and mixed steps run in
+Time, cost and engine-count budgets apply to each URL walk, so pages
+fetched in parallel cost no more than serial ones. Paid and mixed steps run in
 order so an early success avoids later charges. A free `winner_only` step
 can race when the whole group fits the remaining engine count, the walk
 uses neither polite mode nor proxies, and the router isn't confirming a

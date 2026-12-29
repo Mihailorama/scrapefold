@@ -269,7 +269,6 @@ async def crawl(
         cache = Cache(dir=Path(str(cache_dir_raw)), ttl_days=ttl_days)
 
     pool = EnginePool()
-    pool.paid_slot = asyncio.Lock()
     results: list[ScrapeResult] = []
     failures: list[str] = []
     follow_subdomains = opts.follow_subdomains

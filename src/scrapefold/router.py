@@ -629,14 +629,8 @@ async def _attempt_engine(
                 timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
             )
         group = "http" if canonical in _HTTP else "browsers" if local_browser else canonical
-        # A crawl shares one paid slot across pages, including different providers.
-        slot: asyncio.Lock | asyncio.Semaphore | None = (
-            route.pool.paid_slot if _billable(engine_cls) else None
-        )
-        if batch:
-            slot = batch.slot(group)
         try:
-            async with slot or nullcontext():
+            async with batch.slot(group) if batch else nullcontext():
                 if batch and batch.cooling(canonical):
                     budget_engines_tried.discard(canonical)
                     return skip(canonical, "provider_cooldown")

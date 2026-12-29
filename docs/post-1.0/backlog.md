@@ -40,9 +40,8 @@ shape.
 - **Plane:** SCRAPEFOLD-6
 - **Implementation:** `crawl_site(root, concurrency=4)` bounds both breadth-first
   discovery and page fetches. Polite mode and AutoThrottle keep pages serial.
-  Results retain discovery order. Each crawl has one shared slot for billable
-  calls. Free `winner_only` steps cancel and drain losers. Paid and mixed steps
-  keep their serial fallbacks.
+  Results retain discovery order. Free `winner_only` steps cancel and drain
+  losers. Paid and mixed steps keep their serial fallbacks.
 - **Coverage:** `tests/test_crawl_site.py`, `tests/test_crawler_sitemap.py`
   and `tests/test_router.py` cover limits, ordering, budgets and cancellation.
 

@@ -514,9 +514,9 @@ for serial pages. Polite mode and AutoThrottle always fetch one page at a time.
 The same keyword works with `crawl_site_sync`.
 
 Pages, failures and stitched content stay in discovery order. Each URL keeps its
-own `timeout_s` and `extra["max_cost_usd"]` limits across engine attempts. A crawl
-admits one billable engine call at a time. Free engines in a single ladder step
-can race for the first usable response.
+own `timeout_s` and `extra["max_cost_usd"]` limits across engine attempts, so
+parallel pages cost no more than serial ones. Free engines in a single ladder
+step can race for the first usable response.
 
 `crawl_site()` returns the following fields.
 
