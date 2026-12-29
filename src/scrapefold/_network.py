@@ -106,7 +106,13 @@ class PublicFetcher:
                 if response.has_redirect_location and data is None:
                     url = target(str(url.join(response.headers["location"])))
                     continue
-                response.raise_for_status()
+                if not response.is_success:
+                    # Name the requested site, not the pinned address.
+                    raise httpx.HTTPStatusError(
+                        f"HTTP {response.status_code} for {url}",
+                        request=httpx.Request(response.request.method, url),
+                        response=response,
+                    )
                 body = await self._read(response)
                 return httpx.Response(
                     response.status_code,

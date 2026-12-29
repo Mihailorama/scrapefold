@@ -135,6 +135,8 @@ async def test_http_error_without_escalation(httpx_mock, status):
     with pytest.raises(httpx.HTTPStatusError) as error:
         await fetch_file(URL)
     assert error.value.response.status_code == status
+    assert str(error.value) == f"HTTP {status} for {URL}"
+    assert str(error.value.request.url) == URL
 
 
 @pytest.mark.parametrize(
