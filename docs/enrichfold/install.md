@@ -2,7 +2,7 @@
 
 You are an AI agent setting up **enrichfold** for your user. enrichfold is an
 open-source Python library for company and people enrichment. It searches the
-web across 26 search engines and 5 answer engines and keeps the source URL,
+web across 31 search engines and 5 answer engines and keeps the source URL,
 date and confidence behind every result. Follow the steps below in order, then
 report what you installed and verified.
 
@@ -81,10 +81,10 @@ The server reads keys from its environment. Set only the ones the user has:
 
 `EXA_API_KEY`, `PARALLEL_API_KEY`, `TAVILY_API_KEY`, `LINKUP_API_KEY`,
 `YOU_API_KEY`, `JINA_API_KEY`, `SPROUTS_API_KEY`, `SELTZ_API_KEY`, `TINYFISH_API_KEY`,
-`NIMBLE_API_KEY`, `BROWSERBASE_API_KEY`, `KEENABLE_API_KEY`, `SERPER_API_KEY`,
+`OCTEN_API_KEY`, `NIMBLE_API_KEY`, `BROWSERBASE_API_KEY`, `KEENABLE_API_KEY`, `SERPER_API_KEY`,
 `SERPAPI_API_KEY`, `SCRAPINGDOG_API_KEY`, `OUTSCRAPER_API_KEY`,
 `TWINGLY_API_KEY`, `TREG_TOKEN`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`,
-`OPENAI_API_KEY`, `OPENROUTER_API_KEY`.
+`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `FIRECRAWL_API_KEY`.
 
 Run `enrichfold doctor` again to confirm which engines are ready.
 

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Search with Octen, the Perplexity Search API and Firecrawl Search. Octen joins the default search when `OCTEN_API_KEY` is set. `perplexity` and `firecrawl` run only when named, so existing keys add no paid calls (SCRAPEFOLD-104).
 - Reuse HTTP connections for same-origin pages in `scrape_many` and `crawl_site` with `requests` and `impersonate` (SCRAPEFOLD-8).
 - Add [`fetch_file()`](README.md#download-a-file) for size-limited public downloads with file bytes, content type, final URL and a sanitized filename (SCRAPEFOLD-25).
 - Add free TikTok, YouTube Data API and Wikidata follower counts with account checks, source URLs and observation dates (SCRAPEFOLD-29).
@@ -1113,6 +1114,7 @@ Pack 3 — sequential router shell + Cloudflare Browser Rendering engine + compr
 
 ### Added
 
+- Search with Octen, the Perplexity Search API and Firecrawl Search. Octen joins the default search when `OCTEN_API_KEY` is set. `perplexity` and `firecrawl` run only when named, so existing keys add no paid calls (SCRAPEFOLD-104).
 - Bundle Enrichfold in the Scrapefold wheel, preserving both Python namespaces and both sets of console scripts. Add `scrapefold search`, `ask`, `places`, the `search` and `ask` MCP tools, and Python exports for answers, places and website contacts (SCRAPEFOLD-67).
 - Add web-only Grok answers with streamed citations and Exa receipts that distinguish unknown cost from zero, including on empty searches (SCRAPEFOLD-67).
 

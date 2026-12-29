@@ -617,6 +617,12 @@
         "EXA_API_KEY"
       ]
     },
+    "firecrawl": {
+      "requires_api_key": true,
+      "env": [
+        "FIRECRAWL_API_KEY"
+      ]
+    },
     "google": {
       "requires_api_key": true,
       "env": []
@@ -652,6 +658,12 @@
         "NIMBLE_API_KEY"
       ]
     },
+    "octen": {
+      "requires_api_key": true,
+      "env": [
+        "OCTEN_API_KEY"
+      ]
+    },
     "outscraper": {
       "requires_api_key": true,
       "env": [
@@ -662,6 +674,13 @@
       "requires_api_key": true,
       "env": [
         "PARALLEL_API_KEY"
+      ]
+    },
+    "perplexity": {
+      "requires_api_key": true,
+      "env": [
+        "PERPLEXITY_API_KEY",
+        "PERPLEXITYAI_API_KEY"
       ]
     },
     "reddit": {
