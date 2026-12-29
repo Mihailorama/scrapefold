@@ -23,6 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- Make the README custom engine example runnable offline with the current API (SCRAPEFOLD-79).
 - Keep page content and log a warning when Firecrawl returns a malformed screenshot URL (SCRAPEFOLD-76).
 - Crawl boilerplate removal now skips past a short, unique page title to remove repeated navigation links while keeping the title (SCRAPEFOLD-31).
 - `serpapi_yandex` no longer returns `yabs.yandex.ru` ad links as organic results (ENRICHFOLD-39).

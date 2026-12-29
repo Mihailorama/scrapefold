@@ -666,44 +666,32 @@ opts = ScrapeOptions(render_js=True, stealth=True)
 
 ## Adding a Custom Engine
 
-Implement the `ScrapeEngine` interface:
+This example reads saved HTML offline. Register a loader that returns the engine
+class, then select the engine by name.
 
 ```python
-from scrapefold.engines.base import ScrapeEngine, EngineCapabilities
-from scrapefold.options import ScrapeOptions
-from scrapefold.result import ScrapeResult
+from scrapefold import EngineCapabilities, ScrapeEngine, ScrapeOptions, ScrapeResult, scrape_sync
+from scrapefold.engines import register
+from scrapefold.html_to_text import html_to_both
+
+pages = {"https://example.com/": "<h1>Saved page</h1><p>Hello from the archive.</p>"}
+
 
 class MyEngine(ScrapeEngine):
     NAME = "my_engine"
-    CAPABILITIES = EngineCapabilities(
-        supports_js=True,
-        supports_stealth=False,
-        avg_response_mb_estimate=2.0,
-        cost_per_1k_requests_usd=1.50,
-    )
-    SUPPORTED_OPTIONS = {"render_js", "language", "headers"}
-
-    def is_available(self) -> bool:
-        try:
-            import my_library  # noqa: F401
-            return True
-        except ImportError:
-            return False
+    CAPABILITIES = EngineCapabilities(requires_api_key=False)
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        html = await my_library.fetch(url)
+        html = pages[url]
+        text, markdown = html_to_both(html, base_url=url)
         return ScrapeResult(
-            url=url,
-            text=html_to_text(html),
-            markdown=html_to_markdown(html),
-            html=html,
-            engine=self.NAME,
-            elapsed_ms=0,  # populated by the base class
+            url=url, text=text, markdown=markdown, html=html, engine=self.NAME, elapsed_ms=0
         )
 
-# Register it
-from scrapefold.engines.base import register
-register("my_engine", MyEngine)
+
+register(MyEngine.NAME, lambda: MyEngine)
+result = scrape_sync("https://example.com/", ScrapeOptions(engines=("my_engine",)))
+print(result.markdown)
 ```
 
 Full 5-step checklist: [CONTRIBUTING.md](CONTRIBUTING.md).
