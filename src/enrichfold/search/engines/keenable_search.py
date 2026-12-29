@@ -22,6 +22,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -57,6 +58,7 @@ class KeenableSearchEngine(SearchEngine):
                 url=item["url"],
                 title=item.get("title") or "",
                 snippet=item.get("snippet") or item.get("description") or "",
+                published_at=parse_date(item.get("published_at")),
                 raw=item,
             )
             for item in data.get("results") or []

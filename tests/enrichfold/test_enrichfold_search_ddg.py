@@ -13,8 +13,13 @@ _CANNED_HTML = """
   <div class="result">
     <a class="result__a"
        href="//duckduckgo.com/l/?uddg=https%3A%2F%2Freal-one.com%2Fpage&amp;rut=abc">First Result</a>
+    <div class="result__extras__url"><span>&nbsp; 2026-02-04T20:19:00.0000000</span></div>
     <a class="result__snippet"
        href="//duckduckgo.com/l/?uddg=https%3A%2F%2Freal-one.com%2Fpage">This is the first snippet.</a>
+  </div>
+  <div class="result">
+    <a class="result__a">Missing URL</a>
+    <div class="result__extras__url"><span>2025-01-01</span></div>
   </div>
   <div class="result">
     <a class="result__a" href="https://direct-two.com/">Second Result</a>
@@ -42,6 +47,7 @@ async def test_success_parses_hits_and_unwraps_redirects(httpx_mock: HTTPXMock) 
     ]
     assert hits[0].title == "First Result"
     assert hits[0].snippet == "This is the first snippet."
+    assert [hit.published_at for hit in hits] == ["2026-02-04", None]
     assert hits[1].title == "Second Result"
     assert hits[1].snippet == "Second snippet here."
     assert [h.rank for h in hits] == [0, 1]

@@ -28,6 +28,7 @@ from enrichfold.search.options import SearchOptions
 from enrichfold.search.people import PeopleSearchProvider, PersonProfile, search_people
 from enrichfold.search.places import Place, PlacesResult, find_places
 from enrichfold.search.places_browser import find_places_browser
+from enrichfold.search.provenance import Evidence, ground_value
 from enrichfold.search.types import SearchHit, SearchResult
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "AnswerEngineUnavailable",
     "AnswerResult",
     "Citation",
+    "Evidence",
     "GeminiAnswerEngine",
     "GrokAnswerEngine",
     "OpenAIAnswerEngine",
@@ -54,6 +56,7 @@ __all__ = [
     "find_places_browser",
     "fuse",
     "get_search_engine",
+    "ground_value",
     "list_search_engine_names",
     "reciprocal_rank_fusion",
     "search",

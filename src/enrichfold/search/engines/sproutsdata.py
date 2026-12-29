@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -60,6 +61,12 @@ class SproutsDataSearchEngine(SearchEngine):
                     ),
                     snippet=str(
                         row.get("summary") or row.get("description") or row.get("snippet") or ""
+                    ),
+                    published_at=parse_date(
+                        row.get("published_at")
+                        or row.get("published_date")
+                        or row.get("posted_at")
+                        or row.get("date")
                     ),
                     raw=row,
                 )

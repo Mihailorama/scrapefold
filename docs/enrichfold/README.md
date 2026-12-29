@@ -200,6 +200,32 @@ Each result passed to `map_results` has `url`, `title`, `description`,
 units in its `ProviderSpec` when enforcing a research budget. The page mapper
 receives `url`, `text`, `markdown`, `html`, `json`, `engine`, and `acquired_at`.
 
+### Ground a value in search results
+
+```python
+from enrichfold.search import ground_value, search
+
+results = await search("North Works products")
+evidence = ground_value("North Works, solar panels", results)
+if evidence:
+    print(evidence.url, evidence.source_date, evidence.support_count, evidence.confidence)
+```
+
+`ground_value` checks the combined title and snippet of each result without
+fetching pages. It ignores case and collapses whitespace. Every comma-separated
+part must occur in the same result. The returned `enrichfold.search.Evidence`
+uses the best-ranked match's URL, title, snippet and publication date
+(`source_date`). Its `provider` tuple lists all engines that returned that URL.
+
+Each supporting result counts once, even if several engines found it.
+Confidence is 0.7 for one result, plus 0.1 per additional result, capped at
+0.95. With no match, the helper returns `None`. Callers decide whether to use
+a fallback confidence of 0.3.
+
+`SearchResult.published_at` is the earliest known publication date for the URL
+in `YYYY-MM-DD` format. Missing, invalid or relative dates stay `None`.
+`search --json` includes `published_at` only when known.
+
 ## Answer engines with citations
 
 An answer engine asks a web-grounded model and returns an `AnswerResult`:
@@ -488,7 +514,7 @@ kept: it still opens the result in a browser.
 
 `--json` output is stable:
 
-- `search`: `{"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}`
+- `search`: `{"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}` with optional `published_at` per result
 - `ask`: `{"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}`
 - errors: `{"error": "..."}` on stdout and exit code 1
 

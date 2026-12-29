@@ -117,7 +117,7 @@ async def test_failure(httpx_mock, data):
 
 
 @pytest.mark.asyncio
-async def test_reddit(httpx_mock, monkeypatch):
+async def test_reddit_search(httpx_mock, monkeypatch):
     monkeypatch.setenv("MONID_API_KEY", "test")
     monkeypatch.setenv("REDDIT_CLIENT_ID", "test")
     monkeypatch.setenv("REDDIT_CLIENT_SECRET", "secret")
@@ -130,7 +130,7 @@ async def test_reddit(httpx_mock, monkeypatch):
             output={
                 "posts": [
                     {"link": url.replace("Python", "other")},
-                    {"title": "News", "link": url},
+                    {"title": "News", "link": url, "created_at": "2026-02-04T12:00:00Z"},
                     {"link": url},
                 ]
             },
@@ -142,6 +142,7 @@ async def test_reddit(httpx_mock, monkeypatch):
     )
     (hit,) = await search("asyncio", SearchOptions(extra={"reddit_subreddit": "Python"}))
     assert hit.url == url and hit.snippet == "Comment: A & B"
+    assert hit.published_at == "2026-02-04"
     assert hit.raw_by_engine["reddit"]["thread"] == {"run_id": "run2", "cost_usd": "0.00015"}
     _, listing, _, thread = httpx_mock.get_requests()
     assert json.loads(listing.content)["input"]["q"] == "asyncio (subreddit:Python)"

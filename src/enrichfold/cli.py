@@ -25,7 +25,7 @@ EPILOG = """examples for agents:
   enrichfold ask "q" --engine gemini --model gemini-3.8-flash    # faster Gemini
   enrichfold doctor                                              # which engines have keys
 
-search --json: {"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}
+search --json: {"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]} plus published_at when known
 ask --json:    {"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}
 errors (--json): {"error": "..."} on stdout, exit code 1
 
@@ -59,6 +59,7 @@ def _search(args: argparse.Namespace) -> int:
                 "url": r.url,
                 "snippet": r.snippet,
                 "score": round(r.score, 6),
+                **({"published_at": r.published_at} if r.published_at else {}),
             }
             for r in results
         ]

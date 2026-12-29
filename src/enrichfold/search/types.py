@@ -28,6 +28,7 @@ class SearchHit:
     rank: int = 0
     engine: str = ""
     raw: dict[str, Any] = field(default_factory=dict)
+    published_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,8 @@ class SearchResult:
     ``score`` is the total Reciprocal Rank Fusion score and ``score_breakdown``
     holds each engine's individual contribution — the explainability the whole
     subsystem exists to provide. ``rank`` is the 0-based final position after
-    sorting.
+    sorting. ``published_at`` is the earliest known publication date for this
+    URL (YYYY-MM-DD), or ``None``.
     """
 
     url: str
@@ -48,6 +50,7 @@ class SearchResult:
     engines: tuple[str, ...] = ()
     score_breakdown: dict[str, float] = field(default_factory=dict)
     raw_by_engine: dict[str, dict[str, Any]] = field(default_factory=dict)
+    published_at: str | None = None
 
     @property
     def consensus(self) -> int:
