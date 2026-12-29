@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Fetch up to four pages concurrently in `crawl_site` (set `concurrency=1` for serial pages) and cancel losing free engines in eligible ladder races (SCRAPEFOLD-6).
 - Search Bing with `--engines serpapi_bing` and `SERPAPI_API_KEY`. It runs only when named (ENRICHFOLD-39).
 - Add `SearchResult.published_at` and [`ground_value`](docs/enrichfold/README.md#ground-a-value-in-search-results) to trace a value to its best-ranked source and count supporting results (ENRICHFOLD-6).
 - Bundle a [changedetection.io fetcher](docs/integrations/changedetection.md) with Scrapefold for HTML watches with local HTTP fallback and optional JavaScript rendering (SCRAPEFOLD-45).

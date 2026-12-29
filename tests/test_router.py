@@ -6,6 +6,7 @@ calls are made. Follows the offline-by-default golden rule.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
@@ -50,6 +51,10 @@ def _make_result(
 
 def _empty_result(engine_name: str, url: str) -> ScrapeResult:
     return ScrapeResult(url=url, text="", markdown="", html=None, engine=engine_name, elapsed_ms=1)
+
+
+def _loader(cls: type[ScrapeEngine]) -> Callable[[], type[ScrapeEngine]]:
+    return lambda: cls
 
 
 def _stub_engine(
@@ -102,7 +107,7 @@ def stub_registry(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, type[Sc
         "stub_unavailable": _stub_engine("stub_unavailable", "good", requires_api_key=True),
     }
     for name, cls in stubs.items():
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
     yield stubs
 
 
@@ -232,14 +237,20 @@ async def test_bing_uses_free_browser_when_serp_vendors_unavailable(
 
     for name in ("scrapingdog", "scrapingbee"):
         cls = _stub_engine(name, requires_api_key=True)
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
-    cls = _stub_engine("scrapling_stealth")
-    monkeypatch.setitem(_REGISTRY, "scrapling_stealth", lambda: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
+    monkeypatch.setitem(_REGISTRY, "scrapling_stealth", _loader(_stub_engine("scrapling_stealth")))
+    other = _stub_engine("cloakbrowser")
+    monkeypatch.setattr(other, "is_available", lambda self: False)
+    monkeypatch.setitem(_REGISTRY, "cloakbrowser", _loader(other))
 
     result = await walk("https://www.bing.com/search?q=foo")
 
     assert result.engine == "scrapling_stealth"
-    assert result.failures == ["scrapingdog:unavailable", "scrapingbee:unavailable"]
+    assert result.failures == [
+        "scrapingdog:unavailable",
+        "scrapingbee:unavailable",
+        "cloakbrowser:unavailable",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -365,84 +376,115 @@ async def test_router_halts_when_engine_budget_exhausted(
 
 
 # ---------------------------------------------------------------------------
-# 9. RaceStep in the ladder is walked sequentially in v0.1
+# 9. Only free RaceStep members may overlap
 # ---------------------------------------------------------------------------
 
 
-async def test_walk_walks_race_step_members_sequentially(
+async def test_free_race_cancels_and_drains_loser(
     stub_registry: dict[str, type[ScrapeEngine]],
     stub_ladder: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """RaceStep members must be tried one-by-one (sequential within race) in v0.1.
+    started = asyncio.Event()
+    closed = asyncio.Event()
 
-    Build a ladder with a single RaceStep containing 3 engines.  The first two
-    return empty; the third returns success.  All three must be invoked.
-    """
-    from scrapefold.router import walk
+    async def slow(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        started.set()
+        try:
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            closed.set()
+        raise AssertionError
 
-    call_log: list[str] = []
+    async def fast(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        await started.wait()
+        return _make_result(self.NAME, url)
 
-    def _make_logging_engine(name: str, behavior: str) -> type[ScrapeEngine]:
-        def _on_call() -> None:
-            call_log.append(name)
-
-        return _stub_engine(name, behavior, on_call=_on_call)
-
-    monkeypatch.setitem(
-        _REGISTRY, "race_empty1", lambda: _make_logging_engine("race_empty1", "empty")
-    )
-    monkeypatch.setitem(
-        _REGISTRY, "race_empty2", lambda: _make_logging_engine("race_empty2", "empty")
-    )
-    monkeypatch.setitem(_REGISTRY, "race_good3", lambda: _make_logging_engine("race_good3", "good"))
-
-    stub_ladder((RaceStep(engines=("race_empty1", "race_empty2", "race_good3")),))
-
-    result = await walk("https://example.com/")
-
-    # All three engines in the race must have been called in order.
-    assert call_log == ["race_empty1", "race_empty2", "race_good3"], (
-        f"expected all 3 race members called in order; got {call_log}"
-    )
-    assert result.engine == "race_good3"
-    # The two failed engines appear in failures.
-    joined = " ".join(result.failures)
-    assert "race_empty1" in joined
-    assert "race_empty2" in joined
+    monkeypatch.setattr(stub_registry["stub_empty"], "_fetch", slow)
+    monkeypatch.setattr(stub_registry["stub_good"], "_fetch", fast)
+    stub_ladder((RaceStep(engines=("stub_empty", "stub_raise", "stub_good")),))
+    async with asyncio.timeout(3):
+        result = await scrapefold.scrape("https://example.com/")
+    assert closed.is_set()
+    assert result.engine == "stub_good"
+    assert any("stub_raise:error" in failure for failure in result.failures)
 
 
-async def test_walk_race_step_short_circuits_on_first_good(
+async def test_cancelling_crawl_drains_active_discovery_race(
     stub_registry: dict[str, type[ScrapeEngine]],
     stub_ladder: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Once a RaceStep member returns a good result the remaining members are skipped."""
-    from scrapefold.router import walk
+    started = asyncio.Event()
+    active: set[str] = set()
 
-    call_log: list[str] = []
+    async def hang(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        active.add(self.NAME)
+        if len(active) == 2:
+            started.set()
+        try:
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            active.remove(self.NAME)
+        raise AssertionError
 
-    def _make_logging_engine(name: str, behavior: str) -> type[ScrapeEngine]:
-        def _on_call() -> None:
-            call_log.append(name)
+    for name in ("stub_empty", "stub_good"):
+        monkeypatch.setattr(stub_registry[name], "_fetch", hang)
+    stub_ladder((RaceStep(engines=("stub_empty", "stub_good")),))
+    task = asyncio.create_task(scrapefold.crawl_site("https://example.com/"))
+    try:
+        await asyncio.wait_for(started.wait(), 3)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert not active
 
-        return _stub_engine(name, behavior, on_call=_on_call)
 
-    monkeypatch.setitem(
-        _REGISTRY, "race_first_good", lambda: _make_logging_engine("race_first_good", "good")
+@pytest.mark.parametrize(("cost", "slots"), [(0.01, 2), (0, 1)])
+async def test_race_short_circuits_when_billable_or_low_on_slots(
+    stub_ladder: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    cost: float,
+    slots: int,
+) -> None:
+    calls: list[str] = []
+
+    async def fetch(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        calls.append(self.NAME)
+        await asyncio.sleep(0)
+        return _make_result(self.NAME, url)
+
+    for name in ("first", "second"):
+        cls = _costed_engine(name, "good", cost)
+        monkeypatch.setattr(cls, "_fetch", fetch)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
+
+    # Even a mislabelled winner_only race must respect the engines' own costs.
+    stub_ladder((RaceStep(engines=("first", "second")),))
+    opts = ScrapeOptions(extra={"max_engines": slots})
+    result = await scrapefold.scrape("https://example.com/", opts)
+    assert result.engine == "first" and calls == ["first"]
+
+
+async def test_free_race_misses_share_elapsed_budget(
+    stub_registry: dict[str, type[ScrapeEngine]],
+    stub_ladder: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def empty(self: ScrapeEngine, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        return replace(_empty_result(self.NAME, url), elapsed_ms=700)
+
+    for name in ("stub_empty", "stub_raise"):
+        monkeypatch.setattr(stub_registry[name], "_fetch", empty)
+    stub_ladder(
+        (RaceStep(engines=("stub_empty", "stub_raise")), SequentialStep(engine="stub_good"))
     )
-    monkeypatch.setitem(
-        _REGISTRY, "race_should_skip", lambda: _make_logging_engine("race_should_skip", "good")
-    )
-
-    stub_ladder((RaceStep(engines=("race_first_good", "race_should_skip")),))
-
-    result = await walk("https://example.com/")
-
-    assert result.engine == "race_first_good"
-    assert "race_should_skip" not in call_log, (
-        "second race member must not be called once first returns a good result"
-    )
+    result = await scrapefold.scrape("https://example.com/", ScrapeOptions(timeout_s=1))
+    assert result.engine == "stub_good"
+    assert result.failures == ["stub_empty:empty", "stub_raise:empty"]
 
 
 # ---------------------------------------------------------------------------
@@ -665,7 +707,7 @@ async def test_router_fails_when_jina_and_cloakbrowser_return_block_pages(
                 "_fetch": _fetch_block,
             },
         )
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
 
     with pytest.raises(AllEnginesFailed) as exc_info:
         await walk("https://example.com/", ScrapeOptions(engines=("jina", "cloakbrowser")))
@@ -1473,9 +1515,8 @@ async def test_redirect_scope_violation_type_preserved_through_base_class() -> N
     class _Bomb(ScrapeEngine):
         NAME = "bomb"
         CAPABILITIES = EngineCapabilities(requires_api_key=False)
-        SUPPORTED_OPTIONS: frozenset[str] = frozenset()
 
-        async def _fetch(self, url: str, opts: ScrapeOptions) -> None:  # type: ignore[return]
+        async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
             raise RedirectScopeViolation(
                 engine="bomb",
                 message="off-host",
@@ -2071,9 +2112,7 @@ async def test_router_walk_closes_ephemeral_pool_on_completion(
 
     close_calls: list[str] = []
 
-    original_pool_cls = router_mod.EnginePool  # type: ignore[attr-defined]
-
-    class _SpyPool(original_pool_cls):  # type: ignore[misc]
+    class _SpyPool(scrapefold.EnginePool):
         async def aclose(self) -> None:
             close_calls.append("aclose")
             await super().aclose()
@@ -2097,9 +2136,8 @@ async def test_router_walk_closes_ephemeral_pool_on_exception(
     stub_ladder(())
 
     close_calls: list[str] = []
-    original_pool_cls = router_mod.EnginePool  # type: ignore[attr-defined]
 
-    class _SpyPool(original_pool_cls):  # type: ignore[misc]
+    class _SpyPool(scrapefold.EnginePool):
         async def aclose(self) -> None:
             close_calls.append("aclose")
             await super().aclose()
@@ -2317,7 +2355,7 @@ async def test_router_reset_user_fast_track_zeroes_cost(
         ("bill_fast_track", "good", 0.03),
     ):
         cls = _costed_engine(name, behavior, cost)
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
 
     stub_ladder(
         (
@@ -2352,7 +2390,7 @@ async def test_router_race_step_bills_all_engines_when_sum_all(
         ("bill_next_tier", "good", 0.02),
     ):
         cls = _costed_engine(name, behavior, cost)
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
 
     stub_ladder(
         (
@@ -2385,7 +2423,7 @@ async def test_router_race_billing_control_with_headroom(
         ("bill_next_tier", "good", 0.02),
     ):
         cls = _costed_engine(name, behavior, cost)
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
 
     stub_ladder(
         (
@@ -2515,8 +2553,6 @@ async def test_step_cap_and_deadline_leave_time_for_next_step(
     stub_ladder: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import asyncio
-
     from scrapefold.router import walk
 
     seen: list[int] = []
@@ -2550,8 +2586,6 @@ async def test_step_cap_covers_all_race_members(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Five installed browsers at 15 s each used to eat the 60 s walk (SCRAPEFOLD-44).
-    import asyncio
-
     from scrapefold.router import walk
 
     calls: list[str] = []
@@ -2567,7 +2601,7 @@ async def test_step_cap_covers_all_race_members(
     caps = EngineCapabilities(requires_api_key=False)
     for name in ("hang1", "hang2"):
         cls = type(name, (ScrapeEngine,), {"NAME": name, "CAPABILITIES": caps, "_fetch": _hang})
-        monkeypatch.setitem(_REGISTRY, name, lambda cls=cls: cls)
+        monkeypatch.setitem(_REGISTRY, name, _loader(cls))
     rec = type("_Rec", (ScrapeEngine,), {"NAME": "rec", "CAPABILITIES": caps, "_fetch": _record})
     monkeypatch.setitem(_REGISTRY, "rec", lambda: rec)
     stub_ladder(
@@ -2576,7 +2610,7 @@ async def test_step_cap_covers_all_race_members(
 
     result = await walk("https://example.com/", ScrapeOptions(timeout_s=60))
 
-    assert result.engine == "rec" and calls == ["hang1"]
+    assert result.engine == "rec" and calls == ["hang1", "hang2"]
 
 
 @pytest.mark.parametrize(
@@ -2637,6 +2671,6 @@ async def test_ru_general_fallback(
             "good" if name == fallback else "empty",
             requires_api_key=name not in ("requests", fallback),
         )
-        monkeypatch.setitem(_REGISTRY, name, lambda stub=stub: stub)
+        monkeypatch.setitem(_REGISTRY, name, _loader(stub))
     result = await scrapefold.scrape(url)
     assert result.engine == fallback

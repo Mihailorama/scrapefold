@@ -245,6 +245,8 @@ async def crawl_site(
     url: str,
     opts: ScrapeOptions | None = None,
     output: object | None = None,
+    *,
+    concurrency: int = 4,
     **_unused: object,
 ) -> CrawlResult:
     """Whole-site crawl → single markdown file.
@@ -254,6 +256,9 @@ async def crawl_site(
     (defaults to a unique temp path under ``/tmp``). Returns a
     :class:`CrawlResult` with the per-URL pages, the stitched markdown
     path, and per-URL failure strings.
+
+    ``concurrency`` bounds simultaneous page fetches (default 4). Use 1 for
+    serial fetching. Polite and autothrottled crawls always run serially.
 
     Pass ``opts.extra["cache_dir"]`` to enable disk caching. The cache
     TTL is read from ``opts.extra["cache_ttl_days"]`` (default: 7 days).
@@ -270,7 +275,7 @@ async def crawl_site(
         )
     from scrapefold.crawler import crawl
 
-    return await crawl(url, opts=opts, output=output)  # type: ignore[arg-type]
+    return await crawl(url, opts=opts, output=output, concurrency=concurrency)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -322,6 +327,8 @@ def crawl_site_sync(
     url: str,
     opts: ScrapeOptions | None = None,
     output: object | None = None,
+    *,
+    concurrency: int = 4,
     **kwargs: object,
 ) -> CrawlResult:
     """Blocking :func:`crawl_site` for sync codebases.
@@ -330,4 +337,4 @@ def crawl_site_sync(
     discovery, per-page scrapes, engine-pool reuse, stitching — runs inside
     one fresh event loop and the finished :class:`CrawlResult` is returned.
     """
-    return _run_sync(crawl_site(url, opts, output, **kwargs))
+    return _run_sync(crawl_site(url, opts, output, concurrency=concurrency, **kwargs))

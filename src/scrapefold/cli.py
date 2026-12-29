@@ -282,13 +282,16 @@ def crawl(
         "--per-page-dir",
         help="Write each crawled page as <sha256(url)[:16]>.md into DIR.",
     ),
+    concurrency: int = typer.Option(4, "--concurrency", min=1, help="Pages fetched at once."),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary to stdout."),
 ) -> None:
     """Crawl a site → produce one stitched markdown file and/or per-page files."""
     opts = ScrapeOptions(max_pages=max_pages)
 
     try:
-        crawl_result: Any = asyncio.run(scrapefold.crawl_site(url, opts=opts, output=output))
+        crawl_result: Any = asyncio.run(
+            scrapefold.crawl_site(url, opts=opts, output=output, concurrency=concurrency)
+        )
     except Exception as exc:
         typer.echo(f"crawl failed for {url}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
