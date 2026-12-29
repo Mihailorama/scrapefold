@@ -27,6 +27,7 @@ class EnginePool:
     def __init__(self) -> None:
         self._engines: dict[str, ScrapeEngine] = {}
         self._closed = False
+        self.paid_slot: asyncio.Lock | None = None
 
     def get(self, name: str) -> ScrapeEngine:
         """Return the engine for *name*, constructing it on first request.

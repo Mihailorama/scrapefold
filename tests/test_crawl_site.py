@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 
 import scrapefold
 from scrapefold import ScrapeOptions, ScrapeResult
 from scrapefold.crawler.result import CrawlResult
+
+
+@pytest.fixture(autouse=True)
+def offline_head(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    head = AsyncMock(return_value=httpx.Response(200))
+    monkeypatch.setattr(httpx.AsyncClient, "head", head)
+    return head
 
 
 @pytest.fixture
@@ -198,6 +208,7 @@ async def test_crawl_site_default_output_paths_are_unique(
     assert isinstance(result_a, CrawlResult)
     assert isinstance(result_b, CrawlResult)
     assert result_a.stitched_path != result_b.stitched_path, "default output paths must be unique"
+    assert result_a.stitched_path is not None
     assert result_a.stitched_path.name.startswith("scrapefold-crawl-")
 
     # cleanup
@@ -216,8 +227,6 @@ async def test_crawl_site_skips_url_that_redirects_off_host(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A discovered URL that 302s off-host MUST NOT be scraped (SSRF guard)."""
-    import httpx
-
     scraped_urls: list[str] = []
 
     async def _fake_discover(root: str, *, max_urls: int, **_kwargs: object) -> list[str]:
@@ -274,8 +283,6 @@ async def test_crawl_site_injects_redirect_scope_into_per_url_opts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """crawl_site MUST inject same_host_redirect_scope into opts.extra for each scrape call."""
-    import httpx
-
     captured: list[tuple[str, object]] = []
 
     async def _fake_discover(root: str, *, max_urls: int, **_kwargs: object) -> list[str]:
@@ -284,6 +291,7 @@ async def test_crawl_site_injects_redirect_scope_into_per_url_opts(
     async def _fake_scrape(
         url: str, opts: ScrapeOptions | None = None, **kw: object
     ) -> ScrapeResult:
+        assert opts is not None
         scope = (opts.extra or {}).get("same_host_redirect_scope")
         captured.append((url, scope))
         return ScrapeResult(
@@ -330,8 +338,6 @@ async def test_crawl_site_preflight_200_proceeds_to_scrape(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A URL returning 200 on HEAD must proceed to scrape (no false-positive block)."""
-    import httpx
-
     scraped_urls: list[str] = []
 
     async def _fake_discover(root: str, *, max_urls: int, **_kwargs: object) -> list[str]:
@@ -383,8 +389,6 @@ async def test_crawl_site_preflight_skips_url_with_malformed_location(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A 302 with a malformed Location header in HEAD MUST NOT raise ValueError."""
-    import httpx
-
     scraped_urls: list[str] = []
 
     async def _fake_discover(root: str, *, max_urls: int, **_kwargs: object) -> list[str]:
@@ -445,8 +449,6 @@ async def test_preflight_head_returns_false_on_invalid_location_protocol_error(
 ) -> None:
     """_preflight_head returns False when httpx raises RemoteProtocolError with
     'Invalid URL in location header'."""
-    import httpx
-
     from scrapefold.crawler import _preflight_head
 
     async def _fake_head(
@@ -476,8 +478,6 @@ async def test_preflight_head_returns_true_on_transient_protocol_error(
 ) -> None:
     """_preflight_head returns True when httpx raises RemoteProtocolError with
     'Server disconnected without sending a response.'."""
-    import httpx
-
     from scrapefold.crawler import _preflight_head
 
     async def _fake_head(
@@ -557,8 +557,6 @@ async def test_crawl_site_captures_per_url_failures_into_failures_tuple(
     monkeypatch.setattr("scrapefold.crawler.scrape", _fake_scrape, raising=False)
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
 
-    import httpx
-
     async def _fake_head(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
 
@@ -627,8 +625,6 @@ async def test_crawl_site_hits_cache_on_second_call_within_ttl(
     monkeypatch.setattr("scrapefold.crawler.scrape", _fake_scrape, raising=False)
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
 
-    import httpx
-
     async def _fake_head(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
 
@@ -685,8 +681,6 @@ async def test_crawl_site_bypasses_cache_when_skip_cache_true(
     monkeypatch.setattr("scrapefold.crawler.scrape", _fake_scrape, raising=False)
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
 
-    import httpx
-
     async def _fake_head(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
 
@@ -741,8 +735,6 @@ async def test_crawl_site_threads_pool_through_to_scrape_calls(
     monkeypatch.setattr("scrapefold.crawler.sitemap.discover_urls", _fake_discover)
     monkeypatch.setattr("scrapefold.crawler.scrape", _fake_scrape, raising=False)
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
-
-    import httpx
 
     async def _fake_head(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
@@ -817,8 +809,6 @@ async def test_crawl_site_discovers_via_engine_ladder(
 
     monkeypatch.setattr("scrapefold.scrape", _fake_scrape)
     monkeypatch.setattr("scrapefold.crawler.scrape", _fake_scrape, raising=False)
-
-    import httpx
 
     async def _fake_head(self: httpx.AsyncClient, url: str, **kw: object) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
@@ -922,3 +912,136 @@ def test_strip_repeated_blocks_handles_crlf() -> None:
 
     docs = [f"Home | Blog\r\n\r\nBody {i}" for i in range(3)]
     assert strip_repeated_blocks(docs) == ["Body 0", "Body 1", "Body 2"]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "opts", "peak_expected"),
+    [
+        ({}, ScrapeOptions(), 4),
+        ({"concurrency": 2}, ScrapeOptions(), 2),
+        ({"concurrency": 1}, ScrapeOptions(), 1),
+        ({}, ScrapeOptions(polite=True), 1),
+        ({}, ScrapeOptions(autothrottle=True, extra={"autothrottle_max_delay": 0}), 1),
+    ],
+)
+async def test_page_workers_bound_order_and_isolate_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    offline_head: AsyncMock,
+    kwargs: dict[str, int],
+    opts: ScrapeOptions,
+    peak_expected: int,
+) -> None:
+    urls = [f"https://example.com/{i}" for i in range(7)]
+    monkeypatch.setattr("scrapefold.crawler.sitemap.discover_urls", AsyncMock(return_value=urls))
+    active = peak = 0
+    release = asyncio.Event()
+
+    async def scrape(url: str, *args: object, **kw: object) -> ScrapeResult:
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        if active == peak_expected:
+            release.set()
+        if url == urls[0]:
+            await release.wait()
+        await asyncio.sleep(0)
+        active -= 1
+        if url in (urls[1], urls[4]):
+            raise RuntimeError("offline")
+        return ScrapeResult(url, url, url, None, "stub", 1)
+
+    monkeypatch.setattr(scrapefold, "scrape", scrape)
+    out = tmp_path / "pages.md"
+    async with asyncio.timeout(5):
+        result = await scrapefold.crawl_site(urls[0], opts, out, **kwargs)
+    assert peak == peak_expected
+    assert offline_head.await_count == (0 if opts.polite else len(urls))
+    expected = [urls[i] for i in (0, 2, 3, 5, 6)]
+    assert [page.url for page in result.pages] == expected
+    assert result.failures == tuple(f"{urls[i]}:RuntimeError:offline" for i in (1, 4))
+    stitched = out.read_text()
+    assert sorted(expected, key=stitched.index) == expected
+
+
+async def test_invalid_concurrency() -> None:
+    with pytest.raises(ValueError, match="positive"):
+        await scrapefold.crawl_site("https://example.com/", concurrency=0)
+
+
+@pytest.mark.parametrize(("timeout", "cost"), [(1, 0.05), (60, 0.01)])
+async def test_each_walk_keeps_its_time_and_cost_ceiling(
+    monkeypatch: pytest.MonkeyPatch,
+    stub_discover: None,
+    tmp_path: Path,
+    timeout: int,
+    cost: float,
+) -> None:
+    from scrapefold.engines import _REGISTRY
+
+    calls: list[str] = []
+    active = peak = 0
+
+    class Metered(scrapefold.ScrapeEngine):
+        NAME = "metered"
+        CAPABILITIES = scrapefold.EngineCapabilities(
+            requires_api_key=False, estimated_cost_usd=0.01
+        )
+
+        async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
+            nonlocal active, peak
+            calls.append(self.NAME)
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0)
+            active -= 1
+            return ScrapeResult(url, "", "", None, self.NAME, 1000)
+
+    class Fallback(Metered):
+        NAME = "fallback"
+
+    monkeypatch.setitem(_REGISTRY, "metered", lambda: Metered)
+    monkeypatch.setitem(_REGISTRY, "fallback", lambda: Fallback)
+    opts = ScrapeOptions(
+        engines=("metered", "fallback"), timeout_s=timeout, extra={"max_cost_usd": cost}
+    )
+    result = await scrapefold.crawl_site("https://example.com/", opts, tmp_path / "budget.md")
+    assert calls == ["metered"] * 3 and peak == 1
+    assert len(result.failures) == 3
+
+
+async def test_cancel_drains_workers_before_pool_close(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stub_discover: None,
+) -> None:
+    ready = asyncio.Event()
+    active: set[str] = set()
+    closed: list[int] = []
+
+    async def scrape(url: str, *args: object, **kw: object) -> ScrapeResult:
+        active.add(url)
+        if len(active) == 3:
+            ready.set()
+        try:
+            await asyncio.Future()
+        finally:
+            await asyncio.sleep(0)
+            active.remove(url)
+        raise AssertionError
+
+    async def close(pool: scrapefold.EnginePool) -> None:
+        closed.append(len(active))
+
+    monkeypatch.setattr(scrapefold, "scrape", scrape)
+    monkeypatch.setattr(scrapefold.EnginePool, "aclose", close)
+    task = asyncio.create_task(
+        scrapefold.crawl_site("https://example.com/", output=tmp_path / "out.md")
+    )
+    try:
+        await asyncio.wait_for(ready.wait(), 3)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert closed == [0] and not active

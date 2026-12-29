@@ -383,6 +383,11 @@ def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: fl
 # ---------------------------------------------------------------------------
 
 
+def _billable(engine: type[ScrapeEngine]) -> bool:
+    caps = engine.CAPABILITIES
+    return bool(caps.requires_api_key or caps.estimated_cost_usd or caps.bills_failed_attempts)
+
+
 async def _attempt_engine(
     engine_name: str,
     route: _Route,
@@ -621,8 +626,12 @@ async def _attempt_engine(
                 timeout_s=max(0, opts.timeout_s - total_elapsed / 1000)
             )
         group = "http" if canonical in _HTTP else "browsers" if local_browser else canonical
+        # A crawl shares one paid slot across pages, including different providers.
+        slot = (
+            batch.slot(group) if batch else route.pool.paid_slot if _billable(engine_cls) else None
+        )
         try:
-            async with batch.slot(group) if batch else nullcontext():
+            async with slot or nullcontext():
                 if batch and batch.cooling(canonical):
                     budget_engines_tried.discard(canonical)
                     return skip(canonical, "provider_cooldown")
