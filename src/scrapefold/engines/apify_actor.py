@@ -38,7 +38,9 @@ Actor input
 -----------
 Most actors accept ``startUrls`` as their primary input (Apify's most common
 convention), so the default ``run_input`` is ``{"startUrls": [{"url": url}]}``.
-Actors that expect a different input field (e.g. ``directUrls``) can be fed via
+Instagram uses ``directUrls`` with ``details`` for posts and reels, ``posts`` for
+profiles, and ``reels`` or ``mentions`` for the corresponding profile tabs. It
+defaults to one result per post and 12 per profile tab to bound cost. Override these defaults via
 ``apify_*`` extras: any ``opts.extra`` key prefixed with ``apify_`` (except the
 routing key ``apify_actor_id``) is stripped of its prefix and merged into
 ``run_input`` — e.g. ``extra={"apify_directUrls": [url], "apify_resultsLimit": 50}``.
@@ -65,6 +67,8 @@ logger = logging.getLogger(__name__)
 ApifyClientAsync: Any = None
 
 _COST_PER_CALL = 0.0015
+# One Instagram profile grid page. Apify bills per result, so the feed stays short by default.
+_FEED_LIMIT = 12
 
 # Host substring -> default public actor id. Ordered by specificity is not
 # needed since hosts are disjoint; a plain membership check suffices.
@@ -143,21 +147,38 @@ def _resolve_actor(url: str, opts: ScrapeOptions) -> str:
     return actor
 
 
-def _build_run_input(url: str, opts: ScrapeOptions) -> dict[str, Any]:
-    """Build the ``run_input`` dict for the actor.
+def _build_run_input(url: str, opts: ScrapeOptions, actor_id: str) -> dict[str, Any]:
+    """Apply actor defaults only to fields the caller did not supply."""
+    run_input = strip_extra_prefix(opts.extra, "apify_")
+    run_input.pop("actor_id", None)  # routing metadata, not actor input
 
-    Defaults to ``{"startUrls": [{"url": url}]}`` — the most common Apify input
-    convention. Any ``apify_*`` extra (except the routing key ``apify_actor_id``)
-    is stripped of its prefix and merged in, so callers can override the input
-    field for actors using a different convention.
-    """
-    run_input: dict[str, Any] = {"startUrls": [{"url": url}]}
-
-    passthrough = strip_extra_prefix(opts.extra, "apify_")
-    passthrough.pop("actor_id", None)  # routing metadata, not actor input
-
-    run_input.update(passthrough)
+    if actor_id.replace("~", "/") in (DEFAULT_ACTORS["instagram.com"], "shu8hvrXbJbY3Eb9W"):
+        parsed = urlparse(url if "://" in url else f"https://{url}")
+        match parsed.path.strip("/").split("/"):
+            # Instagram links posts as /p/<code>, /reel(s)/<code> and /<user>/p|reel/<code>.
+            case ["p" | "reel" | "reels" | "tv", _] | [_, "p" | "reel", _]:
+                results_type = "details"
+            case [user, ("reels" | "tagged") as tab]:
+                results_type = "reels" if tab == "reels" else "mentions"
+                url = parsed._replace(path=f"/{user}/", params="", query="", fragment="").geturl()
+            case _:
+                results_type = "posts"
+        run_input.setdefault("directUrls", [url])
+        run_input.setdefault("resultsType", results_type)
+        run_input.setdefault("resultsLimit", 1 if results_type == "details" else _FEED_LIMIT)
+    else:
+        run_input.setdefault("startUrls", [{"url": url}])
     return run_input
+
+
+def _first_dataset_item(items: list[dict[str, Any]], run_id: str) -> dict[str, Any]:
+    """Find the first usable row or report the actor failure before JSON rendering."""
+    if not items:
+        raise RuntimeError(f"Actor run {run_id} produced no dataset items")
+    for item in items:
+        if not item.get("error") or item.get("data"):
+            return item
+    raise RuntimeError(f"Actor run {run_id} returned only errors: {items[0]['error']}")
 
 
 class ApifyActorEngine(ScrapeEngine):
@@ -198,7 +219,7 @@ class ApifyActorEngine(ScrapeEngine):
         client = client_cls(token=self.api_key)
 
         actor_id = _resolve_actor(url, opts)
-        run_input = _build_run_input(url, opts)
+        run_input = _build_run_input(url, opts, actor_id)
 
         logger.debug("apify_actor actor=%s url=%s run_input=%s", actor_id, url, run_input)
 
@@ -213,12 +234,11 @@ class ApifyActorEngine(ScrapeEngine):
         page = await client.dataset(dataset_id).list_items()
         items: list[dict[str, Any]] = page.items
 
-        if not items:
-            raise RuntimeError(f"Actor run {run_id} produced no dataset items for URL: {url}")
+        first = _first_dataset_item(items, run_id)
 
         # Single-item actors (profile detail) -> the object; multi-item actors
         # (post feeds, comment threads) -> the whole list. Either way json is set.
-        payload: Any = items[0] if len(items) == 1 else items
+        payload: Any = first if len(items) == 1 else items
         text_out, markdown_out = json_to_scrape_text(payload)
 
         return ScrapeResult(
@@ -228,7 +248,7 @@ class ApifyActorEngine(ScrapeEngine):
             html=None,
             engine=self.NAME,
             elapsed_ms=0,  # base class patches this
-            cost_usd=self.CAPABILITIES.estimated_cost_usd,
+            cost_usd=_COST_PER_CALL * len(items),
             json=payload,
             social=normalize_social(payload, platform=platform_for_url(url)),
             meta={

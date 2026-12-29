@@ -8,11 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Search Bing with `--engines serpapi_bing` and `SERPAPI_API_KEY`. It runs only when named (ENRICHFOLD-39).
+- Add `SearchResult.published_at` and [`ground_value`](docs/enrichfold/README.md#ground-a-value-in-search-results) to trace a value to its best-ranked source and count supporting results (ENRICHFOLD-6).
 - Bundle a [changedetection.io fetcher](docs/integrations/changedetection.md) with Scrapefold for HTML watches with local HTTP fallback and optional JavaScript rendering (SCRAPEFOLD-45).
 
 - Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
 - Add opt-in LurkAPI keyword search for X posts and Instagram Reels in Enrichfold (ENRICHFOLD-26).
 - Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
+- Report per-engine timing, errors, hit counts and known costs in `search_detailed()` and `enrichfold search --json` (ENRICHFOLD-4).
+
+### Fixed
+
+- `serpapi_yandex` no longer returns `yabs.yandex.ru` ad links as organic results (ENRICHFOLD-39).
+- Apify now selects the right Instagram content for post, reel, profile and tagged URLs. Empty and error-only datasets trigger fallback and report the reason (SCRAPEFOLD-73).
+- Firecrawl no longer fails when the ladder leaves it a fractional time budget: the timeout goes out as a whole number of milliseconds (SCRAPEFOLD-101).
 
 ## [0.21.0] - 2026-12-28
 

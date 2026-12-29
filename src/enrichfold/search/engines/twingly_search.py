@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine, check_response
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -51,6 +52,7 @@ class TwinglySearchEngine(SearchEngine):
                 url=doc["url"],
                 title=doc.get("title") or "",
                 snippet=doc.get("summary") or (doc.get("text") or "")[:_SNIPPET_CHARS],
+                published_at=parse_date(doc.get("published_at")),
                 raw=doc,
             )
             for doc in data.get("documents") or []

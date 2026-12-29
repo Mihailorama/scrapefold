@@ -6,6 +6,7 @@ import os
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -30,14 +31,17 @@ class YouSearchEngine(SearchEngine):
             response.raise_for_status()
             data = response.json()
         results = data.get("results") or {}
-        web = results.get("web") or [] if isinstance(results, dict) else []
+        if not isinstance(results, dict):
+            return []
+        items = results.get("web") or results.get("news") or []
         return [
             SearchHit(
                 url=item["url"],
                 title=item.get("title") or "",
                 snippet=item.get("description") or "",
+                published_at=parse_date(item.get("page_age")),
                 raw=item,
             )
-            for item in web[: opts.count]
+            for item in items[: opts.count]
             if isinstance(item, dict) and item.get("url")
         ]

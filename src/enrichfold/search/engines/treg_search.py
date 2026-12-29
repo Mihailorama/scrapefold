@@ -6,6 +6,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -26,6 +27,8 @@ class TregSearchEngine(SearchEngine):
             max_cost_usd=float(opts.extra.get("treg_max_cost_usd", 1.0)),
             timeout_s=float(opts.timeout_s),
         )
+        if response.cost_reported:
+            self._report_cost(response.cost_usd)
         data = response.data
         output = data.get("output") if isinstance(data, Mapping) else None
         results = output.get("results") if isinstance(output, Mapping) else None
@@ -49,6 +52,12 @@ class TregSearchEngine(SearchEngine):
                     title=str(item.get("title") or item.get("name") or ""),
                     snippet=str(
                         item.get("snippet") or item.get("description") or item.get("content") or ""
+                    ),
+                    published_at=parse_date(
+                        item.get("published_at")
+                        or item.get("publishedDate")
+                        or item.get("published_date")
+                        or item.get("date")
                     ),
                     raw=raw,
                 )

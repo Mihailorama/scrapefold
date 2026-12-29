@@ -6,11 +6,10 @@ for Reels. Limit the first page locally since each additional page costs credits
 
 from __future__ import annotations
 
-from time import gmtime, strftime
-
 import httpx
 
 from enrichfold.config import setting
+from enrichfold.search.dates import parse_date, unix_date
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.options import SearchOptions
 from enrichfold.search.types import SearchHit
@@ -54,13 +53,12 @@ class LurkAPISearchEngine(SearchEngine):
             if field == "tweets":
                 profile = post.get("author") or {}
                 handle, name = profile.get("handle"), profile.get("name")
-                date = (post.get("created_at") or "")[:10]
+                date = parse_date(post.get("created_at"))
                 text = post.get("text") or ""
             else:
                 profile = post.get("user") or {}
                 handle, name = profile.get("username"), profile.get("full_name")
-                seconds = post.get("taken_at")
-                date = strftime("%Y-%m-%d", gmtime(seconds)) if seconds is not None else ""
+                date = unix_date(post.get("taken_at"))
                 text = post.get("caption") or ""
             author = f"@{handle}" if handle else name
             hits.append(
@@ -68,6 +66,7 @@ class LurkAPISearchEngine(SearchEngine):
                     url=url,
                     title=name or author or text[:100] or url,
                     snippet=" · ".join(filter(None, (author, date, text))),
+                    published_at=date,
                     raw=post,
                 )
             )

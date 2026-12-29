@@ -6,6 +6,7 @@ import os
 
 import httpx
 
+from enrichfold.search.dates import parse_date
 from enrichfold.search.engines.base import SearchEngine
 from enrichfold.search.options import SearchOptions, strip_extra_prefix
 from enrichfold.search.types import SearchHit
@@ -38,6 +39,7 @@ class TavilySearchEngine(SearchEngine):
                 url=item["url"],
                 title=item.get("title") or "",
                 snippet=item.get("content") or "",
+                published_at=parse_date(item.get("published_date")),
                 raw=item,
             )
             for item in data.get("results") or []

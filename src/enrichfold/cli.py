@@ -25,7 +25,7 @@ EPILOG = """examples for agents:
   enrichfold ask "q" --engine gemini --model gemini-3.8-flash    # faster Gemini
   enrichfold doctor                                              # which engines have keys
 
-search --json: {"query", "results": [{"engine", "engines", "title", "url", "snippet", "score"}]}
+search --json: {"query", "results": [{"engine", "engines", "title", "url", "snippet", "score", "published_at"?}], "engines": [...]}
 ask --json:    {"engine", "model", "answer", "citations": [{"url", "title", "snippet"}]}
 errors (--json): {"error": "..."} on stdout, exit code 1
 
@@ -39,7 +39,7 @@ def _version() -> str:
 
 def _search(args: argparse.Namespace) -> int:
     from enrichfold.mcp_server import _split
-    from enrichfold.search import SearchEngineError, SearchOptions, search
+    from enrichfold.search import SearchEngineError, SearchOptions, search_detailed
 
     opts = SearchOptions(
         count=args.count,
@@ -47,7 +47,7 @@ def _search(args: argparse.Namespace) -> int:
         extra={"reddit_subreddit": args.subreddit} if args.subreddit else {},
     )
     try:
-        results = asyncio.run(search(args.query, opts))
+        run = asyncio.run(search_detailed(args.query, opts, raise_on_failure=True))
     except SearchEngineError as exc:
         return _fail(args, str(exc))
     if args.json:
@@ -59,12 +59,14 @@ def _search(args: argparse.Namespace) -> int:
                 "url": r.url,
                 "snippet": r.snippet,
                 "score": round(r.score, 6),
+                **({"published_at": r.published_at} if r.published_at else {}),
             }
-            for r in results
+            for r in run.results
         ]
-        print(json.dumps({"query": args.query, "results": rows}, ensure_ascii=False, indent=2))
+        out = {"query": args.query, "results": rows, "engines": [asdict(s) for s in run.engines]}
+        print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
-        for r in results:
+        for r in run.results:
             print(f"{r.score:.4f}  {r.url}  [{', '.join(r.engines)}]")
     return 0
 
