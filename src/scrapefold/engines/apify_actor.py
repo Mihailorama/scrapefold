@@ -38,7 +38,9 @@ Actor input
 -----------
 Most actors accept ``startUrls`` as their primary input (Apify's most common
 convention), so the default ``run_input`` is ``{"startUrls": [{"url": url}]}``.
-Actors that expect a different input field (e.g. ``directUrls``) can be fed via
+Instagram uses ``directUrls`` with ``details`` for posts and reels, ``posts`` for
+profiles, and ``reels`` or ``mentions`` for the corresponding profile tabs. It
+defaults to one result per URL to bound cost. Override these defaults via
 ``apify_*`` extras: any ``opts.extra`` key prefixed with ``apify_`` (except the
 routing key ``apify_actor_id``) is stripped of its prefix and merged into
 ``run_input`` — e.g. ``extra={"apify_directUrls": [url], "apify_resultsLimit": 50}``.
@@ -143,20 +145,26 @@ def _resolve_actor(url: str, opts: ScrapeOptions) -> str:
     return actor
 
 
-def _build_run_input(url: str, opts: ScrapeOptions) -> dict[str, Any]:
-    """Build the ``run_input`` dict for the actor.
+def _build_run_input(url: str, opts: ScrapeOptions, actor_id: str) -> dict[str, Any]:
+    """Apply actor defaults only to fields the caller did not supply."""
+    run_input = strip_extra_prefix(opts.extra, "apify_")
+    run_input.pop("actor_id", None)  # routing metadata, not actor input
 
-    Defaults to ``{"startUrls": [{"url": url}]}`` — the most common Apify input
-    convention. Any ``apify_*`` extra (except the routing key ``apify_actor_id``)
-    is stripped of its prefix and merged in, so callers can override the input
-    field for actors using a different convention.
-    """
-    run_input: dict[str, Any] = {"startUrls": [{"url": url}]}
-
-    passthrough = strip_extra_prefix(opts.extra, "apify_")
-    passthrough.pop("actor_id", None)  # routing metadata, not actor input
-
-    run_input.update(passthrough)
+    if actor_id.replace("~", "/") in (DEFAULT_ACTORS["instagram.com"], "shu8hvrXbJbY3Eb9W"):
+        parsed = urlparse(url if "://" in url else f"https://{url}")
+        match parsed.path.strip("/").split("/"):
+            case ["p" | "reel", _]:
+                results_type = "details"
+            case [user, ("reels" | "tagged") as tab]:
+                results_type = "reels" if tab == "reels" else "mentions"
+                url = parsed._replace(path=f"/{user}/", params="", query="", fragment="").geturl()
+            case _:
+                results_type = "posts"
+        run_input.setdefault("directUrls", [url])
+        run_input.setdefault("resultsType", results_type)
+        run_input.setdefault("resultsLimit", 1)
+    else:
+        run_input.setdefault("startUrls", [{"url": url}])
     return run_input
 
 
@@ -198,7 +206,7 @@ class ApifyActorEngine(ScrapeEngine):
         client = client_cls(token=self.api_key)
 
         actor_id = _resolve_actor(url, opts)
-        run_input = _build_run_input(url, opts)
+        run_input = _build_run_input(url, opts, actor_id)
 
         logger.debug("apify_actor actor=%s url=%s run_input=%s", actor_id, url, run_input)
 
