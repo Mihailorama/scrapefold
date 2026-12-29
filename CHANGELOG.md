@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- Apify now selects the right Instagram content for post, reel, profile and tagged URLs. Empty and error-only datasets trigger fallback and report the reason (SCRAPEFOLD-73).
 - Firecrawl no longer fails when the ladder leaves it a fractional time budget: the timeout goes out as a whole number of milliseconds (SCRAPEFOLD-101).
 
 ## [0.21.0] - 2026-12-28

@@ -17,6 +17,7 @@ import logging
 import os
 from typing import Any
 
+from scrapefold.engines.apify_actor import _first_dataset_item
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
 from scrapefold.html_to_text import json_to_scrape_text
 from scrapefold.options import ScrapeOptions, strip_extra_prefix
@@ -89,7 +90,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
 
     Calls the Apify actor ``apimaestro/linkedin-profile-detail`` (or any
     actor specified via ``opts.extra["apify_actor_id"]``) and returns the
-    first dataset item as structured JSON.
+    first usable dataset item as structured JSON.
 
     Requires ``APIFY_API_TOKEN`` (or ``APIFY_TOKEN``) in the environment (or pass ``api_key``
     directly to the constructor). Install the optional extra:
@@ -119,7 +120,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
         super().__init__(api_key or os.getenv("APIFY_API_TOKEN") or os.getenv("APIFY_TOKEN"))
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        """Call the Apify actor and map the first dataset item to ScrapeResult."""
+        """Call the Apify actor and map the first usable dataset item to ScrapeResult."""
         client_cls = _load_sdk()
         client = client_cls(token=self.api_key)
 
@@ -144,12 +145,7 @@ class ApifyLinkedInEngine(ScrapeEngine):
         run_id: str = run.id
 
         page = await client.dataset(dataset_id).list_items()
-        items: list[dict[str, Any]] = page.items
-
-        if not items:
-            raise RuntimeError(f"Actor run {run_id} produced no dataset items for URL: {url}")
-
-        profile: dict[str, Any] = items[0]
+        profile = _first_dataset_item(page.items, run_id)
         text_out, markdown_out = json_to_scrape_text(profile)
 
         return ScrapeResult(
