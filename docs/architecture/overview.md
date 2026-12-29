@@ -267,7 +267,15 @@ A typical scrape of a friendly site costs one `requests` call (~200 ms, $0). The
 `crawl_site(root, concurrency=4)` reserves a page slot for each pending BFS
 request. The crawler expands links in queue order and stores final fetch
 outcomes by discovery index. It drains page workers before closing the shared
-engine pool. Polite mode and AutoThrottle use one worker.
+engine pool. After HEAD validation and a disk cache miss, the crawler can
+reuse a successful HTML response from discovery for the exact requested URL.
+Only the `requests` engine checks redirect scope on every GET hop. Polite mode
+and AutoThrottle keep their serial fetches and skip this reuse.
+
+On cancellation, Scrapling finishes startup before closing the driver. Its
+page load remains cancellable. Selenium skips navigation if cancelled during
+launch. A WebDriver call already in progress can still take its full timeout
+because the worker must finish the call and quit Chrome before returning.
 
 Time, cost and engine-count budgets apply to each URL walk, so pages
 fetched in parallel cost no more than serial ones. Paid and mixed steps run in

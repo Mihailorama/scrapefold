@@ -760,6 +760,48 @@ async def test_crawl_site_threads_pool_through_to_scrape_calls(
 # ---------------------------------------------------------------------------
 
 
+async def test_bfs_reuses_exact_requests_pages_after_head(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline_head: AsyncMock
+) -> None:
+    root = "https://example.com/"
+    calls: list[str] = []
+
+    async def scrape(url: str, opts: ScrapeOptions, **kw: object) -> ScrapeResult:
+        assert opts.extra["same_host_redirect_scope"]["root"] == root
+        calls.append(url)
+        if url in (root + "sitemap.xml", root + "robots.txt"):
+            raise RuntimeError("missing")
+        links = "".join(
+            f'<a href="{path}">link</a>' for path in ("a", "skip", "b?utm_source=x", "over")
+        )
+        return ScrapeResult(
+            url=url,
+            text=url,
+            markdown=url,
+            html=f"<html>{links}</html>",
+            engine="requests",
+            elapsed_ms=42,
+            meta={"status_code": 200},
+        )
+
+    def head(url: str, **kw: object) -> httpx.Response:
+        if url == root + "skip":
+            return httpx.Response(302, headers={"location": "https://other.example/"})
+        return httpx.Response(200)
+
+    monkeypatch.setattr(scrapefold, "scrape", scrape)
+    offline_head.side_effect = head
+    result = await scrapefold.crawl_site(
+        root, ScrapeOptions(max_pages=4, max_depth=1), tmp_path / "crawl.md"
+    )
+    assert [page.url for page in result.pages] == [root, root + "a", root + "b"]
+    assert calls == [
+        root + path
+        for path in ("sitemap.xml", "robots.txt", "", "a", "skip", "b?utm_source=x", "b")
+    ]
+    assert offline_head.await_count == 4
+
+
 async def test_crawl_site_discovers_via_engine_ladder(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

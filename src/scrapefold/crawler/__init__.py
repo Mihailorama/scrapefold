@@ -44,7 +44,7 @@ def _default_output_path() -> Path:
 
 
 def _make_engine_aware_fetcher(
-    crawl_opts: ScrapeOptions, pool: EnginePool
+    crawl_opts: ScrapeOptions, pool: EnginePool, discovered: dict[str, ScrapeResult], max_pages: int
 ) -> sitemap.DiscoveryFetcher:
     """Build a :class:`~scrapefold.crawler.sitemap.DiscoveryFetcher` that
     routes sitemap / robots / BFS fetches through the full scrapefold engine
@@ -74,6 +74,18 @@ def _make_engine_aware_fetcher(
             return None
 
         status_code = int(result.meta.get("status_code", 200))
+        # SCRAPEFOLD-6: only requests checks redirect scope on every GET hop.
+        # Key by the requested URL so a cleaned URL still gets its own fetch.
+        if (
+            result.engine == "requests"
+            and status_code == 200
+            and result.html is not None
+            and not crawl_opts.polite
+            and not crawl_opts.autothrottle
+            and len(discovered) < max_pages
+        ):
+            discovered[url] = result
+
         # Prefer raw HTML/XML when the engine preserved it (BFS link
         # extraction and sitemap XML parsing both need the original body).
         # Fall back to text — for the requests engine that IS the raw body;
@@ -274,7 +286,8 @@ async def crawl(
     follow_subdomains = opts.follow_subdomains
     throttle = None if opts.polite else _build_throttle(opts)
 
-    discovery_fetcher = _make_engine_aware_fetcher(crawl_opts, pool)
+    discovered: dict[str, ScrapeResult] = {}
+    discovery_fetcher = _make_engine_aware_fetcher(crawl_opts, pool, discovered, max_pages)
 
     try:
         urls = await sitemap.discover_urls(
@@ -312,7 +325,7 @@ async def crawl(
                     if delay > 0:
                         await asyncio.sleep(delay)
 
-                result = await scrape(url, crawl_opts, pool=pool)
+                result = discovered.pop(url, None) or await scrape(url, crawl_opts, pool=pool)
                 if throttle is not None:
                     throttle.record(
                         host_of(url),
