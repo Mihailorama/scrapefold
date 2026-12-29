@@ -55,4 +55,24 @@ class SearchResult:
         return len(self.engines)
 
 
-__all__ = ["SearchHit", "SearchResult"]
+@dataclass(frozen=True)
+class EngineStat:
+    """One engine attempt. Results are counted before fusion and truncation."""
+
+    engine: str
+    ms: int
+    ok: bool
+    error: str | None
+    cost_units: float | None
+    results: int
+
+
+@dataclass(frozen=True)
+class SearchRun:
+    """Fused results and one stat per attempted engine in selection order."""
+
+    results: list[SearchResult]
+    engines: list[EngineStat]
+
+
+__all__ = ["EngineStat", "SearchHit", "SearchResult", "SearchRun"]

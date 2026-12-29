@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Add opt-in Clearcote, ShardBrowser, Moli and Fortress engines, bringing the fetch registry to 53. `SCRAPEFOLD_EXTRA_ENGINES` adds free browsers on one host. The default ladder is unchanged. See [licences and screening results](docs/optional-browsers.md) (SCRAPEFOLD-95).
 - Add opt-in LurkAPI keyword search for X posts and Instagram Reels in Enrichfold (ENRICHFOLD-26).
 - Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
+- Report per-engine timing, errors, hit counts and known costs in `search_detailed()` and `enrichfold search --json` (ENRICHFOLD-4).
 
 ### Fixed
 

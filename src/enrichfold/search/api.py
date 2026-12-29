@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from time import monotonic
 
+from enrichfold.research import _safe_error
 from enrichfold.search.engines import get_search_engine, list_search_engine_names
 from enrichfold.search.engines.base import SearchEngine, SearchEngineError
 from enrichfold.search.fusion import reciprocal_rank_fusion
 from enrichfold.search.options import SearchOptions
-from enrichfold.search.types import SearchHit, SearchResult
+from enrichfold.search.types import EngineStat, SearchHit, SearchResult, SearchRun
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,13 @@ def _select_engines(opts: SearchOptions) -> list[SearchEngine]:
 
 async def search(query: str, opts: SearchOptions | None = None) -> list[SearchResult]:
     """Search across multiple engines concurrently and RRF-fuse the results."""
+    return (await search_detailed(query, opts, raise_on_failure=True)).results
+
+
+async def search_detailed(
+    query: str, opts: SearchOptions | None = None, *, raise_on_failure: bool = False
+) -> SearchRun:
+    """Keep every attempt, even if all fail. Set raise_on_failure for search() errors."""
     opts = opts or SearchOptions()
     if opts.extra.get("reddit_subreddit"):
         if opts.engines and opts.engines != ("reddit",):
@@ -71,30 +80,49 @@ async def search(query: str, opts: SearchOptions | None = None) -> list[SearchRe
         opts = opts.with_updates(engines=("reddit",))
     engines = _select_engines(opts)
 
+    elapsed_ms = [0] * len(engines)
+
+    async def attempt(index: int, engine: SearchEngine) -> list[SearchHit]:
+        started = monotonic()
+        try:
+            return await engine.search(query, opts)
+        finally:
+            elapsed_ms[index] = int((monotonic() - started) * 1000)
+
     outcomes = await asyncio.gather(
-        *(engine.search(query, opts) for engine in engines),
+        *(attempt(i, engine) for i, engine in enumerate(engines)),
         return_exceptions=True,
     )
-
+    stats: list[EngineStat] = []
     per_engine: dict[str, list[SearchHit]] = {}
-    for engine, outcome in zip(engines, outcomes, strict=True):
-        if (
-            engine.NAME in ("reddit", "sproutsdata", "lurkapi")
-            and len(engines) == 1
-            and isinstance(outcome, SearchEngineError)
-        ):
-            raise outcome
+    for engine, outcome, ms in zip(engines, outcomes, elapsed_ms, strict=True):
+        cost = engine.reported_cost_usd
         if isinstance(outcome, BaseException):
-            logger.warning("search engine %s failed: %s", engine.NAME, outcome)
+            if (
+                raise_on_failure
+                and len(engines) == 1
+                and engine.NAME in ("reddit", "sproutsdata", "lurkapi")
+                and isinstance(outcome, SearchEngineError)
+            ):
+                raise outcome
+            # A wrapped timeout can have an empty message. Keep its exception name.
+            error = _safe_error(outcome)
+            if isinstance(outcome, SearchEngineError) and not outcome.message and outcome.__cause__:
+                error = type(outcome.__cause__).__name__
+            logger.warning("search engine %s failed: %s", engine.NAME, error)
+            stats.append(EngineStat(engine.NAME, ms, False, error, cost, 0))
             continue
+        if cost is None:
+            cost = engine.ESTIMATED_COST_USD
+        stats.append(EngineStat(engine.NAME, ms, True, None, cost, len(outcome)))
         # ``google`` answers through one provider; credit that provider.
         per_engine[outcome[0].engine if outcome else engine.NAME] = outcome
 
-    if not per_engine:
+    if raise_on_failure and not per_engine:
         raise SearchEngineError("search", "all search engines failed")
 
     fused = reciprocal_rank_fusion(per_engine, k=opts.rrf_k)
-    return fused[: opts.count]
+    return SearchRun(fused[: opts.count], stats)
 
 
-__all__ = ["search"]
+__all__ = ["search", "search_detailed"]
