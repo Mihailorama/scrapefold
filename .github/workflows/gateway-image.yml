@@ -1,0 +1,39 @@
+name: Gateway image
+
+# Builds the restricted HTTP image and checks that Chromium's sandbox works in it (SCRAPEFOLD-103).
+on:
+  pull_request:
+    branches: [main]
+    paths: [Dockerfile, .dockerignore, pyproject.toml, 'src/scrapefold/gateway/**', .github/workflows/gateway-image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t gateway .
+      - name: Start with the documented limits
+        run: |
+          curl -fsSL -o seccomp.json https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json
+          docker run -d --name gateway --init --memory 1500m --memory-swap 1500m --pids-limit 512 \
+            --security-opt seccomp=seccomp.json -e SCRAPEFOLD_API_KEY=ci-test-key -p 127.0.0.1:8000:8000 gateway
+          for _ in $(seq 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 1; done
+          docker logs gateway; exit 1
+      - name: Render a page and refuse a private address
+        run: |
+          call() {
+            curl -sS -m 30 http://127.0.0.1:8000/mcp -H 'Authorization: Bearer ci-test-key' \
+              -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+              -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"scrape_url\",\"arguments\":{\"url\":\"$1\",\"mode\":\"free\"}}}"
+          }
+          call https://quotes.toscrape.com/js/ | tee page.json | jq -e '.result.structuredContent
+            | .engine == "playwright" and (.markdown | contains("Einstein"))' || { head -c 2000 page.json; exit 1; }
+          call http://169.254.169.254/latest/meta-data/ | jq -e '.result.structuredContent.error'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/mcp)" = 401
+          docker stats --no-stream gateway
+          docker inspect -f 'oom={{.State.OOMKilled}}' gateway | tee /dev/stderr | grep -qx oom=false

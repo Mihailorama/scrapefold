@@ -7,8 +7,10 @@ no real network calls are made.  Follows the offline-by-default golden rule.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import inspect
+from threading import Event
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -125,6 +127,40 @@ async def test_driver_quit_called_on_success() -> None:
         await _engine().scrape("https://example.com/")
 
     driver.quit.assert_called_once()
+
+
+@pytest.mark.parametrize("during_launch", [True, False])
+async def test_cancellation_waits_for_driver_quit(during_launch: bool) -> None:
+    driver = _make_driver()
+    loop = asyncio.get_running_loop()
+    started = asyncio.Event()
+    release = Event()
+
+    def block(*args: object, **kwargs: object) -> MagicMock:
+        loop.call_soon_threadsafe(started.set)
+        release.wait(timeout=5)
+        return driver
+
+    with _AllPatches(driver) as (_, mocks):
+        operation = mocks["webdriver"].Chrome if during_launch else driver.get
+        operation.side_effect = block
+        task = asyncio.create_task(
+            _engine().scrape("https://example.com/", ScrapeOptions(wait_ms=0))
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            task.cancel()
+            await asyncio.sleep(0)
+            task.cancel()  # Engine timeout during cleanup.
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        if during_launch:
+            driver.get.assert_not_called()
+        driver.quit.assert_called_once()
 
 
 # ---------------------------------------------------------------------------

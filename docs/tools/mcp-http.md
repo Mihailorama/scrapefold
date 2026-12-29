@@ -40,6 +40,17 @@ checked IP with the original Host and TLS name. Keep Chromium sandboxing and
 unprivileged user namespaces available in the runtime. Missing isolation
 support fails the affected fetch.
 
+Docker's default seccomp profile blocks the namespaces Chromium needs. Run the
+image with Playwright's profile, as `.github/workflows/gateway-image.yml` does:
+
+```bash
+docker build -t scrapefold-gateway .
+curl -fsSLO https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json
+docker run -d --init --memory 1500m --memory-swap 1500m --pids-limit 512 \
+  --security-opt seccomp=seccomp_profile.json -e SCRAPEFOLD_API_KEY \
+  -e SCRAPEFOLD_HTTP_HOSTS=gateway:8000 --name gateway scrapefold-gateway
+```
+
 Use a 1.5 GB memory limit, a PID limit and an init process to reap children.
 The 950 MiB worker-tree RSS watchdog samples periodically. A hostile page
 can allocate faster than it samples. Apply independent egress rules for

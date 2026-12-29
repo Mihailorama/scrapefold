@@ -117,7 +117,11 @@ def test_strip_tracking_params_no_query_unchanged() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_filter_urls_keeps_same_host_only() -> None:
+def test_filter_urls_keeps_same_host_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_lookup(url: str) -> str:
+        pytest.fail("Exact host matching should not load the public suffix list")
+
+    monkeypatch.setattr("scrapefold.crawler.filters._registered_domain", unexpected_lookup)
     urls = [
         "https://example.com/a",
         "https://other.com/b",

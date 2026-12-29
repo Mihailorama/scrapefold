@@ -6,21 +6,9 @@ policy and cost are enforced uniformly via ``_attempt_engine`` for every
 engine regardless of whether it arrives via the default ladder or
 ``opts.engines`` override.
 
-Post-0.2 note: ``RaceStep`` members are still walked sequentially (one at a
-time). Concurrent fan-out with first-good-wins cancellation is deferred to a
-future router cycle.
-
-Race billing under sequential walking (P1 #2): every engine that is actually
-invoked credits its cost to the walk budget — an attempt that returns a
-blocked/suspicious page (or errors after issuing the request) was still billed
-vendor-side, so the walk counts it. This is exactly ``sum_all`` semantics and
-matches real spend, because sequentially every attempted engine truly issues
-its own request. ``budget_accounting="winner_only"``/``"max"`` become
-*scheduling-dependent* refinements that only diverge from ``sum_all`` once
-concurrent fan-out can cancel losers before they bill; the sequential walk
-deliberately does not under-count spend by honoring them early. The declared
-mode per step is kept consistent with engine ``bills_failed_attempts``
-capabilities by ``ladders.derive_budget_accounting`` + the ladder golden test.
+Only free, first-good-wins steps can overlap. A billable request can cost
+money even when cancelled or rejected, so paid and mixed steps still stop
+at the first good result in declaration order. Each attempted charge counts.
 """
 
 from __future__ import annotations
@@ -64,6 +52,7 @@ from scrapefold.ladders import (
     general_steps,
     get_default_policy,
     get_ladder,
+    step_engines,
     with_extra_browsers,
 )
 from scrapefold.options import ScrapeOptions
@@ -381,6 +370,25 @@ def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: fl
 # ---------------------------------------------------------------------------
 # Unified per-engine gate helper
 # ---------------------------------------------------------------------------
+
+
+def _billable(engine: type[ScrapeEngine]) -> bool:
+    caps = engine.CAPABILITIES
+    return bool(caps.requires_api_key or caps.estimated_cost_usd or caps.bills_failed_attempts)
+
+
+def _free_race(step: RaceStep) -> bool:
+    if (
+        step.budget_accounting != "winner_only"
+        or step.winner_policy != "first_non_suspicious"
+        or step.cancel_policy != "cancel_immediately"
+        or step.estimated_cost_usd
+    ):
+        return False
+    try:
+        return all(not _billable(get_engine(name)) for name in step.engines)
+    except (KeyError, ImportError):
+        return False
 
 
 async def _attempt_engine(
@@ -848,9 +856,8 @@ async def walk(
 
     Raises ``AllEnginesFailed`` if every step fails or is skipped.
 
-    Post-0.2 ladder walk: both ``SequentialStep`` and ``RaceStep`` entries
-    are walked sequentially (one engine at a time). Concurrent fan-out with
-    first-good-wins cancellation is deferred to a future router cycle.
+    Free races cancel and drain losers before returning. Polite walks and
+    walks using proxy rotation keep their sequential scheduling.
 
     Parameters
     ----------
@@ -995,29 +1002,92 @@ async def _walk_inner(
         ladder_steps = [ladder[0], *general_steps(opts.mode, "blocked", opts.allow_archive, extras)]
     if opts.polite and flatten_ladder(tuple(ladder_steps))[:1] != ("requests",):
         ladder_steps.insert(0, SequentialStep(engine="requests", max_timeout_s=8))
+
+    async def try_engine(engine_name: str, step_cap_s: float | None) -> _AttemptResult:
+        if (
+            not general
+            and engine_name in _LOCAL
+            and _remote_available(
+                flatten_ladder(tuple(ladder_steps[step_index:])),
+                policy,
+                max_cost_usd - budget.cost_usd,
+            )
+        ):
+            local_left = opts.timeout_s / 2 - budget.elapsed_ms / 1000
+            if local_left <= 0 and engine_name != "requests":
+                attempts.append(ScrapeAttempt(engine_name, "remote_reserve"))
+                return _AttemptResult(None, True)
+            step_cap_s = min(step_cap_s or opts.timeout_s, local_left)
+        call_opts = _with_remaining_timeout(
+            opts,
+            budget.elapsed_ms,
+            cap_s=step_cap_s,
+            reserve=engine_name == "requests" and step_index < len(ladder_steps),
+        )
+        if general and engine_name in _HTTP:
+            call_opts = call_opts.with_updates(extra={**opts.extra, "_connect_timeout_s": 5})
+        routed = general or site_class.endswith("_protected")
+        if routed and engine_name == "exa" and not route.copies_only and opts.mode != "copy_first":
+            call_opts = call_opts.with_updates(extra={"exa_maxAgeHours": 0, **opts.extra})
+        # The HTTP prefix runs before the failure-specific tail is known.
+        live_left = None
+        if (
+            routed
+            and not route.missing
+            and opts.mode != "copy_first"
+            and "keenable" not in ladder_dedup_seen
+            and len(budget.engines_tried) + 1 < max_engines
+            and (
+                engine_name in _HTTP
+                or "keenable" in flatten_ladder(tuple(ladder_steps[step_index:]))
+            )
+            and (engine_name != "requests" or opts.timeout_s > 8)
+        ):
+            live_left = opts.timeout_s - budget.elapsed_ms / 1000 - 8
+        return await _attempt_engine(
+            engine_name=engine_name,
+            route=route,
+            live_left=live_left,
+            opts=call_opts,
+            policy=policy,
+            budget_cost_usd=budget.cost_usd,
+            budget_engines_tried=budget.engines_tried,
+            dedup_seen=ladder_dedup_seen,
+            max_engines=max_engines,
+            max_cost_usd=max_cost_usd,
+            failures=failures,
+            attempts=attempts,
+            proxy_pool=proxy_pool,
+        )
+
     step_index = 0
     while step_index < len(ladder_steps):
         step = ladder_steps[step_index]
         step_index += 1
-        if isinstance(step, SequentialStep):
-            engines_to_try = [step.engine]
-        elif isinstance(step, RaceStep):
-            engines_to_try = list(step.engines)
-            logger.debug(
-                "router: RaceStep walked sequentially in v0.1 (fan-out deferred): %r",
-                step,
-            )
-        else:
+        if not isinstance(step, SequentialStep | RaceStep):
             logger.debug("router: skip unknown step type: %r", step)
             continue
-
         # P1 #1: a step may declare a budget reset (e.g. a user-blessed
         # expensive tier gets fresh headroom). No ladder sets this today, so
         # the default "inherit" keeps the walk byte-for-byte unchanged.
         _apply_budget_mode(budget, step.budget_mode)
 
         step_started_ms = budget.elapsed_ms
-        for engine_name in engines_to_try:
+        if (
+            isinstance(step, RaceStep)
+            and not opts.polite
+            and not opts.proxy
+            and proxy_pool is None
+            and not route.missing
+            and 1 < len(step.engines) <= max_engines - len(budget.engines_tried)
+            and _free_race(step)
+        ):
+            groups = [step.engines]
+        else:
+            groups = [(name,) for name in step_engines(step)]
+
+        for group in groups:
+            engine_name = group[0]
             if opts.polite and engine_name != "requests" and "requests" not in budget.engines_tried:
                 raise AllEnginesFailed(url, failures, attempts=attempts)
             # Elapsed-time budget check (per-engine, mirrors override path).
@@ -1025,8 +1095,7 @@ async def _walk_inner(
                 logger.info("router: walk halted budget=timeout (ladder path)")
                 failures.append("budget:timeout")
                 raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
-            # max_timeout_s caps the whole step, not each member: race members run one
-            # after another, and five capped browsers used to eat the walk (SCRAPEFOLD-44).
+            # Serial fallbacks share the same step cap as simultaneous members.
             step_cap_s: float | None = None
             if step.max_timeout_s is not None:
                 step_cap_s = int(step.max_timeout_s - (budget.elapsed_ms - step_started_ms) / 1000)
@@ -1035,73 +1104,30 @@ async def _walk_inner(
                     failures.append(f"{engine_name}:step_timeout")
                     break
 
-            if (
-                not general
-                and engine_name in _LOCAL
-                and _remote_available(
-                    flatten_ladder(tuple(ladder_steps[step_index:])),
-                    policy,
-                    max_cost_usd - budget.cost_usd,
-                )
-            ):
-                local_left = opts.timeout_s / 2 - budget.elapsed_ms / 1000
-                if local_left <= 0 and engine_name != "requests":
-                    attempts.append(ScrapeAttempt(engine_name, "remote_reserve"))
-                    continue
-                step_cap_s = min(step_cap_s or opts.timeout_s, local_left)
-            call_opts = _with_remaining_timeout(
-                opts,
-                budget.elapsed_ms,
-                cap_s=step_cap_s,
-                reserve=engine_name == "requests" and step_index < len(ladder_steps),
-            )
-            if general and engine_name in _HTTP:
-                call_opts = call_opts.with_updates(extra={**opts.extra, "_connect_timeout_s": 5})
-            routed = general or site_class.endswith("_protected")
-            if (
-                routed
-                and engine_name == "exa"
-                and not route.copies_only
-                and opts.mode != "copy_first"
-            ):
-                call_opts = call_opts.with_updates(extra={"exa_maxAgeHours": 0, **opts.extra})
-            # The HTTP prefix runs before the failure-specific tail is known.
-            live_left = None
-            if (
-                routed
-                and not route.missing
-                and opts.mode != "copy_first"
-                and "keenable" not in ladder_dedup_seen
-                and len(budget.engines_tried) + 1 < max_engines
-                and (
-                    engine_name in _HTTP
-                    or "keenable" in flatten_ladder(tuple(ladder_steps[step_index:]))
-                )
-                and (engine_name != "requests" or opts.timeout_s > 8)
-            ):
-                live_left = opts.timeout_s - budget.elapsed_ms / 1000 - 8
-            attempt = await _attempt_engine(
-                engine_name=engine_name,
-                route=route,
-                live_left=live_left,
-                opts=call_opts,
-                policy=policy,
-                budget_cost_usd=budget.cost_usd,
-                budget_engines_tried=budget.engines_tried,
-                dedup_seen=ladder_dedup_seen,
-                max_engines=max_engines,
-                max_cost_usd=max_cost_usd,
-                failures=failures,
-                attempts=attempts,
-                proxy_pool=proxy_pool,
-            )
+            if len(group) == 1:
+                outcomes = [await try_engine(engine_name, step_cap_s)]
+            else:
+                tasks = [asyncio.create_task(try_engine(name, step_cap_s)) for name in group]
+                try:
+                    for done in asyncio.as_completed(tasks):
+                        outcome = await done
+                        if outcome.result is not None:
+                            outcomes = [outcome]
+                            break
+                    else:
+                        outcomes = [task.result() for task in tasks]
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
 
-            budget.cost_usd += attempt.cost_delta
-            budget.elapsed_ms += int(attempt.elapsed_delta)
+            # Concurrent misses share one interval. Keep ladder order for reclassification.
+            budget.cost_usd += sum(item.cost_delta for item in outcomes)
+            budget.elapsed_ms += int(max(item.elapsed_delta for item in outcomes))
 
-            if attempt.result is not None:
-                return replace(attempt.result, failures=failures, attempts=attempts)
-            if not attempt.keep_walking:
+            if outcomes[0].result is not None:
+                return replace(outcomes[0].result, failures=failures, attempts=attempts)
+            if any(not item.keep_walking for item in outcomes):
                 raise AllEnginesFailed(url=url, failures=failures, attempts=attempts)
 
             # SCRAPEFOLD-2: a block page that matches an anti-bot vendor
@@ -1111,11 +1137,14 @@ async def _walk_inner(
                 ladder_steps.extend(ladder[2:])
             if route.missing or (general and engine_name not in _HTTP):
                 continue
-            new_class = _reclassify(
-                attempt.blocked,
-                budget,
-                connect_timeout=attempt.connect_timeout and bool(opts.country),
-            )
+            for outcome in outcomes:
+                new_class = _reclassify(
+                    outcome.blocked,
+                    budget,
+                    connect_timeout=outcome.connect_timeout and bool(opts.country),
+                )
+                if new_class is not None:
+                    break
             if new_class is not None:
                 failures.append(f"reclassified:{site_class}->{new_class}")
                 site_class = new_class
