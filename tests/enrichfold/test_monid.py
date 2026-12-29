@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from enrichfold import Claim, Entity, Evidence, MonidClient, MonidProvider
-from enrichfold.search import SearchOptions, search
+from enrichfold.search import SearchOptions, search_detailed
 from enrichfold.search.api import _default_engines
 
 PRICE = {"type": "PER_CALL", "amount": {"value": 0.00015, "currency": "USD"}}
@@ -140,7 +140,9 @@ async def test_reddit_search(httpx_mock, monkeypatch):
     httpx_mock.add_response(
         json=dict(DONE, runId="run2", output={"comments": [{"content_html": "<p>A &amp; B</p>"}]})
     )
-    (hit,) = await search("asyncio", SearchOptions(extra={"reddit_subreddit": "Python"}))
+    run = await search_detailed("asyncio", SearchOptions(extra={"reddit_subreddit": "Python"}))
+    assert run.engines[0].cost_units == 0.00030
+    (hit,) = run.results
     assert hit.url == url and hit.snippet == "Comment: A & B"
     assert hit.published_at == "2026-02-04"
     assert hit.raw_by_engine["reddit"]["thread"] == {"run_id": "run2", "cost_usd": "0.00015"}

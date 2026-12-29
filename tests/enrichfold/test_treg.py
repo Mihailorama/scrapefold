@@ -15,6 +15,7 @@ from enrichfold import (
     ResearchEngine,
     TregProvider,
 )
+from enrichfold.search import search_detailed
 from enrichfold.search.engines import get_search_engine
 from enrichfold.search.options import SearchOptions
 from enrichfold.treg import TregClient, TregResponse
@@ -51,6 +52,18 @@ async def test_treg_search_routes_and_keeps_provenance(httpx_mock: HTTPXMock) ->
     assert [(hit.url, hit.engine, hit.raw["treg_served_by"]) for hit in hits] == [
         ("https://example.com", "treg", "serper.web.search")
     ]
+
+
+@pytest.mark.parametrize("charge", [None, "0", "2500"])
+async def test_treg_search_cost(charge, monkeypatch, httpx_mock: HTTPXMock) -> None:
+    monkeypatch.setenv("TREG_TOKEN", "test-token")
+    httpx_mock.add_response(
+        json={"output": {"results": []}},
+        headers={"X-Treg-Cost-Micro": charge} if charge is not None else {},
+    )
+    run = await search_detailed("q", SearchOptions(engines=("treg",)))
+    assert run.engines[0].ok
+    assert run.engines[0].cost_units == (int(charge) / 1_000_000 if charge is not None else None)
 
 
 async def test_treg_client_rejects_bad_endpoint_and_sanitizes_http_error(

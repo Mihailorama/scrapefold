@@ -19,7 +19,7 @@ class SproutsDataSearchEngine(SearchEngine):
     NAME = "sproutsdata"
 
     def __init__(self, api_key: str | None = None) -> None:
-        super().__init__((api_key or os.getenv("SPROUTS_API_KEY", "")).strip())
+        super().__init__((api_key or os.getenv("SPROUTS_API_KEY") or "").strip())
 
     async def _search(self, query: str, opts: SearchOptions) -> list[SearchHit]:
         if not self.api_key:
@@ -39,8 +39,12 @@ class SproutsDataSearchEngine(SearchEngine):
                 json={"category": category, "query": query, "limit": min(opts.count, 100)},
             )
         response.raise_for_status()
+        data = response.json()
+        meta = data.get("meta")
+        if isinstance(meta, dict):
+            self._report_cost(meta.get("charged_usd"))
         hits = []
-        for row in response.json()["results"]:
+        for row in data["results"]:
             if row["category"] != category:
                 raise SearchEngineError(self.NAME, "Unexpected document category")
             url = row.get("url") or row.get("link") or row.get("source_url") or row.get("job_url")

@@ -58,7 +58,7 @@ def test_lookup(entity, endpoint, by, value, found, httpx_mock: HTTPXMock):
 
 
 @pytest.mark.parametrize("category", ["news_article", "funding_round", "job_opening"])
-def test_documents(category, monkeypatch, httpx_mock: HTTPXMock):
+def test_document_search(category, monkeypatch, httpx_mock: HTTPXMock):
     monkeypatch.setenv("SPROUTS_API_KEY", "test")
     assert "sproutsdata" not in {engine.NAME for engine in _default_engines()}
     url_field = "link" if category == "news_article" else "source_url"
@@ -90,7 +90,9 @@ def test_documents(category, monkeypatch, httpx_mock: HTTPXMock):
     assert str(request.url) == "https://api.sproutsdata.ai/v1/search"
     assert request.method == "POST" and request.headers["X-API-Key"] == "test"
     assert json.loads(request.content) == {"query": "tools", "category": category, "limit": 2}
-    (row,) = json.loads(result.stdout)["results"]
+    output = json.loads(result.stdout)
+    assert output["engines"][0]["cost_units"] == float(META["charged_usd"])
+    (row,) = output["results"]
     assert row["engine"] == "sproutsdata" and row["url"] == rows[0][url_field]
     assert row["title"] == "Hiring" and row["snippet"] == "Remote"
 

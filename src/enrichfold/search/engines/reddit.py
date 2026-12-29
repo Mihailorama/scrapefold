@@ -75,6 +75,7 @@ class RedditSearchEngine(SearchEngine):
             max_cost_usd=cap,
             timeout_s=opts.timeout_s,
         )
+        cost = listing.cost_usd
         hits = []
         seen = set()
         allowed = {name.lower() for name in groups}
@@ -92,6 +93,9 @@ class RedditSearchEngine(SearchEngine):
                 {"url": url, "limit": 3},
                 max_cost_usd=cap,
                 timeout_s=opts.timeout_s,
+            )
+            cost = (
+                cost + thread.cost_usd if cost is not None and thread.cost_usd is not None else None
             )
             comments = [
                 _text(c["content_html"])
@@ -115,6 +119,7 @@ class RedditSearchEngine(SearchEngine):
             )
             if len(hits) >= opts.count:
                 break
+        self._report_cost(cost)
         return hits
 
     async def _oauth(self, query: str, groups: list[str], opts: SearchOptions) -> list[SearchHit]:
