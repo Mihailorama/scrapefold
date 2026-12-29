@@ -513,6 +513,14 @@
         "site_classified"
       ]
     },
+    "tiktok_public": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
     "tinyfish": {
       "requires_api_key": true,
       "env": [
@@ -549,6 +557,24 @@
       "env": [],
       "free_tier": true,
       "capabilities": []
+    },
+    "wikidata": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
+    "youtube_data": {
+      "requires_api_key": true,
+      "env": [
+        "YOUTUBE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
     }
   },
   "search": {
@@ -928,6 +954,9 @@
     ],
     "twitter": [
       [
+        "wikidata"
+      ],
+      [
         "scrapingdog_dedicated"
       ],
       [
@@ -947,6 +976,9 @@
     ],
     "instagram": [
       [
+        "wikidata"
+      ],
+      [
         "lurkapi",
         "scrapecreators",
         "socialcrawl",
@@ -963,6 +995,12 @@
     ],
     "tiktok": [
       [
+        "tiktok_public"
+      ],
+      [
+        "wikidata"
+      ],
+      [
         "lurkapi",
         "scrapecreators",
         "socialcrawl",
@@ -978,6 +1016,9 @@
     ],
     "facebook": [
       [
+        "wikidata"
+      ],
+      [
         "socialcrawl",
         "apify_actor",
         "anysite"
@@ -987,6 +1028,12 @@
       ]
     ],
     "youtube": [
+      [
+        "youtube_data"
+      ],
+      [
+        "wikidata"
+      ],
       [
         "socialcrawl",
         "lurkapi",

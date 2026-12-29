@@ -362,6 +362,12 @@ def _copy_available(
     )
 
 
+def _requires_payment(cls: type[ScrapeEngine]) -> bool:
+    # YouTube meters free quota with a key. Other keyed engines may bill even at zero estimate.
+    caps = cls.CAPABILITIES
+    return bool(caps.estimated_cost_usd) or (caps.requires_api_key and cls.NAME != "youtube_data")
+
+
 def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: float) -> bool:
     for name in names:
         if name in _LOCAL:
@@ -371,7 +377,7 @@ def _remote_available(names: tuple[str, ...], policy: Policy, remaining_cost: fl
         except (KeyError, ImportError):
             continue
         caps = cls.CAPABILITIES
-        if not policy.paid_allowed and (caps.requires_api_key or caps.estimated_cost_usd):
+        if not policy.paid_allowed and _requires_payment(cls):
             continue
         if (caps.estimated_cost_usd or 0) <= remaining_cost and cls().is_available():
             return True
@@ -467,11 +473,7 @@ async def _attempt_engine(
         return skip(canonical, "checking_not_found")
 
     # 3. Policy gate — check per-engine capabilities, not step metadata
-    if (
-        (free or not policy.paid_allowed)
-        and not public_fetch
-        and (engine_cls.CAPABILITIES.requires_api_key or engine_cls.CAPABILITIES.estimated_cost_usd)
-    ):
+    if (free or not policy.paid_allowed) and not public_fetch and _requires_payment(engine_cls):
         logger.debug("router: skip engine=%s reason=paid_not_allowed", canonical)
         return skip(canonical, "skipped", "paid_not_allowed")
 
@@ -714,7 +716,7 @@ async def _attempt_engine(
             if (
                 provider_overloaded
                 and not batch
-                and canonical != "wayback"
+                and canonical not in ("wayback", "tiktok_public")
                 and not route.missing
                 and provider_retries < 2
                 and budget_cost_usd + total_cost + engine_cost <= max_cost_usd

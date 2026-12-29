@@ -665,7 +665,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     # Twitter / X
     "twitter": (
-        # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint first.
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
         _race(
             "lurkapi",
@@ -680,6 +680,7 @@ LADDERS: dict[SiteClass, Ladder] = {
     ),
     # Other social
     "instagram": (
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
         _race(
             "lurkapi",
             "scrapecreators",
@@ -692,8 +693,8 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "tiktok": (
-        # TikTok has no plain-HTTP path — lead with structured social gateways
-        # and the Apify TikTok actor, then fall back to a stealth unlocker.
+        _seq("tiktok_public", cost=_FREE, max_timeout_s=10),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
         _race(
             "lurkapi",
             "scrapecreators",
@@ -705,10 +706,13 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "facebook": (
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
         _race("socialcrawl", "apify_actor", "anysite", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
     ),
     "youtube": (
+        _seq("youtube_data", cost=_FREE, max_timeout_s=10),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
         _race(
             "socialcrawl",
             "lurkapi",

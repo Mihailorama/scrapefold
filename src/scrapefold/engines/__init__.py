@@ -60,6 +60,19 @@ _REGISTRY: dict[str, Callable[[], type[ScrapeEngine]]] = {
     "nimble": lambda: (
         __import__("scrapefold.engines.nimble", fromlist=["NimbleEngine"]).NimbleEngine
     ),
+    "tiktok_public": lambda: (
+        __import__(
+            "scrapefold.engines.tiktok_public", fromlist=["TikTokPublicEngine"]
+        ).TikTokPublicEngine
+    ),
+    "youtube_data": lambda: (
+        __import__(
+            "scrapefold.engines.youtube_data", fromlist=["YouTubeDataEngine"]
+        ).YouTubeDataEngine
+    ),
+    "wikidata": lambda: (
+        __import__("scrapefold.engines.wikidata", fromlist=["WikidataEngine"]).WikidataEngine
+    ),
     "linkedin_public": lambda: (
         __import__(
             "scrapefold.engines.linkedin_public", fromlist=["LinkedInPublicEngine"]

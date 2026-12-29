@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 53 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 27 search engines and cited answers.
+  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 27 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>53 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
+  <strong>56 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
 </p>
 
 > ⭐ **If Scrapefold saves you a vendor rewrite, [star the repo](https://github.com/mihailorama/scrapefold) — it's the #1 way to help others find it.**
@@ -88,6 +88,9 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 | [**Scrape Creators**](https://scrapecreators.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**LurkAPI**](https://lurkapi.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $ |
 | [**SociaVault**](https://sociavault.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
+| **TikTok public** | ✅ | Local | MIT | — | — | — | — | Free |
+| **YouTube Data API** | ✅ | API | Free quota | — | — | — | — | Free |
+| **Wikidata** | ✅ | API | CC0 data | — | — | — | — | Free |
 | [**Social Fetch**](https://www.socialfetch.dev/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**SocialCrawl**](https://www.socialcrawl.dev/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**EnrichLayer**](https://enrichlayer.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$$ |
@@ -114,7 +117,7 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 53 URL engines, 27 search engines and five answer engines.
+One installation provides 56 URL engines, 27 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -193,6 +196,7 @@ a separate browser workflow to be useful.
 | One fact from a long page (agents) | `scrapefold scrape <url> --focus "query"` or MCP `scrape_url(focus=...)` — BM25 keeps only relevant blocks |
 | Visual layouts, tables, charts, or screenshots | **PixelRAG** — local `pixelshot` tiles + injected VLM/OCR reader → markdown / JSON |
 | LLM-ready output, complex layouts | **Firecrawl** or **scrapling_stealth** |
+| Public follower counts | [TikTok, YouTube and dated Wikidata observations](#public-follower-counts) |
 | Social profiles, posts, channels, comments | **SocialCrawl** gateway + **Scrape Creators** structured JSON |
 | Telegram analytics | **Telegram** free preview → **TGStat** / **Telemetr** structured APIs |
 | Blog posts by keyword, brand mentions across the blogosphere | **Twingly** — Blog Search API; pass a query (`"datatera lang:en tspan:3m"`) or a blog URL for its recent posts |
@@ -201,6 +205,37 @@ a separate browser workflow to be useful.
 | IP-geofenced targets | **Oxylabs** (`geo_location` via residential pool) — or **brightdata_unlocker** (tracked) |
 | Self-hosted, all-in-one | **scrapling_stealth** + **crawl4ai** + **requests** ladder |
 | Need MCP server for AI agents | `scrapefold-mcp` — built-in |
+
+### Public follower counts
+
+```python
+from scrapefold import Policy, ScrapeOptions, scrape
+
+free = ScrapeOptions(extra={"policy": Policy(paid_allowed=False)})
+result = await scrape("https://www.tiktok.com/@nba", free)
+profile = result.social
+print(profile.followers, profile.followers_as_of, profile.followers_source)
+```
+
+`tiktok_public` checks the logged-out profile's handle. `youtube_data` needs
+`YOUTUBE_API_KEY` and accepts channel URLs (`/channel/ID` or `/@handle`).
+[Subscriber counts](https://developers.google.com/youtube/v3/docs/channels#statistics.subscriberCount)
+are rounded down to three significant figures. Both readers report the UTC
+retrieval time. For one [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
+request, pass 2–50 distinct comma-separated channel IDs as the first argument
+to `scrape` with `ScrapeOptions(engines=("youtube_data",))`. The result holds
+a list of profiles in input order. Hidden or missing counts fail the request.
+
+`wikidata` follows these readers and runs first on Instagram, Facebook and X.
+It returns the latest unambiguous [P8687](https://www.wikidata.org/wiki/Property:P8687)
+observation with a day-precision P585 date. **This can be years old.** Check
+`followers_as_of` before using it. X and YouTube handles require an explicit
+link to the numeric user ID or channel ID. Handles can change owners, so use
+stable IDs when available. With `ScrapeOptions(engines=("wikidata",))` you can
+also pass a property and account ID directly, e.g. `P6552:11348282` (X),
+`P2397:CHANNEL_ID` (YouTube), `P2003:natgeo` (Instagram), `P2013:USERNAME`
+(Facebook) or `P7085:nba` (TikTok). Matching is exact and case-sensitive.
+The free ladder raises `AllEnginesFailed` when no reader can verify a count.
 
 ## Why Scrapefold?
 
@@ -302,6 +337,9 @@ asyncio.run(main())
 | [**Scrape Creators**](https://scrapecreators.com/) | SaaS | Paid | Social-media JSON API (TikTok, IG, YouTube, X, Reddit) | (built-in — pure httpx) |
 | [**LurkAPI**](https://lurkapi.com/) | SaaS | Paid | Scrape Creators-compatible social JSON API, about half the price | (built-in — pure httpx) |
 | [**SociaVault**](https://sociavault.com/) | SaaS | Paid | Social-media JSON API, Scrape Creators-like resources | (built-in — pure httpx) |
+| **TikTok public** | Local | Free | Logged-out profile followers | Built in |
+| **YouTube Data API** | API | Free quota | Public subscriber counts | Built in, needs `YOUTUBE_API_KEY` |
+| **Wikidata** | API | Free | Dated follower counts by account | Built in |
 | [**Social Fetch**](https://www.socialfetch.dev/) | SaaS | Paid | Normalized social-media JSON API | (built-in — pure httpx) |
 | [**SocialCrawl**](https://www.socialcrawl.dev/) | SaaS | Paid | Social-data JSON gateway (TikTok, IG, YouTube, Facebook, X, LinkedIn, Reddit, plus endpoint overrides) | (built-in — pure httpx) |
 | [**EnrichLayer**](https://enrichlayer.com/) | SaaS | Paid | LinkedIn person/company/school/job enrichment JSON, Proxycurl-compatible (person also via X/Facebook URL, plus endpoint overrides) | (built-in — pure httpx) |
@@ -713,6 +751,9 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 | Engine | Type | JS | Stealth | Screenshot | Native MD | Proxy | Needs key | Free tier | Est. $/1k |
 |---|---|:--:|:--:|:--:|:--:|---|:--:|:--:|--:|
+| `tiktok_public` | local · social | — | — | — | — | none | no | ✓ | $0 |
+| `youtube_data` | API · social | — | — | — | — | none | ✓ | ✓ | $0 |
+| `wikidata` | API · social | — | — | — | — | none | no | ✓ | $0 |
 | `requests` | local | — | — | — | — | none | no | ✓ | $0 |
 | `scrapling_fast` | local | — | — | — | — | datacenter | no | ✓ | $0 |
 | `scrapling_stealth` | local | ✓ | ✓ | — | — | datacenter | no | ✓ | $0 |
