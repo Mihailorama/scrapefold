@@ -221,7 +221,12 @@ print(profile.followers, profile.followers_as_of, profile.followers_source)
 `YOUTUBE_API_KEY` and accepts channel URLs (`/channel/ID` or `/@handle`).
 [Subscriber counts](https://developers.google.com/youtube/v3/docs/channels#statistics.subscriberCount)
 are rounded down to three significant figures. Both readers report the UTC
-retrieval time. For one [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
+retrieval time. Both include the public name, bio, `avatar_url`, profile URL and
+`posts_count` when available. TikTok can also return `verified`, `following`
+and `like_count`. The [YouTube channel resource](https://developers.google.com/youtube/v3/docs/channels)
+does not expose those three fields, so they remain `None`.
+
+For one [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
 request, pass 2–50 distinct comma-separated channel IDs as the first argument
 to `scrape` with `ScrapeOptions(engines=("youtube_data",))`. The result holds
 a list of profiles in input order. Hidden or missing counts fail the request.

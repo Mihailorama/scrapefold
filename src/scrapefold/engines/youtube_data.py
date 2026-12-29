@@ -3,7 +3,7 @@
 Parameter          Source
 id                 /channel/ID or 1-50 comma-separated channel IDs
 forHandle          /@handle URL or @handle (exclusive with id)
-part               statistics, plus snippet to verify the returned handle
+part               statistics and snippet for profile fields and handle checks
 maxResults         number of requested channels
 X-Goog-Api-Key     api_key or YOUTUBE_API_KEY
 timeout            ScrapeOptions.timeout_s (client side)
@@ -50,19 +50,19 @@ class YouTubeDataEngine(ScrapeEngine):
                 raise EngineError(self.NAME, "expected a YouTube channel URL")
         handle = re.fullmatch(r"@[A-Za-z0-9_.-]{1,30}", target)
         ids = target.split(",")
+        params = {
+            "part": "statistics,snippet",
+            "fields": "items(id,snippet(title,description,customUrl,thumbnails),statistics)",
+            "maxResults": str(len(ids)),
+        }
         if handle:
-            params = {
-                "part": "statistics,snippet",
-                "forHandle": target,
-                "fields": "items(id,snippet/customUrl,statistics)",
-                "maxResults": "1",
-            }
+            params["forHandle"] = target
         elif (
             1 <= len(ids) <= 50
             and len(set(ids)) == len(ids)
             and all(_CHANNEL.fullmatch(i) for i in ids)
         ):
-            params = {"part": "statistics", "id": target, "maxResults": str(len(ids))}
+            params["id"] = target
         else:
             raise EngineError(self.NAME, "expected @handle or 1-50 distinct channel IDs")
 
@@ -92,10 +92,27 @@ class YouTubeDataEngine(ScrapeEngine):
                 r"[0-9]+", stats.get("subscriberCount", "")
             ):
                 raise EngineError(self.NAME, "hidden or invalid subscriber count")
+            snippet = item.get("snippet", {})
+            custom = snippet.get("customUrl", "")
+            account = custom[1:] if custom.startswith("@") else channel
+            thumbnails = snippet.get("thumbnails", {})
+            avatar = next(
+                (
+                    thumbnails[size]["url"]
+                    for size in ("high", "medium", "default")
+                    if thumbnails.get(size, {}).get("url")
+                ),
+                None,
+            )
+            videos = stats.get("videoCount", "")
             profiles.append(
                 Profile(
                     platform="youtube",
-                    handle=target[1:] if handle else channel,
+                    handle=target[1:] if handle else account,
+                    name=snippet.get("title"),
+                    bio=snippet.get("description"),
+                    avatar_url=avatar,
+                    posts_count=int(videos) if re.fullmatch(r"[0-9]+", videos) else None,
                     url=f"https://www.youtube.com/channel/{channel}",
                     followers=int(stats["subscriberCount"]),
                     followers_as_of=observed,

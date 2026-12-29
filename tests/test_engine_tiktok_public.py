@@ -15,8 +15,21 @@ _URL = "https://www.tiktok.com/@club"
 
 def _page(handle: str = "club", count: object = 0, private: bool = False) -> str:
     info = {
-        "user": {"uniqueId": handle, "privateAccount": private},
-        "stats": {"followerCount": count},
+        "user": {
+            "uniqueId": handle,
+            "privateAccount": private,
+            "nickname": "Club",
+            "signature": "Our page",
+            "verified": False,
+            "avatarMedium": "https://example.org/club",
+        },
+        "stats": {
+            "followerCount": count,
+            "followingCount": 13,
+            "videoCount": 7,
+            "heartCount": 42,
+            "diggCount": 99,
+        },
     }
     scope = {
         "webapp.user-detail": {"statusCode": 0, "userInfo": info},
@@ -37,6 +50,9 @@ async def test_logged_out_ladder(httpx_mock: HTTPXMock) -> None:
     assert result.engine == "tiktok_public" and result.cost_usd == 0
     p = result.social
     assert isinstance(p, Profile) and (p.handle, p.followers) == ("club", 0)
+    assert (p.name, p.bio, p.verified, p.url) == ("Club", "Our page", False, _URL)
+    assert (p.following, p.posts_count, p.like_count) == (13, 7, 42)
+    assert p.avatar_url == "https://example.org/club"
     assert p.followers_as_of
     assert p.followers_source == _URL and datetime.fromisoformat(p.followers_as_of).tzinfo
     assert p.followers_as_of in result.markdown and _URL in result.text

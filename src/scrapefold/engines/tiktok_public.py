@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import httpx
@@ -12,7 +13,7 @@ from bs4 import BeautifulSoup
 from scrapefold.engines.base import EngineCapabilities, EngineError, ScrapeEngine
 from scrapefold.options import ScrapeOptions
 from scrapefold.result import ScrapeResult
-from scrapefold.social import Profile, follower_result, profile_path
+from scrapefold.social import Profile, follower_result, normalize_social, profile_path
 
 
 class TikTokPublicEngine(ScrapeEngine):
@@ -40,15 +41,25 @@ class TikTokPublicEngine(ScrapeEngine):
             raise EngineError(self.NAME, "profile unavailable or private")
         if user["uniqueId"].lower() != path[2:].lower():
             raise EngineError(self.NAME, "TikTok account mismatch")
-        profile = Profile(
-            platform="tiktok",
-            handle=user["uniqueId"],
+        fields = (
+            "uniqueId",
+            "nickname",
+            "signature",
+            "verified",
+            "avatarLarger",
+            "avatarMedium",
+            "avatarThumb",
+        )
+        payload = {"user": {k: user[k] for k in fields if k in user}, "stats": info["stats"]}
+        profile = normalize_social(payload, platform="tiktok", kind="profile")
+        if not isinstance(profile, Profile):
+            raise EngineError(self.NAME, "invalid TikTok profile")
+        # Keep the uncoerced count for strict validation in follower_result.
+        profile = replace(
+            profile,
             url=source,
-            name=user.get("nickname"),
-            verified=user.get("verified"),
             followers=info["stats"]["followerCount"],
             followers_source=source,
             followers_as_of=datetime.now(UTC).isoformat(),
-            raw={"user": {"uniqueId": user["uniqueId"]}, "stats": info["stats"]},
         )
         return follower_result(self.NAME, url, [profile])

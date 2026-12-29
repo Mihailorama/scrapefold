@@ -15,7 +15,11 @@ _FREE = ScrapeOptions(extra={"policy": Policy(paid_allowed=False)})
 def _item(index: int, hidden: bool = False) -> dict:
     return {
         "id": _IDS[index],
-        "statistics": {"subscriberCount": str(index), "hiddenSubscriberCount": hidden},
+        "statistics": {
+            "subscriberCount": str(index),
+            "hiddenSubscriberCount": hidden,
+            "videoCount": "10",
+        },
     }
 
 
@@ -23,10 +27,20 @@ async def test_key_and_handle(httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyP
     monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
     assert not YouTubeDataEngine().is_available()
     monkeypatch.setenv("YOUTUBE_API_KEY", "fixture")
-    httpx_mock.add_response(json={"items": [{**_item(1), "snippet": {"customUrl": "@Club"}}]})
+    snippet = {
+        "customUrl": "@Club",
+        "title": "Club",
+        "description": "Our channel",
+        "thumbnails": {"high": {"url": "https://example.org/club"}},
+    }
+    httpx_mock.add_response(json={"items": [{**_item(1), "snippet": snippet}]})
     res = await scrape("https://youtube.com/@club", _FREE)
     assert res.engine == "youtube_data" and res.cost_usd == 0
     assert (res.social.handle, res.social.followers) == ("club", 1)
+    p = res.social
+    assert (p.name, p.bio, p.avatar_url) == ("Club", "Our channel", "https://example.org/club")
+    assert p.posts_count == 10 and p.url == "https://www.youtube.com/channel/" + _IDS[1]
+    assert p.verified is p.following is p.like_count is None
     assert res.social.followers_as_of in res.text and _IDS[1] in res.social.followers_source
     req = httpx_mock.get_request()
     assert req and req.headers["x-goog-api-key"] == "fixture"
@@ -43,7 +57,9 @@ async def test_50_ids_one_request_in_input_order(httpx_mock: HTTPXMock) -> None:
         zip(_IDS[:50], range(50), strict=True)
     )
     req = httpx_mock.get_request()
-    assert req and dict(req.url.params) == {"part": "statistics", "id": ids, "maxResults": "50"}
+    assert req and req.url.params["part"] == "statistics,snippet"
+    assert req.url.params["id"] == ids and req.url.params["maxResults"] == "50"
+    assert "thumbnails" in req.url.params["fields"] and "forHandle" not in req.url.params
     assert req.extensions["timeout"]["read"] == 4
 
 

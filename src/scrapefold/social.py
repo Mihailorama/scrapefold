@@ -54,6 +54,15 @@ _FIRST_NAME = ("firstName", "first_name")
 _LAST_NAME = ("lastName", "last_name")
 _NAME = ("fullName", "full_name", "displayName", "display_name", "name", "title", "nickname")
 _PROFILE_URL = ("profileUrl", "profile_url", "url", "link")
+_AVATAR = (
+    "avatar_url",
+    "avatarUrl",
+    "avatarLarger",
+    "avatarMedium",
+    "avatarThumb",
+    "profilePicUrl",
+)
+_PROFILE_LIKES = ("heartCount", "heart", "like_count", "likeCount", "likesCount", "likes")
 _BIO = ("biography", "bio", "description", "summary", "about", "signature")
 _FOLLOWERS = (
     "followersCount",
@@ -236,6 +245,8 @@ class Profile:
     raw: dict[str, Any] = field(default_factory=dict)
     followers_source: str | None = None
     followers_as_of: str | None = None
+    avatar_url: str | None = None
+    like_count: int | None = None
 
 
 def profile_path(url: str, *hosts: str) -> str:
@@ -502,6 +513,8 @@ def _build_profile(payload: dict[str, Any], platform: str | None) -> Profile:
         following=_as_int(_first(payload, _FOLLOWING)),
         posts_count=_as_int(_first(payload, _POSTS_COUNT)),
         verified=_as_bool(_first(payload, _VERIFIED)),
+        avatar_url=_as_str(_first(payload, _AVATAR)),
+        like_count=_as_int(_first(payload, _PROFILE_LIKES)),
         raw=payload,
     )
 
