@@ -184,6 +184,9 @@ async def test_unknown_host_with_override_succeeds() -> None:
         ("https://instagram.com/natgeo?next=/p/", "posts", "https://instagram.com/natgeo?next=/p/"),
         ("https://instagram.com/p/AbC/?x=1", "details", "https://instagram.com/p/AbC/?x=1"),
         ("https://www.instagram.com/reel/AbC", "details", "https://www.instagram.com/reel/AbC"),
+        ("https://instagram.com/reels/AbC/", "details", "https://instagram.com/reels/AbC/"),
+        ("https://instagram.com/a.b/p/AbC/", "details", "https://instagram.com/a.b/p/AbC/"),
+        ("https://instagram.com/a.b/reel/AbC", "details", "https://instagram.com/a.b/reel/AbC"),
         (_IG_URL + "reels/?x=1", "reels", _IG_URL),
         ("https://instagram.com/a.b/reels", "reels", "https://instagram.com/a.b/"),
         (_IG_URL + "tagged/", "mentions", _IG_URL),
@@ -199,7 +202,11 @@ async def test_instagram_input(url: str, results_type: str, direct_url: str) -> 
 
     assert result.url == url
     client_cls.return_value.actor.return_value.call.assert_awaited_once_with(
-        run_input={"directUrls": [direct_url], "resultsType": results_type, "resultsLimit": 1}
+        run_input={
+            "directUrls": [direct_url],
+            "resultsType": results_type,
+            "resultsLimit": 1 if results_type == "details" else 12,
+        }
     )
 
 
@@ -306,6 +313,7 @@ async def test_mixed_dataset_preserves_full_list() -> None:
         result = await ApifyActorEngine(api_key="apify-test").scrape(_IG_URL)
 
     assert result.json == items
+    assert result.cost_usd == pytest.approx(0.003)  # billed per result
 
 
 # ---------------------------------------------------------------------------
