@@ -168,6 +168,16 @@ def _build_run_input(url: str, opts: ScrapeOptions, actor_id: str) -> dict[str, 
     return run_input
 
 
+def _first_dataset_item(items: list[dict[str, Any]], run_id: str) -> dict[str, Any]:
+    """Find the first usable row or report the actor failure before JSON rendering."""
+    if not items:
+        raise RuntimeError(f"Actor run {run_id} produced no dataset items")
+    for item in items:
+        if not item.get("error") or item.get("data"):
+            return item
+    raise RuntimeError(f"Actor run {run_id} returned only errors: {items[0]['error']}")
+
+
 class ApifyActorEngine(ScrapeEngine):
     """Universal Apify-backed scraper.
 
@@ -221,12 +231,11 @@ class ApifyActorEngine(ScrapeEngine):
         page = await client.dataset(dataset_id).list_items()
         items: list[dict[str, Any]] = page.items
 
-        if not items:
-            raise RuntimeError(f"Actor run {run_id} produced no dataset items for URL: {url}")
+        first = _first_dataset_item(items, run_id)
 
         # Single-item actors (profile detail) -> the object; multi-item actors
         # (post feeds, comment threads) -> the whole list. Either way json is set.
-        payload: Any = items[0] if len(items) == 1 else items
+        payload: Any = first if len(items) == 1 else items
         text_out, markdown_out = json_to_scrape_text(payload)
 
         return ScrapeResult(

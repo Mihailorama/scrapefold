@@ -270,6 +270,44 @@ async def test_empty_dataset_raises_engine_error() -> None:
     assert exc_info.value.engine == "apify_actor"
 
 
+@pytest.mark.parametrize(
+    "items,reason",
+    [
+        ([], "no dataset items"),
+        ([{"error": "no_items"}], "no_items"),
+        ([{"error": "no_items"}, {"error": "private"}], "no_items"),
+    ],
+)
+async def test_actor_failure_falls_through(items: list[dict], reason: str) -> None:
+    from scrapefold import AllEnginesFailed, scrape
+    from scrapefold.engines.apify_actor import ApifyActorEngine
+    from scrapefold.engines.requests import RequestsEngine
+
+    fallback = ScrapeResult(_IG_URL, "post", "post", None, "requests", 0)
+    with (
+        patch("scrapefold.engines.apify_actor.ApifyClientAsync", _make_client_async_cls(items)),
+        patch.object(ApifyActorEngine, "is_available", return_value=True),
+        patch.object(RequestsEngine, "scrape", return_value=fallback),
+    ):
+        result = await scrape(_IG_URL, ScrapeOptions(engines=("apify_actor", "requests")))
+        assert result.engine == "requests"
+        assert result.attempts[0].kind == "error"
+        assert reason in result.attempts[0].message
+
+        with pytest.raises(AllEnginesFailed, match=reason):
+            await scrape(_IG_URL, ScrapeOptions(engines=("apify_actor",)))
+
+
+async def test_mixed_dataset_preserves_full_list() -> None:
+    from scrapefold.engines.apify_actor import ApifyActorEngine
+
+    items: list[dict] = [{"error": "no_items"}, _SAMPLE_POST]
+    with patch("scrapefold.engines.apify_actor.ApifyClientAsync", _make_client_async_cls(items)):
+        result = await ApifyActorEngine(api_key="apify-test").scrape(_IG_URL)
+
+    assert result.json == items
+
+
 # ---------------------------------------------------------------------------
 # 8. apify_* extras forwarded into run_input (prefix stripped)
 # ---------------------------------------------------------------------------

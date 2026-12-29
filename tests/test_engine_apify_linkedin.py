@@ -173,11 +173,13 @@ async def test_profile_url_passed_to_actor_input() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_first_dataset_item_used() -> None:
-    """When list_items() returns multiple items, only the first is used."""
+@pytest.mark.parametrize("leading_errors", [[], [{"error": "no_items"}]])
+async def test_first_dataset_item_used(leading_errors: list[dict]) -> None:
+    """When list_items() returns multiple items, only the first usable one is used."""
     from scrapefold.engines.apify_linkedin import ApifyLinkedInEngine
 
     items = [
+        *leading_errors,
         {"name": "First Person"},
         {"name": "Second Person"},
         {"name": "Third Person"},
@@ -195,11 +197,12 @@ async def test_first_dataset_item_used() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_empty_dataset_raises_engine_error() -> None:
-    """No items returned from dataset → EngineError is raised."""
+@pytest.mark.parametrize("items", [[], [{"error": "no_items"}]])
+async def test_unusable_dataset_raises_engine_error(items: list[dict]) -> None:
+    """No usable items returned from dataset → EngineError is raised."""
     from scrapefold.engines.apify_linkedin import ApifyLinkedInEngine
 
-    client_cls = _make_client_async_cls(dataset_items=[])
+    client_cls = _make_client_async_cls(dataset_items=items)
     with patch("scrapefold.engines.apify_linkedin.ApifyClientAsync", client_cls):
         engine = ApifyLinkedInEngine(api_key="apify-test")
         with pytest.raises(EngineError) as exc_info:
