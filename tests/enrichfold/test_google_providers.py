@@ -117,7 +117,7 @@ def test_default_search_pays_google_once(monkeypatch, no_google_keys):
     monkeypatch.setenv("SERPAPI_API_KEY", "c")
     names = [e.NAME for e in _default_engines()]
     assert "google" in names
-    assert not {"serper", "searchapi", "dataforseo_standard", "serpapi_yandex"} & set(names)
+    assert not {"serper", "searchapi", "dataforseo_standard", "serpapi_bing", "serpapi_yandex"} & set(names)
 
 
 def test_google_unavailable_without_keys(no_google_keys):
