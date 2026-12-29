@@ -513,6 +513,14 @@
         "site_classified"
       ]
     },
+    "tiktok_public": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
     "tinyfish": {
       "requires_api_key": true,
       "env": [
@@ -549,6 +557,24 @@
       "env": [],
       "free_tier": true,
       "capabilities": []
+    },
+    "wikidata": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
+    "youtube_data": {
+      "requires_api_key": true,
+      "env": [
+        "YOUTUBE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
     }
   },
   "search": {
@@ -950,6 +976,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "instagram": [
@@ -966,9 +995,15 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "tiktok": [
+      [
+        "tiktok_public"
+      ],
       [
         "lurkapi",
         "scrapecreators",
@@ -981,6 +1016,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "facebook": [
@@ -991,9 +1029,15 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "youtube": [
+      [
+        "youtube_data"
+      ],
       [
         "socialcrawl",
         "lurkapi",
@@ -1007,6 +1051,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "reddit": [

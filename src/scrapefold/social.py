@@ -24,9 +24,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Literal
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
+
+from scrapefold.html_to_text import json_to_scrape_text
+from scrapefold.result import ScrapeResult
 
 Kind = Literal["profile", "post", "comment"]
 
@@ -51,6 +54,15 @@ _FIRST_NAME = ("firstName", "first_name")
 _LAST_NAME = ("lastName", "last_name")
 _NAME = ("fullName", "full_name", "displayName", "display_name", "name", "title", "nickname")
 _PROFILE_URL = ("profileUrl", "profile_url", "url", "link")
+_AVATAR = (
+    "avatar_url",
+    "avatarUrl",
+    "avatarLarger",
+    "avatarMedium",
+    "avatarThumb",
+    "profilePicUrl",
+)
+_PROFILE_LIKES = ("heartCount", "heart", "like_count", "likeCount", "likesCount", "likes")
 _BIO = ("biography", "bio", "description", "summary", "about", "signature")
 _FOLLOWERS = (
     "followersCount",
@@ -215,7 +227,11 @@ class Author:
 
 @dataclass(frozen=True)
 class Profile:
-    """A social account / channel / page."""
+    """A social account / channel / page.
+
+    Public follower readers pair the count with a source URL and an ISO
+    observation date (Wikidata) or UTC retrieval timestamp (live readers).
+    """
 
     platform: str | None = None
     handle: str | None = None
@@ -227,6 +243,50 @@ class Profile:
     posts_count: int | None = None
     verified: bool | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+    followers_source: str | None = None
+    followers_as_of: str | None = None
+    avatar_url: str | None = None
+    like_count: int | None = None
+
+
+def profile_path(url: str, *hosts: str) -> str:
+    """Only direct profile hosts. Never infer an account from a redirect or nested URL."""
+    parts = urlsplit(url)
+    if (
+        parts.scheme not in ("https", "http")
+        or parts.netloc.lower().removeprefix("www.") not in hosts
+    ):
+        raise ValueError("unsupported profile host")
+    return parts.path.removesuffix("/")
+
+
+def follower_result(engine: str, url: str, profiles: list[Profile]) -> ScrapeResult:
+    """Keep provenance next to each count in all output formats (SCRAPEFOLD-29)."""
+    rows = []
+    for profile in profiles:
+        if (
+            type(profile.followers) is not int
+            or profile.followers < 0
+            or not profile.followers_source
+            or not profile.followers_as_of
+        ):
+            raise ValueError("invalid or undated follower count")
+        rows.append({k: v for k, v in asdict(profile).items() if v is not None})
+    if not rows:
+        raise ValueError("no public follower count")
+    data = rows[0] if len(rows) == 1 else rows
+    text, markdown = json_to_scrape_text(data)
+    return ScrapeResult(
+        url=url,
+        text=text,
+        markdown=markdown,
+        html=None,
+        engine=engine,
+        elapsed_ms=0,
+        json=data,
+        social=profiles[0] if len(rows) == 1 else profiles,
+        meta={"status_code": 200},
+    )
 
 
 @dataclass(frozen=True)
@@ -448,9 +508,13 @@ def _build_profile(payload: dict[str, Any], platform: str | None) -> Profile:
         url=_as_str(_first(payload, _PROFILE_URL)),
         bio=_as_str(_first(payload, _BIO)),
         followers=_as_int(_first(payload, _FOLLOWERS)),
+        followers_source=_as_str(payload.get("followers_source")),
+        followers_as_of=_as_str(payload.get("followers_as_of")),
         following=_as_int(_first(payload, _FOLLOWING)),
         posts_count=_as_int(_first(payload, _POSTS_COUNT)),
         verified=_as_bool(_first(payload, _VERIFIED)),
+        avatar_url=_as_str(_first(payload, _AVATAR)),
+        like_count=_as_int(_first(payload, _PROFILE_LIKES)),
         raw=payload,
     )
 
