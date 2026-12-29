@@ -4,7 +4,7 @@
     "DuckDuckGo": {
       "duckduckgo": {
         "name": "DuckDuckGo",
-        "results": "DuckDuckGo, links mostly from Bing",
+        "results": "DuckDuckGo links mostly from Bing",
         "entry": 0,
         "lowest": 0.0,
         "free": "No key or API charge",
@@ -29,7 +29,8 @@
         "sources": [
           "https://serper.dev/",
           "https://www.scrapingdog.com/pricing"
-        ]
+        ],
+        "condition": "minimum"
       },
       "serper": {
         "name": "Google via Serper",
@@ -240,7 +241,7 @@
         "sources": [
           "https://keenable.ai/pricing"
         ],
-        "condition": "dedicated, 100+ requests/s"
+        "condition": "dedicated at 100+ req/s"
       },
       "browserbase": {
         "name": "Browserbase",
@@ -261,7 +262,7 @@
         "results": "Linkup Standard",
         "entry": 5,
         "lowest": 5.0,
-        "free": "Refill to $20/month for eligible work emails",
+        "free": "Refill to $20/mo for eligible work emails",
         "text": "Excerpts",
         "strength": "Selects passages relevant to the query.",
         "limit": "A written answer costs extra.",

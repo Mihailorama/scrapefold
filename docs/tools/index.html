@@ -90,18 +90,52 @@ tr:hover { background:var(--card) }
 #choices small { color:var(--accent) }
 #choices input { flex:none; width:17px; height:17px; margin:0; accent-color:var(--accent); scroll-margin-top:270px }
 #choices label:has(:checked) { color:var(--ok) }
-#prices h3 { margin-top:32px; color:var(--accent) }
-#prices article { display:grid; grid-template-columns:1.15fr 1fr 1fr 1.4fr; gap:16px; border-top:1px solid var(--line); padding:16px 0; font-size:14px; overflow-wrap:anywhere }
-#prices h4 { margin:0 0 4px; font: bold 15px monospace }
-#prices a { display:inline-block; padding:6px 12px 0 0 }
-#prices dl { margin:0 }
-#prices dt { color:var(--muted) }
-#prices dd { margin:0 }
-#prices dd + dt { margin-top:8px }
+#prices { table-layout:fixed; line-height:1.35; overflow-wrap:anywhere }
+#prices th,#prices td { padding:7px; vertical-align:top; white-space:normal; font-family:inherit; font-size:inherit }
+#prices thead th { vertical-align:middle; z-index:1 }
+#prices button { padding:6px 0; text-align:right; color:var(--accent) }
+#prices th:not([aria-sort]) button::after { content:" ↕" }
+#prices tbody th { position:static; background:none; border-top:1px solid var(--line) }
+#prices th[scope=rowgroup] { background:var(--card); padding-block:4px; color:var(--accent) }
+#prices code,#prices small { display:block; font-size:12px; color:var(--muted); font-weight:400 }
+#prices a { scroll-margin-block:65px }
+#prices a + a { padding-inline:3px; font-size:12px; vertical-align:super; line-height:0 }
+#prices .price { text-align:right; font-variant-numeric:tabular-nums; color:var(--text) }
+@media(min-width:1100px) {
+  #compare { margin-inline:max(-140px,calc(548px - 50vw)) }
+}
+@media(min-width:900px) {
+  #prices thead th:first-child { width:20% }
+  #prices thead th:nth-child(2) { width:10.5% }
+  #prices thead th:nth-child(3) { width:7.5% }
+  #prices thead th:nth-child(4) { width:10.5% }
+  #prices thead th:nth-child(5) { width:12% }
+  #prices thead th:nth-child(6) { width:9.5% }
+}
+@media(min-width:900px) and (max-width:1100px) {
+  #prices { font-size:13px }
+  #prices th,#prices td { padding-inline:4px }
+}
+@media(max-width:899px) {
+  #prices,#prices thead,#prices tbody,#prices tr { display:block }
+  #prices thead { position:sticky; top:0; z-index:1; text-align:right; background:var(--card) }
+  #prices thead th { display:none }
+  #prices thead th:has(button) { display:block; padding-block:0 }
+  #prices button { min-height:44px }
+  #prices button::before { content:"Sort by " }
+  #prices th[scope=rowgroup] { display:block }
+  #prices tr.engine-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px 12px; padding:14px 0; border-top:1px solid var(--line) }
+  #prices tr.engine-row > * { padding:0; border:0 }
+  #prices th[scope=row] { grid-column:1 / 3; font-size:16px }
+  #prices td:nth-child(2) { grid-row:2; grid-column:1 / -1; margin-top:-6px }
+  #prices td:nth-child(3) { grid-row:1; grid-column:3; font-weight:bold }
+  #prices td:nth-child(4) { grid-column:3; grid-row:3 }
+  #prices td:nth-child(7),#prices td:nth-child(8) { grid-column:1 / -1 }
+  #prices td[data-label]::before { content:attr(data-label); display:block; color:var(--text); font-weight:600; font-size:13px }
+  #prices td:nth-child(n+7)::before { display:inline-block; width:78px }
+}
 #faq { max-width:76ch; overflow-wrap:anywhere }
 @media(max-width:720px) {
-  #prices article { grid-template-columns:1fr 1fr; gap:12px; font-size:15px }
-  #prices article > :first-child,#prices article > :last-child { grid-column:1 / -1 }
   #choices label { min-height:44px }
   #conditions { grid-template-columns:1fr; gap:10px }
   #tools .engine { min-width:0; max-width:100%; margin-right:0 }
@@ -192,11 +226,19 @@ tr:hover { background:var(--card) }
   <h2 id="search">All search engines</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="search"><table aria-labelledby="search"></table></div>
 </section>
-<section aria-labelledby="comparison">
+<section id="compare" aria-labelledby="comparison">
   <h2 id="comparison">Compare search engines</h2>
-  <p class="note">Prices in USD per 1,000 searches, checked <time id="checked"></time>. The command requests ten results. Entry uses pay as you go or the first paid plan. The lowest rate can require a commitment. Jina rates are minimums. Reddit assumes ten threads per Monid search.</p>
+  <p class="note">Prices in USD per 1,000 searches, checked <time id="checked"></time>. The command requests ten results. Entry uses pay as you go or the first paid plan. The lowest rate can require a commitment. <span id="rounding"></span> Jina rates are minimums. Reddit assumes ten threads per Monid search.</p>
   <p class="note">Page text describes the search response. The CLI shows the snippet field. Python also exposes raw results in <code>raw_by_engine</code>.</p>
-  <div id="prices"></div>
+  <p class="note">Select Entry to sort all engines, reverse the order or restore groups. Engine names link to sources. An asterisk marks engines that run only when named.</p>
+  <table id="prices" aria-labelledby="comparison">
+    <thead><tr>
+      <th scope="col">Engine</th><th scope="col">Results</th>
+      <th scope="col" class="price"><button id="sort-price">Entry</button></th>
+      <th scope="col" class="price">Lowest</th><th scope="col">Free allowance</th>
+      <th scope="col">Page text</th><th scope="col">Strength</th><th scope="col">Limitation</th>
+    </tr></thead>
+  </table>
 </section>
 <section id="faq" aria-label="Frequently asked questions">
 <!-- generated faq -->
@@ -399,11 +441,11 @@ function catalogTable(kind, engines) {
   const headers = ['Engine', 'Key required'];
   if (kind === 'fetch') headers.push('Free tier', 'Capabilities');
   headers.push('Credential variables');
-  const yes = flag => flag == null ? '—' : flag ? 'Yes' : 'No';
+  const yes = flag => flag == null ? '-' : flag ? 'Yes' : 'No';
   const rows = Object.entries(engines).map(([name, info]) => {
     const row = [name, yes(info.requires_api_key)];
-    if (kind === 'fetch') row.push(yes(info.free_tier), info.capabilities.map(c => labels[c]).join(', ') || '—');
-    return [...row, info.env.join(', ') || '—'];
+    if (kind === 'fetch') row.push(yes(info.free_tier), info.capabilities.map(c => labels[c]).join(', ') || '-');
+    return [...row, info.env.join(', ') || '-'];
   });
   const head = table.createTHead().insertRow(), body = table.createTBody();
   let column = 0, direction = 1;
@@ -455,6 +497,8 @@ function searchChoices(data, comparison) {
     if (named) element(text, 'small', 'Only when named');
   }
   $('checked').textContent = comparison.checked;
+  const light = comparison.groups.Google.scrapingdog.lowest;
+  $('rounding').textContent = `The Scrapingdog rate of $${light} rounds to $${light.toFixed(2)}.`;
   const fallback = $('fallback');
   fallback.append('Google tries configured providers until one answers. ');
   data.google.forEach((name, i) => {
@@ -463,39 +507,75 @@ function searchChoices(data, comparison) {
   });
   fallback.append('. Outscraper runs separately.');
   choice($('choices'), '', false);
+  const rows = [];
+  const table = $('prices');
+  const headers = table.tHead.rows[0].cells;
   for (const [group, engines] of Object.entries(comparison.groups)) {
     element($('choices'), 'h4', group);
     const options = element($('choices'), 'div');
     options.className = 'options';
-    element($('prices'), 'h3', group);
-    const rows = Object.entries(engines).sort(([,a], [,b]) => (a.entry ?? Infinity) - (b.entry ?? Infinity));
-    for (const [name, info] of rows) {
+    const sorted = Object.entries(engines).sort(([,a], [,b]) => (a.entry ?? Infinity) - (b.entry ?? Infinity));
+    for (const [name, info] of sorted) {
       const named = data.named_only.includes(name);
       choice(options, name, named);
-      const article = element($('prices'), 'article');
-      const title = element(article, 'div');
-      product(element(title, 'h4'), info.name, name);
-      element(title, 'div', info.results);
-      if (named) element(title, 'div', 'Only when named').className = 'key';
+      const row = document.createElement('tr');
+      row.className = 'engine-row';
+      const title = element(row, 'th');
+      title.scope = 'row';
       info.sources.forEach((url, i) => {
-        const link = element(title, 'a', i ? 'Source ' + (i + 1) : 'Source');
+        const link = element(title, 'a', i ? '[' + (i + 1) + ']' : info.name);
         link.href = url;
-        link.setAttribute('aria-label', name + ' source ' + (i + 1));
+        link.setAttribute('aria-label', info.name + ' source ' + (i + 1));
       });
-      function pair(first, a, second, b) {
-        const list = element(article, 'dl');
-        element(list, 'dt', first);
-        element(list, 'dd', a);
-        element(list, 'dt', second);
-        element(list, 'dd', b);
+      const id = element(title, 'code', name);
+      if (named) element(id, 'span', ' *').setAttribute('aria-label', 'Only when named');
+      function cell(text) {
+        const td = row.insertCell();
+        td.textContent = text;
+        if (td.cellIndex > 1) td.dataset.label = headers[td.cellIndex].textContent;
+        return td;
       }
-      const entry = info.entry == null ? 'not published' : '$' + info.entry;
-      const low = info.lowest == null ? 'not published' : '$' + info.lowest + ' ' + (info.condition || '');
-      pair('Entry / 1,000', name === 'google' ? 'From ' + entry : entry, 'Lowest / 1,000', low);
-      pair('Free allowance', info.free, 'Page text', info.text);
-      pair('Strength', info.strength, 'Limitation', info.limit);
+      function price(amount, condition) {
+        const td = cell(amount == null ? 'not published' : '$' + amount.toFixed(2));
+        td.className = 'price';
+        if (condition) element(td, 'small', condition);
+      }
+      cell(info.results);
+      price(info.entry, name === 'google' ? 'minimum' : '');
+      price(info.lowest, info.condition);
+      for (const value of [info.free, info.text, info.strength, info.limit]) cell(value);
+      rows.push({group, row, entry:info.entry});
     }
   }
+  let direction = 0;
+  function draw() {
+    for (const body of [...table.tBodies]) body.remove();
+    const ordered = direction ? [...rows].sort((a,b) => {
+      if (a.entry == null) return b.entry == null ? 0 : 1;
+      if (b.entry == null) return -1;
+      return direction * (a.entry - b.entry);
+    }) : rows;
+    let body, previous;
+    for (const {group, row} of ordered) {
+      if (!body || (!direction && group !== previous)) {
+        body = table.createTBody();
+        if (!direction) {
+          const heading = element(body.insertRow(), 'th', group);
+          heading.scope = 'rowgroup';
+          heading.colSpan = headers.length;
+        }
+        previous = group;
+      }
+      body.append(row);
+    }
+  }
+  $('sort-price').onclick = () => {
+    direction = direction === 0 ? 1 : direction === 1 ? -1 : 0;
+    if (direction) headers[2].setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+    else headers[2].removeAttribute('aria-sort');
+    draw();
+  };
+  draw();
 }
 function picker(data) {
   const vendor = $('vendor');
