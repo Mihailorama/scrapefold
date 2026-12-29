@@ -21,6 +21,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
 - Report per-engine timing, errors, hit counts and known costs in `search_detailed()` and `enrichfold search --json` (ENRICHFOLD-4).
 
+### Changed
+
+- Speed up HTML-to-Markdown and plain-text conversion with a single Lexbor parse across engines (SCRAPEFOLD-27).
+
 ### Fixed
 
 - Crawl boilerplate removal now skips past a short, unique page title to remove repeated navigation links while keeping the title (SCRAPEFOLD-31).
