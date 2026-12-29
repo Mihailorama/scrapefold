@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from scrapefold.engines import get_engine, resolve_alias
 from scrapefold.engines.base import ScrapeEngine
@@ -21,10 +23,59 @@ from scrapefold.engines.base import ScrapeEngine
 logger = logging.getLogger(__name__)
 
 
+@dataclass(repr=False, eq=False)
+class _HttpClient:
+    """Exclusive checkout keeps redirect cookies local to one fetch."""
+
+    idle: list[_HttpClient]
+    origin: tuple[str, str]
+    options: dict[str, Any]
+    client: Any
+    opened: bool = False
+
+    async def __aenter__(self) -> Any:
+        if not self.opened:
+            await self.client.__aenter__()
+            self.opened = True
+        return self.client
+
+    async def __aexit__(self, *exc: Any) -> None:
+        if exc[0] is not None:
+            await self.client.__aexit__(*exc)
+            return
+        self.client.cookies.clear()
+        self.idle.append(self)
+        # Bound open sockets even when a batch visits thousands of origins.
+        if len(self.idle) > 20:
+            await self.idle.pop(0).client.__aexit__(None, None, None)
+
+
+class _HttpEngine(ScrapeEngine):
+    _idle: list[_HttpClient] | None = None
+
+    def _client(self, url: str, factory: Callable[..., Any], **options: Any) -> Any:
+        # Explicit cookies need a freshly seeded jar on every request.
+        if self._idle is None or options.get("cookies"):
+            return factory(**options)
+        origin = urlsplit(url)[:2]
+        for i, entry in enumerate(self._idle):
+            if entry.origin == origin and entry.options == options:
+                return self._idle.pop(i)
+        return _HttpClient(self._idle, origin, options, factory(**options))
+
+    async def aclose(self) -> None:
+        idle, self._idle = self._idle, None
+        if idle:
+            closing = [entry.client.__aexit__(None, None, None) for entry in idle]
+            idle.clear()
+            await asyncio.gather(*closing)
+
+
 class EnginePool:
     """Cache of constructed engine instances, keyed by canonical engine name."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, _reuse_http: bool = False) -> None:
+        self._reuse_http = _reuse_http
         self._engines: dict[str, ScrapeEngine] = {}
         self._closed = False
 
@@ -39,7 +90,10 @@ class EnginePool:
         canonical = resolve_alias(name)
         if canonical not in self._engines:
             cls = get_engine(canonical)
-            self._engines[canonical] = cls()
+            engine = cls()
+            if self._reuse_http and isinstance(engine, _HttpEngine):
+                engine._idle = []
+            self._engines[canonical] = engine
         return self._engines[canonical]
 
     async def aclose(self) -> None:
@@ -69,7 +123,7 @@ class _BatchPool(EnginePool):
     """Admission and cooldowns belong to one scrape_many call."""
 
     def __init__(self, concurrency: int, limits: dict[str, int] | None) -> None:
-        super().__init__()
+        super().__init__(_reuse_http=True)
         self.limits = {
             "http": concurrency,
             "browsers": 3,

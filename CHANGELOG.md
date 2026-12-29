@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Reuse HTTP connections for same-origin pages in `scrape_many` and `crawl_site` with `requests` and `impersonate` (SCRAPEFOLD-8).
 - Add [`fetch_file()`](README.md#download-a-file) for size-limited public downloads with file bytes, content type, final URL and a sanitized filename (SCRAPEFOLD-25).
 - Add free TikTok, YouTube Data API and Wikidata follower counts with account checks, source URLs and observation dates (SCRAPEFOLD-29).
 - Serve free `scrape_url` calls over [authenticated, stateless HTTP](docs/tools/mcp-http.md) with public-IP pinning and isolated rendering (SCRAPEFOLD-103).
@@ -24,6 +25,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- Make the README custom engine example runnable offline with the current API (SCRAPEFOLD-79).
+- Keep page content and log a warning when Firecrawl returns a malformed screenshot URL (SCRAPEFOLD-76).
 - Crawl boilerplate removal now skips past a short, unique page title to remove repeated navigation links while keeping the title (SCRAPEFOLD-31).
 - `serpapi_yandex` no longer returns `yabs.yandex.ru` ad links as organic results (ENRICHFOLD-39).
 - Apify now selects the right Instagram content for post, reel, profile and tagged URLs. Empty and error-only datasets trigger fallback and report the reason (SCRAPEFOLD-73).
