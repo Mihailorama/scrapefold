@@ -33,9 +33,9 @@ def _instantiate(name: str) -> SearchEngine | None:
         return None
 
 
-# Batch jobs, regional Yandex and paid specialist searches require explicit selection.
+# Batch jobs, SerpAPI Bing, regional Yandex and paid specialist searches require explicit selection.
 _NOT_DEFAULT: frozenset[str] = frozenset(
-    {"dataforseo_standard", "serpapi_yandex", "sproutsdata", "reddit", "lurkapi"}
+    {"dataforseo_standard", "serpapi_bing", "serpapi_yandex", "sproutsdata", "reddit", "lurkapi"}
 )
 
 

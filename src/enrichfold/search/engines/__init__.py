@@ -123,6 +123,12 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             fromlist=["SerpApiGoogleSearchEngine"],
         ).SerpApiGoogleSearchEngine
     ),
+    "serpapi_bing": lambda: (
+        __import__(
+            "enrichfold.search.engines.serpapi_search",
+            fromlist=["SerpApiBingSearchEngine"],
+        ).SerpApiBingSearchEngine
+    ),
     "serpapi_yandex": lambda: (
         __import__(
             "enrichfold.search.engines.serpapi_search",

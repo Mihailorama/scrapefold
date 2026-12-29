@@ -514,7 +514,8 @@ so a query is paid once. `enrichfold doctor` prints the order:
 
 `dataforseo_standard` uses DataForSEO's standard queue ($0.60 per 1K) and waits
 for the task, which takes minutes: name it explicitly for batch jobs. It is
-never part of the default search, and neither is `serpapi_yandex`.
+never part of the default search, and neither are `serpapi_yandex` and
+`serpapi_bing`. Name them to search Yandex or Bing with `SERPAPI_API_KEY`.
 
 The `brightdata` engine searches Google through the Bright Data SERP API. Many
 Google result links are `google.com/goto` redirects. The engine resolves them,

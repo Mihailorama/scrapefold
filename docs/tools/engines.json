@@ -690,6 +690,13 @@
         "SELTZ_API_KEY"
       ]
     },
+    "serpapi_bing": {
+      "requires_api_key": true,
+      "env": [
+        "SERPAPI_API_KEY",
+        "SERAPI_API_KEY"
+      ]
+    },
     "serpapi_google": {
       "requires_api_key": true,
       "env": [

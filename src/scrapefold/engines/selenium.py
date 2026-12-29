@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
+from contextlib import suppress
+from threading import Event
 from typing import Any
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
@@ -147,6 +148,7 @@ class SeleniumEngine(ScrapeEngine):
         if self._driver_path is None:
             self._driver_path = ChromeDriverManager().install()
         driver_path = self._driver_path
+        cancelled = Event()
 
         def _sync_fetch() -> tuple[str, str | None]:
             """Run the full Selenium session.  Returns (html, screenshot_b64 | None)."""
@@ -166,10 +168,13 @@ class SeleniumEngine(ScrapeEngine):
             try:
                 driver.set_page_load_timeout(opts.timeout_s)
 
+                # SCRAPEFOLD-6: a lost race during launch must not start navigation.
+                if cancelled.is_set():
+                    raise asyncio.CancelledError
                 driver.get(url)
 
-                if opts.wait_ms and opts.wait_ms > 0:
-                    time.sleep(opts.wait_ms / 1000)
+                if cancelled.wait((opts.wait_ms or 0) / 1000):
+                    raise asyncio.CancelledError
 
                 if opts.wait_for_selector:
                     WebDriverWait(driver, opts.timeout_s).until(
@@ -186,7 +191,18 @@ class SeleniumEngine(ScrapeEngine):
             finally:
                 driver.quit()
 
-        html, screenshot_b64 = await asyncio.to_thread(_sync_fetch)
+        # A cancelled to_thread await does not stop Chrome. Join through driver.quit().
+        session = asyncio.create_task(asyncio.to_thread(_sync_fetch))
+        try:
+            html, screenshot_b64 = await asyncio.shield(session)
+        except asyncio.CancelledError:
+            cancelled.set()
+            # The engine timeout can fire while we are still waiting for quit().
+            drained = asyncio.gather(session, return_exceptions=True)
+            while not drained.done():
+                with suppress(asyncio.CancelledError):
+                    await asyncio.shield(drained)
+            raise
 
         text, markdown = html_to_both(html, base_url=url)
 

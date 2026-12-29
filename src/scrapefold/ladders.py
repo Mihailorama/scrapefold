@@ -118,7 +118,7 @@ class SequentialStep(_StepBase):
 
 @dataclass(frozen=True)
 class RaceStep(_StepBase):
-    """Run multiple engines concurrently, pick a winner.
+    """Group alternatives. Only free winner-only groups can run concurrently.
 
     See ``docs/conventions/golden-rules.md`` for default-selection rationale.
     """
@@ -911,8 +911,8 @@ def derive_budget_accounting(engine_names: Iterable[str]) -> Literal["winner_onl
     (declared-but-unshipped, e.g. ``brightdata_*``) are skipped.
 
     Used by the ladder golden test to keep every ``RaceStep``'s declared
-    ``budget_accounting`` consistent with its engines, and by any future
-    concurrent fan-out cycle as the data-driven default.
+    ``budget_accounting`` consistent with its engines. The router also checks
+    actual engine capabilities before starting concurrent attempts.
     """
     from scrapefold.engines import get_engine  # deferred: engines are lazy-imported
 

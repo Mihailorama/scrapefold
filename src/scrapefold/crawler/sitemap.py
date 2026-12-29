@@ -13,8 +13,10 @@ sitemaps (TECH_DEBT #10).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlparse
@@ -181,6 +183,7 @@ async def discover_urls(
     max_depth: int = 3,
     follow_subdomains: bool = False,
     fetcher: DiscoveryFetcher | None = None,
+    concurrency: int = 1,
 ) -> list[str]:
     """Discover same-host crawlable URLs from *root*, capped at *max_urls*.
 
@@ -193,6 +196,7 @@ async def discover_urls(
     accepted; when ``True`` all subdomains of the registered domain pass.
 
     *max_depth* controls how deep the BFS fallback walks (default 3).
+    *concurrency* limits in-flight BFS fetches (serial for standalone discovery).
 
     *fetcher* — when provided, each tier asks the supplied callable for a
     :class:`FetchedDoc` (or ``None`` on failure) instead of using an
@@ -203,6 +207,8 @@ async def discover_urls(
     (TECH_DEBT #10).  When ``None``, the internal httpx client is used and
     SSRF guards are applied per-redirect.
     """
+    if concurrency < 1:
+        raise ValueError("Concurrency limits must be positive")
     if max_urls <= 0:
         return []
 
@@ -220,6 +226,7 @@ async def discover_urls(
             max_urls=max_urls,
             max_depth=max_depth,
             follow_subdomains=follow_subdomains,
+            concurrency=concurrency,
         )
 
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -232,6 +239,7 @@ async def discover_urls(
             max_urls=max_urls,
             max_depth=max_depth,
             follow_subdomains=follow_subdomains,
+            concurrency=concurrency,
         )
 
 
@@ -244,6 +252,7 @@ async def _discover_with_fetcher(
     max_urls: int,
     max_depth: int,
     follow_subdomains: bool,
+    concurrency: int,
 ) -> list[str]:
     visited: set[str] = set()
 
@@ -291,6 +300,7 @@ async def _discover_with_fetcher(
             max_urls=max_urls,
             max_depth=max_depth,
             follow_subdomains=follow_subdomains,
+            concurrency=concurrency,
         )
 
     filtered = filter_urls(found, root=root, follow_subdomains=follow_subdomains)
@@ -392,6 +402,7 @@ async def _bfs_crawl(
     max_urls: int,
     max_depth: int,
     follow_subdomains: bool,
+    concurrency: int,
 ) -> list[str]:
     """BFS crawl starting from *root*, collecting URLs up to *max_urls*.
 
@@ -402,40 +413,38 @@ async def _bfs_crawl(
     Returns an unfiltered list — caller passes through
     :func:`~scrapefold.crawler.filters.filter_urls`.
     """
-    # queue items: (url, depth)
-    queue: list[tuple[str, int]] = [(root, 0)]
-    visited: set[str] = set()
+    if max_depth < 0:
+        return []
+    queue = deque([(root, 0)])
+    visited = {root}
     found: list[str] = []
 
     while queue and len(found) < max_urls:
-        url, depth = queue.pop(0)
+        # Reserve one page per pending fetch so even an all-success batch
+        # never starts a URL beyond the serial cutoff.
+        size = min(concurrency, len(queue), max_urls - len(found))
+        batch = [queue.popleft() for _ in range(size)]
+        docs = await asyncio.gather(*(fetcher(url) for url, _ in batch), return_exceptions=True)
+        for (url, depth), doc in zip(batch, docs, strict=True):
+            if isinstance(doc, BaseException):
+                raise doc
+            if doc is None or doc.status_code != 200:
+                continue
 
-        if url in visited:
-            continue
-        if depth > max_depth:
-            continue
+            ct = doc.headers.get("content-type", "").lower()
+            if "html" not in ct and "<html" not in doc.text[:512].lower():
+                continue
 
-        visited.add(url)
-
-        doc = await fetcher(url)
-        if doc is None or doc.status_code != 200:
-            continue
-
-        ct = doc.headers.get("content-type", "").lower()
-        if "html" not in ct and "<html" not in doc.text[:512].lower():
-            continue
-
-        found.append(url)
-
-        if depth < max_depth:
-            links = _bfs_links_from_html(doc.text, base_url=url)
-            for link in links:
-                if (
-                    link not in visited
-                    and _same_host(link, root, follow_subdomains)
-                    and is_crawlable(link)
-                ):
-                    queue.append((link, depth + 1))
+            found.append(url)
+            if depth < max_depth:
+                for link in _bfs_links_from_html(doc.text, base_url=url):
+                    if (
+                        link not in visited
+                        and _same_host(link, root, follow_subdomains)
+                        and is_crawlable(link)
+                    ):
+                        visited.add(link)
+                        queue.append((link, depth + 1))
 
     return found
 

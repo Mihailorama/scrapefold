@@ -1,6 +1,6 @@
 """Scrapling stealth engine for scrapefold.
 
-Uses ``StealthyFetcher`` (Playwright + stealth patches) for JS-rendered pages
+Uses ``AsyncStealthySession`` (Playwright + stealth patches) for JS-rendered pages
 with bot-detection evasion. Free / local — no API key required.
 
 SDK: scrapling (install with ``pip install scrapefold[scrapling]`` or
@@ -10,7 +10,7 @@ The SDK is lazy-imported inside ``_fetch`` so that importing scrapefold does
 NOT require scrapling to be installed.
 
 Introspected signature (scrapling 0.4.x):
-  StealthyFetcher.fetch(url: str, **kwargs: Unpack[StealthSession]) -> Response
+  AsyncStealthySession(**kwargs: Unpack[StealthSession]).fetch(url: str) -> Response
   StealthSession key fields: useragent, extra_headers, cookies, timeout,
       wait, wait_selector, proxy
 """
@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Coroutine
+from contextlib import suppress
 from typing import Any
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
@@ -35,32 +37,33 @@ _DEFAULT_OPTS = ScrapeOptions()
 
 logger = logging.getLogger(__name__)
 
-# Module-level reference populated lazily on first use.
-# Tests can monkeypatch: patch("scrapefold.engines.scrapling_stealth.StealthyFetcher", mock_cls)
-StealthyFetcher: Any = None
 
-
-def _load_stealth_fetcher() -> Any:
-    """Return the StealthyFetcher class, importing scrapling on first call.
-
-    Raises ImportError with an installation hint if scrapling is missing.
-    """
-    global StealthyFetcher
-    if StealthyFetcher is not None:
-        return StealthyFetcher
+def _load_stealth_session() -> Any:
     try:
-        from scrapling.fetchers import StealthyFetcher as _StealthyFetcher  # lazy
+        from scrapling.fetchers import AsyncStealthySession
     except ImportError as exc:
         raise ImportError(
             "scrapling is required for ScraplingStealthEngine. "
             "Install it with: pip install 'scrapling[fetchers]>=0.4'"
         ) from exc
-    StealthyFetcher = _StealthyFetcher
-    return StealthyFetcher
+    return AsyncStealthySession
+
+
+async def _finish(operation: Coroutine[Any, Any, None]) -> None:
+    """Defer cancellation until the driver has finished starting or stopping."""
+    task = asyncio.create_task(operation)
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        drained = asyncio.gather(task, return_exceptions=True)
+        while not drained.done():
+            with suppress(asyncio.CancelledError):
+                await asyncio.shield(drained)
+        raise
 
 
 def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
-    """Map unified ScrapeOptions to StealthyFetcher.fetch kwargs.
+    """Map unified ScrapeOptions to AsyncStealthySession kwargs.
 
         Supported StealthSession kwargs used:
           useragent    — from opts.user_agent
@@ -114,13 +117,16 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
 
     kwargs.update(strip_extra_prefix(opts.extra, "scrapling_stealth_"))
     kwargs.update(strip_extra_prefix(opts.extra, "scrapling_"))
+    # StealthyFetcher also accepted this legacy alias.
+    if "custom_config" in kwargs and not kwargs.get("selector_config"):
+        kwargs["selector_config"] = kwargs.pop("custom_config")
     return kwargs
 
 
 class ScraplingStealthEngine(ScrapeEngine):
     """Scrapling stealth (Playwright-based) engine.
 
-    Uses ``StealthyFetcher`` which runs a full Chromium browser with stealth
+    Uses ``AsyncStealthySession`` which runs a full Chromium browser with stealth
     patches to evade bot detection. Free to use — no API key required.
 
     The SDK (scrapling) is lazy-imported so that importing scrapefold doesn't
@@ -158,14 +164,19 @@ class ScraplingStealthEngine(ScrapeEngine):
     )
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        """Call StealthyFetcher.fetch (sync) in a thread, map response to ScrapeResult."""
-        fetcher_cls = _load_stealth_fetcher()
+        session_cls = _load_stealth_session()
         kwargs = _adapt(opts, url)
 
         logger.debug("scrapling_stealth fetch url=%s kwargs=%s", url, list(kwargs))
 
-        # StealthyFetcher.fetch is synchronous — run in thread to stay async
-        response = await asyncio.to_thread(fetcher_cls.fetch, url, **kwargs)
+        # SCRAPEFOLD-6: cancelling SDK startup before it stores the driver
+        # handle strands Node. Only navigation should be interruptible.
+        session = session_cls(**kwargs)
+        try:
+            await _finish(session.start())
+            response = await session.fetch(url)
+        finally:
+            await _finish(session.close())
 
         html = str(response.html_content)
         text, markdown = html_to_both(html, base_url=url)

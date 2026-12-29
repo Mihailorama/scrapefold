@@ -1,6 +1,6 @@
 ---
 purpose: "Engines + features intentionally deferred after the v0.3.0 release."
-updated: "2026-11-01"
+updated: "2026-12-29"
 related:
   - ../TECH_DEBT.md
   - ../../CHANGELOG.md
@@ -35,15 +35,15 @@ shape.
   wraps the AI Parser CRUD API, with credit-cost guards before any
   create/edit call. Tracked in `docs/competitive-intel.md`.
 
-### `crawl_site` parallel fan-out
+### Parallel site crawls — implemented (Unreleased)
 
 - **Plane:** SCRAPEFOLD-6
-
-- **Why deferred:** the current router still walks `RaceStep` members
-  sequentially, and per-URL scrapes inside a crawl are serial.
-- **Future plan:** Wire `asyncio.gather` with a bounded semaphore
-  (`opts.max_concurrency`, default 4). Couples to the router-coupled
-  P1 items in `TECH_DEBT.md` (#1 `budget_mode`, #2 race billing).
+- **Implementation:** `crawl_site(root, concurrency=4)` bounds both breadth-first
+  discovery and page fetches. Polite mode and AutoThrottle keep pages serial.
+  Results retain discovery order. Free `winner_only` steps cancel and drain
+  losers. Paid and mixed steps keep their serial fallbacks.
+- **Coverage:** `tests/test_crawl_site.py`, `tests/test_crawler_sitemap.py`
+  and `tests/test_router.py` cover limits, ordering, budgets and cancellation.
 
 ### Residential-proxy escalation tier
 

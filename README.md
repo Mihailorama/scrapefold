@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 27 search engines and cited answers.
+  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 28 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -117,7 +117,7 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 56 URL engines, 27 search engines and five answer engines.
+One installation provides 56 URL engines, 28 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -546,7 +546,17 @@ the image bytes. An unavailable or malformed optional screenshot leaves the fiel
 and keeps page content. Firecrawl `raw_html` fills `result.html` when native `html` is absent.
 HTTP request logs omit query strings so signed screenshot URLs do not expose credentials.
 
-And `crawl_site()` returns:
+`await crawl_site(root, concurrency=4)` fetches up to four pages at once by
+default, including during breadth-first link discovery. Pass `concurrency=1`
+for serial pages. Polite mode and AutoThrottle always fetch one page at a time.
+The same keyword works with `crawl_site_sync`.
+
+Pages, failures and stitched content stay in discovery order. Each URL keeps its
+own `timeout_s` and `extra["max_cost_usd"]` limits across engine attempts, so
+parallel pages cost no more than serial ones. Free engines in a single ladder
+step can race for the first usable response.
+
+`crawl_site()` returns the following fields.
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -797,7 +807,7 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-The [tool picker](https://scrapefold.com/tools/) lists all 27 search engines.
+The [tool picker](https://scrapefold.com/tools/) lists all 28 search engines.
 For Google results with fallback, run `scrapefold search "your query" --engines google`.
 The table compares specialist SERP APIs, including several in the registry.
 
