@@ -13,6 +13,7 @@ import httpx
 MAX_BYTES = 8_000_000
 MAX_HOPS = 5
 MAX_REQUESTS = 48
+_SPECIAL_V4 = (ip_network("192.0.0.0/24"), ip_network("192.88.99.0/24"))
 _UNICAST = ip_network("2000::/3")
 _SPECIAL = tuple(ip_network(n) for n in ("2001::/23", "2002::/16", "3fff::/20"))
 
@@ -23,7 +24,8 @@ def _public(ip: IPv4Address | IPv6Address) -> bool:
     if isinstance(ip, IPv6Address):
         # Exclude translation, tunnel and scoped addresses, including NAT64 and 6to4.
         return not ip.scope_id and ip in _UNICAST and not any(ip in n for n in _SPECIAL)
-    return str(ip) != "168.63.129.16"  # Azure platform virtual address
+    # Also exclude legacy relay space and the Azure platform virtual address.
+    return str(ip) != "168.63.129.16" and not any(ip in n for n in _SPECIAL_V4)
 
 
 def target(value: str) -> httpx.URL:
