@@ -225,6 +225,11 @@ class TelegramEngine(ScrapeEngine):
             response = await client.get(fetch_url, headers=headers)
         response.raise_for_status()
 
+        return self.parse_preview(url, fetch_url, response)
+
+    @classmethod
+    def parse_preview(cls, url: str, fetch_url: str, response: httpx.Response) -> ScrapeResult:
+        """Parse an already downloaded preview, including network-restricted callers."""
         posts = _parse_messages(response.text)
         if not posts:
             raise ValueError(f"telegram: no messages parsed from {fetch_url!r}")
@@ -243,7 +248,7 @@ class TelegramEngine(ScrapeEngine):
             text=text_out,
             markdown=markdown_out,
             html=response.text,
-            engine=self.NAME,
+            engine=cls.NAME,
             elapsed_ms=0,  # base class fills this in
             json=json_out,
             social=social,
