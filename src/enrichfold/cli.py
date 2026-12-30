@@ -63,7 +63,11 @@ def _search(args: argparse.Namespace) -> int:
             }
             for r in run.results
         ]
-        out = {"query": args.query, "results": rows, "engines": [asdict(s) for s in run.engines]}
+        stats = [asdict(s) for s in run.engines]
+        for stat in stats:
+            if stat["records_used"] is None:
+                del stat["records_used"]
+        out = {"query": args.query, "results": rows, "engines": stats}
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
         for r in run.results:
