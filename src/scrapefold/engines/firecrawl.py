@@ -321,7 +321,7 @@ class FirecrawlEngine(ScrapeEngine):
         # --- Screenshot ---
         try:
             screenshot_b64 = await _screenshot_base64(doc.screenshot, opts.timeout_s)
-        except (ValueError, httpx.HTTPError) as exc:
+        except (ValueError, httpx.HTTPError, httpx.InvalidURL) as exc:
             logger.warning(
                 "firecrawl screenshot normalization failed (%s); keeping content",
                 type(exc).__name__,

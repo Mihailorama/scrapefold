@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, TypeVar
 from enrichfold.contacts import contacts_for
 from enrichfold.search import ask, find_places
 from scrapefold._log_redact import install as _install_log_redaction
+from scrapefold._network import FileTooLargeError
 from scrapefold.citations import (
     Citation,
     CitationReport,
@@ -55,6 +56,7 @@ from scrapefold.engines.base import (
     ScrapeEngine,
 )
 from scrapefold.extract import ExtractionError, TextLLMCallable, extract, extract_into
+from scrapefold.files import FileResult, fetch_file
 from scrapefold.ladders import (
     AllEnginesFailed,
     BudgetExceeded,
@@ -110,6 +112,8 @@ __all__ = [
     "EngineError",
     "EnginePool",
     "ExtractionError",
+    "FileResult",
+    "FileTooLargeError",
     "Media",
     "Policy",
     "PoliteWaitTooLong",
@@ -147,6 +151,7 @@ __all__ = [
     "discover_urls",
     "extract",
     "extract_into",
+    "fetch_file",
     "find_citations",
     "find_places",
     "fuse",
@@ -245,6 +250,8 @@ async def crawl_site(
     url: str,
     opts: ScrapeOptions | None = None,
     output: object | None = None,
+    *,
+    concurrency: int = 4,
     **_unused: object,
 ) -> CrawlResult:
     """Whole-site crawl → single markdown file.
@@ -254,6 +261,9 @@ async def crawl_site(
     (defaults to a unique temp path under ``/tmp``). Returns a
     :class:`CrawlResult` with the per-URL pages, the stitched markdown
     path, and per-URL failure strings.
+
+    ``concurrency`` bounds simultaneous page fetches (default 4). Use 1 for
+    serial fetching. Polite and autothrottled crawls always run serially.
 
     Pass ``opts.extra["cache_dir"]`` to enable disk caching. The cache
     TTL is read from ``opts.extra["cache_ttl_days"]`` (default: 7 days).
@@ -270,7 +280,7 @@ async def crawl_site(
         )
     from scrapefold.crawler import crawl
 
-    return await crawl(url, opts=opts, output=output)  # type: ignore[arg-type]
+    return await crawl(url, opts=opts, output=output, concurrency=concurrency)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -322,6 +332,8 @@ def crawl_site_sync(
     url: str,
     opts: ScrapeOptions | None = None,
     output: object | None = None,
+    *,
+    concurrency: int = 4,
     **kwargs: object,
 ) -> CrawlResult:
     """Blocking :func:`crawl_site` for sync codebases.
@@ -330,4 +342,4 @@ def crawl_site_sync(
     discovery, per-page scrapes, engine-pool reuse, stitching — runs inside
     one fresh event loop and the finished :class:`CrawlResult` is returned.
     """
-    return _run_sync(crawl_site(url, opts, output, **kwargs))
+    return _run_sync(crawl_site(url, opts, output, concurrency=concurrency, **kwargs))

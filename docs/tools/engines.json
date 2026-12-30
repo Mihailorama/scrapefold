@@ -513,6 +513,14 @@
         "site_classified"
       ]
     },
+    "tiktok_public": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
     "tinyfish": {
       "requires_api_key": true,
       "env": [
@@ -549,6 +557,24 @@
       "env": [],
       "free_tier": true,
       "capabilities": []
+    },
+    "wikidata": {
+      "requires_api_key": false,
+      "env": [],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
+    },
+    "youtube_data": {
+      "requires_api_key": true,
+      "env": [
+        "YOUTUBE_API_KEY"
+      ],
+      "free_tier": true,
+      "capabilities": [
+        "site_classified"
+      ]
     }
   },
   "search": {
@@ -591,6 +617,12 @@
         "EXA_API_KEY"
       ]
     },
+    "firecrawl": {
+      "requires_api_key": true,
+      "env": [
+        "FIRECRAWL_API_KEY"
+      ]
+    },
     "google": {
       "requires_api_key": true,
       "env": []
@@ -626,6 +658,12 @@
         "NIMBLE_API_KEY"
       ]
     },
+    "octen": {
+      "requires_api_key": true,
+      "env": [
+        "OCTEN_API_KEY"
+      ]
+    },
     "outscraper": {
       "requires_api_key": true,
       "env": [
@@ -636,6 +674,13 @@
       "requires_api_key": true,
       "env": [
         "PARALLEL_API_KEY"
+      ]
+    },
+    "perplexity": {
+      "requires_api_key": true,
+      "env": [
+        "PERPLEXITY_API_KEY",
+        "PERPLEXITYAI_API_KEY"
       ]
     },
     "reddit": {
@@ -950,6 +995,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "instagram": [
@@ -966,9 +1014,15 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "tiktok": [
+      [
+        "tiktok_public"
+      ],
       [
         "lurkapi",
         "scrapecreators",
@@ -981,6 +1035,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "facebook": [
@@ -991,9 +1048,15 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "youtube": [
+      [
+        "youtube_data"
+      ],
       [
         "socialcrawl",
         "lurkapi",
@@ -1007,6 +1070,9 @@
       ],
       [
         "brightdata_unlocker_sync"
+      ],
+      [
+        "wikidata"
       ]
     ],
     "reddit": [
@@ -1564,7 +1630,9 @@
   ],
   "named_only": [
     "dataforseo_standard",
+    "firecrawl",
     "lurkapi",
+    "perplexity",
     "reddit",
     "serpapi_bing",
     "serpapi_yandex",

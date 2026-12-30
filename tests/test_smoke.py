@@ -175,3 +175,14 @@ def test_published_engine_counts_match_registry() -> None:
     grid = page[page.index('id="engines"') : page.index("</section>", page.index('id="engines"'))]
     assert grid.count('class="engine"') == expected, "landing engine grid out of sync"
     assert f"<strong>v{scrapefold.__version__}</strong>" in page, "landing version is stale"
+
+
+def test_readme_custom_engine(capsys: pytest.CaptureFixture[str]) -> None:
+    from pathlib import Path
+    from unittest.mock import patch
+
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    section = readme.split("## Adding a Custom Engine", 1)[1]
+    with patch.dict("scrapefold.engines._REGISTRY"):
+        exec(section.split("```python\n", 1)[1].split("```", 1)[0], {})
+    assert "Hello from the archive." in capsys.readouterr().out

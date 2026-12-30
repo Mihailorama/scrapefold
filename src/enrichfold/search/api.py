@@ -34,8 +34,19 @@ def _instantiate(name: str) -> SearchEngine | None:
 
 
 # Batch jobs, SerpAPI Bing, regional Yandex and paid specialist searches require explicit selection.
+# So do Perplexity and Firecrawl: hosts already hold those keys for answers and page fetches, and
+# joining the default would add a paid call to every search.
 _NOT_DEFAULT: frozenset[str] = frozenset(
-    {"dataforseo_standard", "serpapi_bing", "serpapi_yandex", "sproutsdata", "reddit", "lurkapi"}
+    {
+        "dataforseo_standard",
+        "firecrawl",
+        "lurkapi",
+        "perplexity",
+        "reddit",
+        "serpapi_bing",
+        "serpapi_yandex",
+        "sproutsdata",
+    }
 )
 
 

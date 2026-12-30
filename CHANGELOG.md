@@ -9,6 +9,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Added
 
 - Compare and select every search engine in [Tools](docs/tools/index.html#comparison) with prices and free allowances. Update Google fallback order and cost estimates (ENRICHFOLD-39).
+- Search with Octen, the Perplexity Search API and Firecrawl Search. Octen joins the default search when `OCTEN_API_KEY` is set. `perplexity` and `firecrawl` run only when named, so existing keys add no paid calls (SCRAPEFOLD-104).
+- Reuse HTTP connections for same-origin pages in `scrape_many` and `crawl_site` with `requests` and `impersonate` (SCRAPEFOLD-8).
+- Add [`fetch_file()`](README.md#download-a-file) for size-limited public downloads with file bytes, content type, final URL and a sanitized filename (SCRAPEFOLD-25).
+- Add free TikTok, YouTube Data API and Wikidata follower counts with account checks, source URLs and observation dates (SCRAPEFOLD-29).
+- Serve free `scrape_url` calls over [authenticated, stateless HTTP](docs/tools/mcp-http.md) with public-IP pinning and isolated rendering (SCRAPEFOLD-103).
+
+- Fetch up to four pages concurrently in `crawl_site` (set `concurrency=1` for serial pages) and cancel losing free engines in eligible ladder races (SCRAPEFOLD-6).
 - Search Bing with `--engines serpapi_bing` and `SERPAPI_API_KEY`. It runs only when named (ENRICHFOLD-39).
 - Add `SearchResult.published_at` and [`ground_value`](docs/enrichfold/README.md#ground-a-value-in-search-results) to trace a value to its best-ranked source and count supporting results (ENRICHFOLD-6).
 - Bundle a [changedetection.io fetcher](docs/integrations/changedetection.md) with Scrapefold for HTML watches with local HTTP fallback and optional JavaScript rendering (SCRAPEFOLD-45).
@@ -20,6 +27,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- Make the README custom engine example runnable offline with the current API (SCRAPEFOLD-79).
+- Keep page content and log a warning when Firecrawl returns a malformed screenshot URL (SCRAPEFOLD-76).
+- Crawl boilerplate removal now skips past a short, unique page title to remove repeated navigation links while keeping the title (SCRAPEFOLD-31).
 - `serpapi_yandex` no longer returns `yabs.yandex.ru` ad links as organic results (ENRICHFOLD-39).
 - Apify now selects the right Instagram content for post, reel, profile and tagged URLs. Empty and error-only datasets trigger fallback and report the reason (SCRAPEFOLD-73).
 - Firecrawl no longer fails when the ladder leaves it a fractional time budget: the timeout goes out as a whole number of milliseconds (SCRAPEFOLD-101).
@@ -1105,6 +1115,7 @@ Pack 3 — sequential router shell + Cloudflare Browser Rendering engine + compr
 
 ### Added
 
+- Search with Octen, the Perplexity Search API and Firecrawl Search. Octen joins the default search when `OCTEN_API_KEY` is set. `perplexity` and `firecrawl` run only when named, so existing keys add no paid calls (SCRAPEFOLD-104).
 - Bundle Enrichfold in the Scrapefold wheel, preserving both Python namespaces and both sets of console scripts. Add `scrapefold search`, `ask`, `places`, the `search` and `ask` MCP tools, and Python exports for answers, places and website contacts (SCRAPEFOLD-67).
 - Add web-only Grok answers with streamed citations and Exa receipts that distinguish unknown cost from zero, including on empty searches (SCRAPEFOLD-67).
 

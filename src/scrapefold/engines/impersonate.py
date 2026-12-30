@@ -20,11 +20,11 @@ from scrapefold.detection import is_suspicious
 from scrapefold.engines.base import (
     EngineCapabilities,
     RedirectScopeViolation,
-    ScrapeEngine,
     _parse_slot,
 )
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import ScrapeOptions, build_target_headers
+from scrapefold.pool import _HttpEngine
 from scrapefold.result import ScrapeResult
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ def _session_class() -> Any:
     return AsyncSession
 
 
-class ImpersonateEngine(ScrapeEngine):
+class ImpersonateEngine(_HttpEngine):
     """Safari-fingerprinted HTTP GET with link-preview User-Agent fallbacks."""
 
     NAME = "impersonate"
@@ -80,7 +80,9 @@ class ImpersonateEngine(ScrapeEngine):
         result: ScrapeResult | None = None
         # curl_cffi sets its total timeout to the sum of the pair.
         connect = extra.get("_connect_timeout_s", opts.timeout_s)
-        async with _session_class()(
+        async with self._client(
+            url,
+            _session_class(),
             impersonate="safari",
             timeout=(connect, opts.timeout_s - connect)
             if connect < opts.timeout_s

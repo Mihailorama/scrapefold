@@ -72,6 +72,24 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             fromlist=["TinyFishSearchEngine"],
         ).TinyFishSearchEngine
     ),
+    "octen": lambda: (
+        __import__(
+            "enrichfold.search.engines.octen_search",
+            fromlist=["OctenSearchEngine"],
+        ).OctenSearchEngine
+    ),
+    "perplexity": lambda: (
+        __import__(
+            "enrichfold.search.engines.perplexity_search",
+            fromlist=["PerplexitySearchEngine"],
+        ).PerplexitySearchEngine
+    ),
+    "firecrawl": lambda: (
+        __import__(
+            "enrichfold.search.engines.firecrawl_search",
+            fromlist=["FirecrawlSearchEngine"],
+        ).FirecrawlSearchEngine
+    ),
     "nimble": lambda: (
         __import__(
             "enrichfold.search.engines.nimble_search", fromlist=["NimbleSearchEngine"]

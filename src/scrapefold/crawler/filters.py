@@ -111,7 +111,7 @@ def filter_urls(
     root_host = (
         urlparse(root).netloc.lower().removeprefix("www.") if not follow_subdomains else None
     )
-    root_domain = _registered_domain(root)
+    root_domain = _registered_domain(root) if follow_subdomains else None
 
     seen: set[str] = set()
     out: list[str] = []

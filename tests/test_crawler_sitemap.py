@@ -660,3 +660,40 @@ class TestDiscoveryFetcher:
 
         urls = await discover_urls("https://example.com/", max_urls=100, fetcher=fetcher)
         assert "https://example.com/found" in urls
+
+
+async def test_parallel_bfs_preserves_serial_cutoff_depth_and_order() -> None:
+    import asyncio
+
+    from scrapefold.crawler.sitemap import FetchedDoc
+
+    root = "https://example.com/"
+    links = {"": ["a", "b", "a", "c"], "a": ["d", "e"], "b": ["f"], "d": ["deep"]}
+    calls: list[str] = []
+    active = peak = 0
+
+    async def fetch(url: str) -> FetchedDoc | None:
+        nonlocal active, peak
+        name = url.removeprefix(root)
+        if name in ("sitemap.xml", "robots.txt"):
+            return None
+        calls.append(name)
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0)
+        active -= 1
+        if name == "c":
+            return None
+        body = "".join(f'<a href="/{link}">next</a>' for link in links.get(name, []))
+        return FetchedDoc(200, f"<html>{body}</html>")
+
+    for limit, depth, expected, requested in [
+        (4, 2, ["", "a", "b", "d"], ["", "a", "b", "c", "d"]),
+        (10, 1, ["", "a", "b"], ["", "a", "b", "c"]),
+    ]:
+        calls.clear()
+        urls = await discover_urls(
+            root, max_urls=limit, max_depth=depth, fetcher=fetch, concurrency=2
+        )
+        assert urls == [root + name for name in expected]
+        assert calls == requested and peak == 2

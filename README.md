@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 53 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 28 search engines and cited answers.
+  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 31 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>53 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
+  <strong>56 URL engines</strong> · <strong>5 anti-bot stacks handled</strong> (Cloudflare · Datadome · PerimeterX · Akamai · AWS WAF) · <strong>MIT</strong>
 </p>
 
 > ⭐ **If Scrapefold saves you a vendor rewrite, [star the repo](https://github.com/mihailorama/scrapefold) — it's the #1 way to help others find it.**
@@ -49,6 +49,19 @@ pip install scrapefold
 ```
 
 Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scrapefold escalates only as far as it has to. [See the full quickstart →](#why-scrapefold)
+
+### Download a file
+
+```python
+from scrapefold import fetch_file
+
+file = await fetch_file("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf")
+print(file.filename, file.content_type, file.final_url, len(file.content))
+```
+
+`fetch_file` returns the file bytes in memory. It uses direct HTTP(S) and pins a checked public IP at each hop, with up to five redirects. HTTP errors raise `httpx.HTTPStatusError`. There is no engine fallback.
+
+The default `timeout_s=30` covers DNS, redirects and the transfer. `max_bytes` defaults to 20 MiB. Exceeding it on the wire or after gzip decoding raises `scrapefold.FileTooLargeError`. The suggested filename comes from `Content-Disposition`, the final URL path or a type-based default. Missing or generic content types are checked against PDF, PNG, JPEG, ZIP and Office signatures.
 
 ## Engine Comparison
 
@@ -88,6 +101,9 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 | [**Scrape Creators**](https://scrapecreators.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**LurkAPI**](https://lurkapi.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $ |
 | [**SociaVault**](https://sociavault.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
+| **TikTok public** | ✅ | Local | MIT | — | — | — | — | Free |
+| **YouTube Data API** | ✅ | API | Free quota | — | — | — | — | Free |
+| **Wikidata** | ✅ | API | CC0 data | — | — | — | — | Free |
 | [**Social Fetch**](https://www.socialfetch.dev/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**SocialCrawl**](https://www.socialcrawl.dev/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$ |
 | [**EnrichLayer**](https://enrichlayer.com/) | ✅ | SaaS | Paid | — | — | ★★★ | Fast | $$$ |
@@ -114,7 +130,7 @@ Need a stealth browser, a paid vendor, or a whole-site crawl? Same call — Scra
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 53 URL engines, 28 search engines and five answer engines.
+One installation provides 56 URL engines, 31 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -140,8 +156,9 @@ remain available. The CLI and MCP servers read the real environment first, then
 
 Search adapters are enabled when their API key is present: `EXA_API_KEY`,
 `PARALLEL_API_KEY`, `YOU_API_KEY`, `TAVILY_API_KEY`, `LINKUP_API_KEY`,
-`SELTZ_API_KEY`, `TINYFISH_API_KEY`, `NIMBLE_API_KEY`, or
-`BROWSERBASE_API_KEY`. Use
+`SELTZ_API_KEY`, `TINYFISH_API_KEY`, `NIMBLE_API_KEY`, `OCTEN_API_KEY`, or
+`BROWSERBASE_API_KEY`. Perplexity Search and Firecrawl Search run only when named,
+for example `--engines perplexity,firecrawl`. Use
 `SearchOptions(engines=("parallel", "tavily"))` to choose a fixed set.
 URL fetch uses `ScrapeOptions(engines=("nimble",))`, `("tinyfish",)`, or
 `("linkup",)` with the same vendor key. Browserbase Fetch works with
@@ -193,6 +210,7 @@ a separate browser workflow to be useful.
 | One fact from a long page (agents) | `scrapefold scrape <url> --focus "query"` or MCP `scrape_url(focus=...)` — BM25 keeps only relevant blocks |
 | Visual layouts, tables, charts, or screenshots | **PixelRAG** — local `pixelshot` tiles + injected VLM/OCR reader → markdown / JSON |
 | LLM-ready output, complex layouts | **Firecrawl** or **scrapling_stealth** |
+| Public follower counts | [TikTok, YouTube and dated Wikidata observations](#public-follower-counts) |
 | Social profiles, posts, channels, comments | **SocialCrawl** gateway + **Scrape Creators** structured JSON |
 | Telegram analytics | **Telegram** free preview → **TGStat** / **Telemetr** structured APIs |
 | Blog posts by keyword, brand mentions across the blogosphere | **Twingly** — Blog Search API; pass a query (`"datatera lang:en tspan:3m"`) or a blog URL for its recent posts |
@@ -201,6 +219,43 @@ a separate browser workflow to be useful.
 | IP-geofenced targets | **Oxylabs** (`geo_location` via residential pool) — or **brightdata_unlocker** (tracked) |
 | Self-hosted, all-in-one | **scrapling_stealth** + **crawl4ai** + **requests** ladder |
 | Need MCP server for AI agents | `scrapefold-mcp` — built-in |
+
+### Public follower counts
+
+```python
+from scrapefold import Policy, ScrapeOptions, scrape
+
+free = ScrapeOptions(extra={"policy": Policy(paid_allowed=False)})
+result = await scrape("https://www.tiktok.com/@nba", free)
+profile = result.social
+print(profile.followers, profile.followers_as_of, profile.followers_source)
+```
+
+`tiktok_public` checks the logged-out profile's handle. `youtube_data` needs
+`YOUTUBE_API_KEY` and accepts channel URLs (`/channel/ID` or `/@handle`).
+[Subscriber counts](https://developers.google.com/youtube/v3/docs/channels#statistics.subscriberCount)
+are rounded down to three significant figures. Both readers report the UTC
+retrieval time. Both include the public name, bio, `avatar_url`, profile URL and
+`posts_count` when available. TikTok can also return `verified`, `following`
+and `like_count`. The [YouTube channel resource](https://developers.google.com/youtube/v3/docs/channels)
+does not expose those three fields, so they remain `None`.
+
+For one [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
+request, pass 2–50 distinct comma-separated channel IDs as the first argument
+to `scrape` with `ScrapeOptions(engines=("youtube_data",))`. The result holds
+a list of profiles in input order. Hidden or missing counts fail the request.
+
+`wikidata` runs last on TikTok, YouTube, Instagram, Facebook and X, after all
+allowed live readers have failed or been skipped.
+It returns the latest unambiguous [P8687](https://www.wikidata.org/wiki/Property:P8687)
+observation with a day-precision P585 date. **This can be years old.** Check
+`followers_as_of` before using it. X and YouTube handles require an explicit
+link to the numeric user ID or channel ID. Handles can change owners, so use
+stable IDs when available. With `ScrapeOptions(engines=("wikidata",))` you can
+also pass a property and account ID directly, e.g. `P6552:11348282` (X),
+`P2397:CHANNEL_ID` (YouTube), `P2003:natgeo` (Instagram), `P2013:USERNAME`
+(Facebook) or `P7085:nba` (TikTok). Matching is exact and case-sensitive.
+The free ladder raises `AllEnginesFailed` when no reader can verify a count.
 
 ## Why Scrapefold?
 
@@ -302,6 +357,9 @@ asyncio.run(main())
 | [**Scrape Creators**](https://scrapecreators.com/) | SaaS | Paid | Social-media JSON API (TikTok, IG, YouTube, X, Reddit) | (built-in — pure httpx) |
 | [**LurkAPI**](https://lurkapi.com/) | SaaS | Paid | Scrape Creators-compatible social JSON API, about half the price | (built-in — pure httpx) |
 | [**SociaVault**](https://sociavault.com/) | SaaS | Paid | Social-media JSON API, Scrape Creators-like resources | (built-in — pure httpx) |
+| **TikTok public** | Local | Free | Logged-out profile followers | Built in |
+| **YouTube Data API** | API | Free quota | Public subscriber counts | Built in, needs `YOUTUBE_API_KEY` |
+| **Wikidata** | API | Free | Dated follower counts by account | Built in |
 | [**Social Fetch**](https://www.socialfetch.dev/) | SaaS | Paid | Normalized social-media JSON API | (built-in — pure httpx) |
 | [**SocialCrawl**](https://www.socialcrawl.dev/) | SaaS | Paid | Social-data JSON gateway (TikTok, IG, YouTube, Facebook, X, LinkedIn, Reddit, plus endpoint overrides) | (built-in — pure httpx) |
 | [**EnrichLayer**](https://enrichlayer.com/) | SaaS | Paid | LinkedIn person/company/school/job enrichment JSON, Proxycurl-compatible (person also via X/Facebook URL, plus endpoint overrides) | (built-in — pure httpx) |
@@ -508,7 +566,17 @@ the image bytes. An unavailable or malformed optional screenshot leaves the fiel
 and keeps page content. Firecrawl `raw_html` fills `result.html` when native `html` is absent.
 HTTP request logs omit query strings so signed screenshot URLs do not expose credentials.
 
-And `crawl_site()` returns:
+`await crawl_site(root, concurrency=4)` fetches up to four pages at once by
+default, including during breadth-first link discovery. Pass `concurrency=1`
+for serial pages. Polite mode and AutoThrottle always fetch one page at a time.
+The same keyword works with `crawl_site_sync`.
+
+Pages, failures and stitched content stay in discovery order. Each URL keeps its
+own `timeout_s` and `extra["max_cost_usd"]` limits across engine attempts, so
+parallel pages cost no more than serial ones. Free engines in a single ladder
+step can race for the first usable response.
+
+`crawl_site()` returns the following fields.
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -612,44 +680,32 @@ opts = ScrapeOptions(render_js=True, stealth=True)
 
 ## Adding a Custom Engine
 
-Implement the `ScrapeEngine` interface:
+This example reads saved HTML offline. Register a loader that returns the engine
+class, then select the engine by name.
 
 ```python
-from scrapefold.engines.base import ScrapeEngine, EngineCapabilities
-from scrapefold.options import ScrapeOptions
-from scrapefold.result import ScrapeResult
+from scrapefold import EngineCapabilities, ScrapeEngine, ScrapeOptions, ScrapeResult, scrape_sync
+from scrapefold.engines import register
+from scrapefold.html_to_text import html_to_both
+
+pages = {"https://example.com/": "<h1>Saved page</h1><p>Hello from the archive.</p>"}
+
 
 class MyEngine(ScrapeEngine):
     NAME = "my_engine"
-    CAPABILITIES = EngineCapabilities(
-        supports_js=True,
-        supports_stealth=False,
-        avg_response_mb_estimate=2.0,
-        cost_per_1k_requests_usd=1.50,
-    )
-    SUPPORTED_OPTIONS = {"render_js", "language", "headers"}
-
-    def is_available(self) -> bool:
-        try:
-            import my_library  # noqa: F401
-            return True
-        except ImportError:
-            return False
+    CAPABILITIES = EngineCapabilities(requires_api_key=False)
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        html = await my_library.fetch(url)
+        html = pages[url]
+        text, markdown = html_to_both(html, base_url=url)
         return ScrapeResult(
-            url=url,
-            text=html_to_text(html),
-            markdown=html_to_markdown(html),
-            html=html,
-            engine=self.NAME,
-            elapsed_ms=0,  # populated by the base class
+            url=url, text=text, markdown=markdown, html=html, engine=self.NAME, elapsed_ms=0
         )
 
-# Register it
-from scrapefold.engines.base import register
-register("my_engine", MyEngine)
+
+register(MyEngine.NAME, lambda: MyEngine)
+result = scrape_sync("https://example.com/", ScrapeOptions(engines=("my_engine",)))
+print(result.markdown)
 ```
 
 Full 5-step checklist: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -713,6 +769,9 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 | Engine | Type | JS | Stealth | Screenshot | Native MD | Proxy | Needs key | Free tier | Est. $/1k |
 |---|---|:--:|:--:|:--:|:--:|---|:--:|:--:|--:|
+| `tiktok_public` | local · social | — | — | — | — | none | no | ✓ | $0 |
+| `youtube_data` | API · social | — | — | — | — | none | ✓ | ✓ | $0 |
+| `wikidata` | API · social | — | — | — | — | none | no | ✓ | $0 |
 | `requests` | local | — | — | — | — | none | no | ✓ | $0 |
 | `scrapling_fast` | local | — | — | — | — | datacenter | no | ✓ | $0 |
 | `scrapling_stealth` | local | ✓ | ✓ | — | — | datacenter | no | ✓ | $0 |
@@ -756,7 +815,7 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-The [tool picker](https://scrapefold.com/tools/) lists all 28 search engines.
+The [tool picker](https://scrapefold.com/tools/) lists all 31 search engines.
 For Google results with fallback, run `scrapefold search "your query" --engines google`.
 The table compares specialist SERP APIs, including several in the registry.
 

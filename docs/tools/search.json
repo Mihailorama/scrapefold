@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-29",
+  "checked": "2026-12-30",
   "groups": {
     "DuckDuckGo": {
       "duckduckgo": {
@@ -341,6 +341,45 @@
           "https://docs.tavily.com/documentation/api-reference/endpoint/search"
         ],
         "condition": "on Growth"
+      },
+      "perplexity": {
+        "name": "Perplexity Search",
+        "results": "Perplexity index",
+        "entry": 1,
+        "lowest": 1.0,
+        "free": "None listed",
+        "text": "Page text in each snippet",
+        "strength": "Returns extracted page text with every result.",
+        "limit": "Fast mode by default. The full index costs $5 per 1,000.",
+        "sources": [
+          "https://docs.perplexity.ai/getting-started/pricing"
+        ]
+      },
+      "octen": {
+        "name": "Octen",
+        "results": "Octen index",
+        "entry": 1,
+        "lowest": 1.0,
+        "free": "$5 signup balance",
+        "text": "Ten full-text results per call included",
+        "strength": "Returns query-matched highlights.",
+        "limit": "Unlimited calls need a monthly plan from $15.",
+        "sources": [
+          "https://octen.ai/pricing"
+        ]
+      },
+      "firecrawl": {
+        "name": "Firecrawl Search",
+        "results": "Firecrawl",
+        "entry": 2.53,
+        "lowest": 1.2,
+        "free": "500 searches a month",
+        "text": "No text requested",
+        "strength": "Uses the same key as Firecrawl scraping.",
+        "limit": "Two credits per ten results; the price depends on the plan.",
+        "sources": [
+          "https://www.firecrawl.dev/pricing"
+        ]
       }
     },
     "News": {
@@ -475,6 +514,9 @@
     "treg": "Treg",
     "twingly": "Twingly",
     "wayback": "Wayback Machine",
-    "perplexity": "Perplexity"
+    "perplexity": "Perplexity",
+    "tiktok_public": "TikTok public profile",
+    "youtube_data": "YouTube Data API",
+    "wikidata": "Wikidata"
   }
 }

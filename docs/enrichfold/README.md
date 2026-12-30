@@ -522,6 +522,13 @@ poisoned results on the first page. Deeper queries cost extra.
 Name the queue explicitly for batch jobs. Use `serpapi_yandex` or
 `serpapi_bing` with `SERPAPI_API_KEY` to search Yandex or Bing explicitly.
 
+`octen` ($1 per 1K, `OCTEN_API_KEY`) joins the default search when its key is set.
+`perplexity` and `firecrawl` run only when named, because hosts often hold those keys
+for answers and page fetches. `perplexity` returns ranked pages without a generated
+answer and uses the $1 per 1K fast index. Pass `extra={"perplexity_search_type": "web"}`
+for the $5 index. `firecrawl` charges two credits per ten results. Prices read on
+2026-12-30.
+
 The `brightdata` engine searches Google through the Bright Data SERP API. Many
 Google result links are `google.com/goto` redirects. The engine resolves them,
 but Google refuses that from some datacenter IPs, and then the `goto` link is

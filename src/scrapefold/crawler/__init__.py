@@ -44,7 +44,7 @@ def _default_output_path() -> Path:
 
 
 def _make_engine_aware_fetcher(
-    crawl_opts: ScrapeOptions, pool: EnginePool
+    crawl_opts: ScrapeOptions, pool: EnginePool, discovered: dict[str, ScrapeResult], max_pages: int
 ) -> sitemap.DiscoveryFetcher:
     """Build a :class:`~scrapefold.crawler.sitemap.DiscoveryFetcher` that
     routes sitemap / robots / BFS fetches through the full scrapefold engine
@@ -74,6 +74,18 @@ def _make_engine_aware_fetcher(
             return None
 
         status_code = int(result.meta.get("status_code", 200))
+        # SCRAPEFOLD-6: only requests checks redirect scope on every GET hop.
+        # Key by the requested URL so a cleaned URL still gets its own fetch.
+        if (
+            result.engine == "requests"
+            and status_code == 200
+            and result.html is not None
+            and not crawl_opts.polite
+            and not crawl_opts.autothrottle
+            and len(discovered) < max_pages
+        ):
+            discovered[url] = result
+
         # Prefer raw HTML/XML when the engine preserved it (BFS link
         # extraction and sitemap XML parsing both need the original body).
         # Fall back to text — for the requests engine that IS the raw body;
@@ -191,6 +203,8 @@ async def crawl(
     root: str,
     opts: ScrapeOptions | None = None,
     output: Path | str | None = None,
+    *,
+    concurrency: int = 4,
 ) -> CrawlResult:
     """Walk a site → produce one stitched markdown file.
 
@@ -236,6 +250,10 @@ async def crawl(
     from scrapefold import scrape  # local import — avoids circular
 
     opts = opts or ScrapeOptions()
+    if concurrency < 1:
+        raise ValueError("Concurrency limits must be positive")
+    if opts.polite or opts.autothrottle:
+        concurrency = 1
     max_pages = opts.max_pages if opts.max_pages is not None else 100
     if max_pages <= 0:
         if output is None:
@@ -262,13 +280,14 @@ async def crawl(
         ttl_days = int(opts.extra.get("cache_ttl_days", 7))
         cache = Cache(dir=Path(str(cache_dir_raw)), ttl_days=ttl_days)
 
-    pool = EnginePool()
+    pool = EnginePool(_reuse_http=True)
     results: list[ScrapeResult] = []
     failures: list[str] = []
     follow_subdomains = opts.follow_subdomains
     throttle = None if opts.polite else _build_throttle(opts)
 
-    discovery_fetcher = _make_engine_aware_fetcher(crawl_opts, pool)
+    discovered: dict[str, ScrapeResult] = {}
+    discovery_fetcher = _make_engine_aware_fetcher(crawl_opts, pool, discovered, max_pages)
 
     try:
         urls = await sitemap.discover_urls(
@@ -277,6 +296,7 @@ async def crawl(
             max_depth=opts.max_depth,
             follow_subdomains=opts.follow_subdomains,
             fetcher=discovery_fetcher,
+            concurrency=concurrency,
         )
         logger.info("crawler: discovered %d urls from %s", len(urls), root)
 
@@ -284,38 +304,28 @@ async def crawl(
             urls = [root]  # at least try the root
 
         async with httpx.AsyncClient(timeout=10.0) as head_client:
-            for url in urls:
+
+            async def fetch(url: str) -> ScrapeResult | None:
                 # Polite GETs check every hop. An unguarded HEAD would bypass robots.
                 if not opts.polite and not await _preflight_head(
                     head_client, url, root, follow_subdomains
                 ):
                     logger.info("crawler: url skipped (redirect_offhost) url=%s", url)
-                    continue
+                    return None
 
                 cache_key = make_key(url, crawl_opts) if cache is not None else None
                 if cache is not None and cache_key is not None:
                     cached = await cache.get(cache_key, opts=opts)
                     if cached is not None:
                         logger.debug("crawler: cache hit url=%s", url)
-                        results.append(cached)
-                        continue
+                        return cached
 
                 if throttle is not None:
                     delay = throttle.delay_for(host_of(url))
                     if delay > 0:
                         await asyncio.sleep(delay)
 
-                try:
-                    result = await scrape(url, crawl_opts, pool=pool)
-                except Exception as exc:  # broad — per-URL failures must not abort the crawl
-                    logger.warning("crawler: scrape failed url=%s err=%s", url, exc)
-                    failures.append(f"{url}:{type(exc).__name__}:{exc}")
-                    if throttle is not None:
-                        # A failed fetch is a slow/blocked signal — back off; no
-                        # latency sample, so leave the EWMA untouched.
-                        throttle.record(host_of(url), latency_s=None, status_code=None, failed=True)
-                    continue
-
+                result = discovered.pop(url, None) or await scrape(url, crawl_opts, pool=pool)
                 if throttle is not None:
                     throttle.record(
                         host_of(url),
@@ -323,9 +333,36 @@ async def crawl(
                         status_code=result.status_code,
                     )
 
-                results.append(result)
                 if cache is not None and cache_key is not None:
                     await cache.set(cache_key, result, opts=opts)
+                return result
+
+            # Workers take the next URL without an intervening await. Only the
+            # indexed outcomes, never the number of tasks, grow with the site.
+            pending = enumerate(urls)
+            outcomes: list[ScrapeResult | str | None] = [None] * len(urls)
+
+            async def worker() -> None:
+                for index, url in pending:
+                    try:
+                        outcomes[index] = await fetch(url)
+                    except Exception as exc:
+                        logger.warning("crawler: scrape failed url=%s err=%s", url, exc)
+                        outcomes[index] = f"{url}:{type(exc).__name__}:{exc}"
+                        if throttle is not None:
+                            throttle.record(
+                                host_of(url), latency_s=None, status_code=None, failed=True
+                            )
+
+            async with asyncio.TaskGroup() as group:
+                for _ in range(min(concurrency, len(urls))):
+                    group.create_task(worker())
+
+            for outcome in outcomes:
+                if isinstance(outcome, str):
+                    failures.append(outcome)
+                elif outcome is not None:
+                    results.append(outcome)
     finally:
         await pool.aclose()
 

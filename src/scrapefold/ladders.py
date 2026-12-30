@@ -118,7 +118,7 @@ class SequentialStep(_StepBase):
 
 @dataclass(frozen=True)
 class RaceStep(_StepBase):
-    """Run multiple engines concurrently, pick a winner.
+    """Group alternatives. Only free winner-only groups can run concurrently.
 
     See ``docs/conventions/golden-rules.md`` for default-selection rationale.
     """
@@ -663,9 +663,9 @@ LADDERS: dict[SiteClass, Ladder] = {
         _seq("scrapingdog", cost=_LOW),
         _race("brightdata_unlocker_sync", "scrapingbee", budget_accounting="sum_all"),
     ),
+    # Historical P8687 counts come last, after all live readers (SCRAPEFOLD-29).
     # Twitter / X
     "twitter": (
-        # ai-utils parity (AIDE-164): Scrapingdog's dedicated JSON endpoint first.
         _seq("scrapingdog_dedicated", cost=_SD_DEDICATED),
         _race(
             "lurkapi",
@@ -677,6 +677,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
     ),
     # Other social
     "instagram": (
@@ -690,10 +691,10 @@ LADDERS: dict[SiteClass, Ladder] = {
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
     ),
     "tiktok": (
-        # TikTok has no plain-HTTP path — lead with structured social gateways
-        # and the Apify TikTok actor, then fall back to a stealth unlocker.
+        _seq("tiktok_public", cost=_FREE, max_timeout_s=10),
         _race(
             "lurkapi",
             "scrapecreators",
@@ -703,12 +704,15 @@ LADDERS: dict[SiteClass, Ladder] = {
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
     ),
     "facebook": (
         _race("socialcrawl", "apify_actor", "anysite", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
     ),
     "youtube": (
+        _seq("youtube_data", cost=_FREE, max_timeout_s=10),
         _race(
             "socialcrawl",
             "lurkapi",
@@ -719,6 +723,7 @@ LADDERS: dict[SiteClass, Ladder] = {
         ),
         _race("sociavault", "socialfetch", budget_accounting="sum_all"),
         _seq("brightdata_unlocker_sync", cost=_HIGH),
+        _seq("wikidata", cost=_FREE, max_timeout_s=10),
     ),
     "reddit": (
         # Reddit has a public JSON API at /.json — try the free path alongside
@@ -907,8 +912,8 @@ def derive_budget_accounting(engine_names: Iterable[str]) -> Literal["winner_onl
     (declared-but-unshipped, e.g. ``brightdata_*``) are skipped.
 
     Used by the ladder golden test to keep every ``RaceStep``'s declared
-    ``budget_accounting`` consistent with its engines, and by any future
-    concurrent fan-out cycle as the data-driven default.
+    ``budget_accounting`` consistent with its engines. The router also checks
+    actual engine capabilities before starting concurrent attempts.
     """
     from scrapefold.engines import get_engine  # deferred: engines are lazy-imported
 
