@@ -55,6 +55,8 @@ def _profile_url(url: str) -> str:
 
 
 def _profile(hit: SearchResult, url: str) -> PersonProfile:
+    if lead := hit.raw_by_engine.get("leadocean"):
+        return PersonProfile(**lead)
     title = _EMPHASIS.sub("", hit.title).strip()
     snippet = _EMPHASIS.sub("", hit.snippet).strip()
     title = re.sub(r"(?:^|[-\u2013\u2014|]\s*)LinkedIn$", "", title, flags=re.I)
@@ -114,6 +116,10 @@ async def search_people(
         terms.append(keywords.strip())
     if not terms:
         raise ValueError("Provide a role, company, location or keywords")
+
+    if opts and "leadocean" in (opts.engines or ()):
+        fields = dict(role=role, company=company, location=location, keywords=keywords)
+        opts = opts.with_updates(extra={**opts.extra, "leadocean_people": fields})
 
     profiles: dict[str, PersonProfile] = {}
     for hit in await search("site:linkedin.com/in " + " ".join(terms), opts):

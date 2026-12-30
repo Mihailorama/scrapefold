@@ -1,18 +1,21 @@
 """Synthetic LeadOcean v1 fixtures (SCRAPEFOLD-105)."""
 
+import json
 from typing import Any
 
 import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from enrichfold import LeadOceanClient, LeadOceanPerson, leadocean
+from enrichfold import LeadOceanClient, LeadOceanPerson, cli, leadocean
 from enrichfold.search import (
     PeopleSearchProvider,
     PersonProfile,
     SearchOptions,
+    get_search_engine,
     search_people,
 )
+from enrichfold.search.api import _default_engines
 
 URL = "https://www.linkedin.com/in/example-lead"
 JOB = {"job_title": "VP Sales", "company_name": "Example"}
@@ -76,6 +79,35 @@ async def test_people_size_and_provider(httpx_mock: HTTPXMock):
     provider: PeopleSearchProvider = client.search_people
     assert await search_people(**TERMS, provider=provider, opts=SearchOptions(count=2)) == [LEAD]
     assert client.records_used == 1
+
+
+async def test_people_without_url_and_mixed_search(httpx_mock: HTTPXMock, monkeypatch):
+    assert "leadocean" not in {e.NAME for e in _default_engines()}
+    opts = SearchOptions(engines=("leadocean",), count=2, country="de")
+    body = dict(FILTERS, limit=2, country=["DE"])
+    respond(httpx_mock, "people/search", body, [ROW, {"contact_data": ROW["contact_data"]}], 2)
+    leads = await search_people(**TERMS, opts=opts)
+    assert leads == [LEAD, PersonProfile("", "VP Sales", "Example", "", "", "leadocean", "")]
+    respond(httpx_mock, "people/search", body, [ROW])
+
+    async def empty(*args):
+        return []
+
+    monkeypatch.setattr(get_search_engine("duckduckgo"), "_search", empty)
+    assert await search_people(
+        **TERMS, opts=opts.with_updates(engines=("leadocean", "duckduckgo"))
+    ) == [LEAD]
+
+
+def test_search_json_receipt(httpx_mock: HTTPXMock, capsys):
+    respond(httpx_mock, "people/search", {"q": "Example", "limit": 2}, [ROW, {}], 2)
+    with pytest.raises(SystemExit) as exit_:
+        cli.main(["search", "Example", "--engines", "leadocean", "--count", "2", "--json"])
+    assert exit_.value.code == 0
+    output = json.loads(capsys.readouterr().out)
+    (stat,) = output["engines"]
+    assert stat["records_used"] == 2 and stat["results"] == 1 and stat["cost_units"] is None
+    assert output["results"][0]["url"] == URL
 
 
 @pytest.mark.parametrize("by", ["linkedin_url", "work_email"])
@@ -156,6 +188,7 @@ async def test_no_quota_or_http_error_retries(httpx_mock: HTTPXMock):
 
 async def test_invalid_inputs_and_receipts(httpx_mock: HTTPXMock, monkeypatch):
     monkeypatch.delenv("LEADOCEAN_API_KEY")
+    assert not get_search_engine("leadocean")().is_available()
     with pytest.raises(ValueError, match="LEADOCEAN_API_KEY"):
         LeadOceanClient()
     client = LeadOceanClient("test")

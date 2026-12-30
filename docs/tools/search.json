@@ -382,6 +382,22 @@
         ]
       }
     },
+    "People and companies": {
+      "leadocean": {
+        "name": "LeadOcean",
+        "results": "B2B people profiles",
+        "entry": null,
+        "lowest": null,
+        "free": "1,000 records for life at 5 requests per second",
+        "text": "Profile headlines and current roles",
+        "strength": "Free counts for people and companies. Each returned record counts once.",
+        "limit": "Monthly plans: Solo $97, Agency $497, Platform $1,997. Approved creators pay $247 for Agency with two public posts a month.",
+        "sources": [
+          "https://leadocean.io/pricing",
+          "https://leadocean.io/docs"
+        ]
+      }
+    },
     "News": {
       "sproutsdata": {
         "name": "SproutsData",

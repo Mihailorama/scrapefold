@@ -68,6 +68,7 @@ class EngineStat:
     error: str | None
     cost_units: float | None
     results: int
+    records_used: int | None = None
 
 
 @dataclass(frozen=True)
