@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Add opt-in [LeadOcean](docs/enrichfold/people-search.md#leadocean) people and company search, enrichment, free counts and record usage reporting (SCRAPEFOLD-105).
+
 ## [0.22.0] - 2026-12-30
 
 An HTTP mode for the MCP server, parallel crawls, free follower counts, file downloads, five more search engines and a public engine comparison.

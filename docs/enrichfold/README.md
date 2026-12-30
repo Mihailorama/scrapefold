@@ -581,6 +581,11 @@ python -m build
 
 MIT.
 
+## LeadOcean
+
+[Search people, enrich a LinkedIn profile or work email, and look up companies](people-search.md#leadocean)
+with `LEADOCEAN_API_KEY`. Size a search for free before requesting records.
+
 ## SproutsData
 
 Set `SPROUTS_API_KEY` for [SproutsData](https://dashboard.sproutsdata.ai/docs/for-agents).

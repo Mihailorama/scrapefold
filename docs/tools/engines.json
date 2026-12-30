@@ -640,6 +640,12 @@
         "KEENABLE_API_KEY"
       ]
     },
+    "leadocean": {
+      "requires_api_key": true,
+      "env": [
+        "LEADOCEAN_API_KEY"
+      ]
+    },
     "linkup": {
       "requires_api_key": true,
       "env": [
@@ -1631,6 +1637,7 @@
   "named_only": [
     "dataforseo_standard",
     "firecrawl",
+    "leadocean",
     "lurkapi",
     "perplexity",
     "reddit",

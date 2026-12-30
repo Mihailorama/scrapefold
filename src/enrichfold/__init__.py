@@ -16,6 +16,7 @@ from .identity import (
     is_generic_company_name,
 )
 from .keenable import KeenableProvider
+from .leadocean import LeadOceanClient, LeadOceanPerson
 from .models import (
     Claim,
     EnrichmentResult,
@@ -65,6 +66,8 @@ __all__ = [
     "KeenableProvider",
     "KeysSoProvider",
     "KonturFocusProvider",
+    "LeadOceanClient",
+    "LeadOceanPerson",
     "MonidClient",
     "MonidProvider",
     "MonidResponse",

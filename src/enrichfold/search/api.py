@@ -40,6 +40,7 @@ _NOT_DEFAULT: frozenset[str] = frozenset(
     {
         "dataforseo_standard",
         "firecrawl",
+        "leadocean",
         "lurkapi",
         "perplexity",
         "reddit",
@@ -112,7 +113,7 @@ async def search_detailed(
             if (
                 raise_on_failure
                 and len(engines) == 1
-                and engine.NAME in ("reddit", "sproutsdata", "lurkapi")
+                and engine.NAME in ("reddit", "sproutsdata", "lurkapi", "leadocean")
                 and isinstance(outcome, SearchEngineError)
             ):
                 raise outcome
@@ -121,11 +122,13 @@ async def search_detailed(
             if isinstance(outcome, SearchEngineError) and not outcome.message and outcome.__cause__:
                 error = type(outcome.__cause__).__name__
             logger.warning("search engine %s failed: %s", engine.NAME, error)
-            stats.append(EngineStat(engine.NAME, ms, False, error, cost, 0))
+            stats.append(EngineStat(engine.NAME, ms, False, error, cost, 0, engine.records_used))
             continue
         if cost is None:
             cost = engine.ESTIMATED_COST_USD
-        stats.append(EngineStat(engine.NAME, ms, True, None, cost, len(outcome)))
+        stats.append(
+            EngineStat(engine.NAME, ms, True, None, cost, len(outcome), engine.records_used)
+        )
         # ``google`` answers through one provider; credit that provider.
         per_engine[outcome[0].engine if outcome else engine.NAME] = outcome
 

@@ -44,7 +44,19 @@ _EMPHASIS = re.compile(r"\*+|(?<!\w)_+|_+(?!\w)")
 _JOB = re.compile(r"([^:]+?)\s+(?:at|@)\s+(.+)")
 
 
+def _profile_url(url: str) -> str:
+    match = _PROFILE.fullmatch(url.strip())
+    if not match:
+        return ""
+    slug = unquote(match[1]).lower()
+    if slug == "dir" or not re.fullmatch(r"[\w-]+", slug):
+        return ""
+    return f"https://www.linkedin.com/in/{quote(slug)}"
+
+
 def _profile(hit: SearchResult, url: str) -> PersonProfile:
+    if lead := hit.raw_by_engine.get("leadocean"):
+        return PersonProfile(**lead)
     title = _EMPHASIS.sub("", hit.title).strip()
     snippet = _EMPHASIS.sub("", hit.snippet).strip()
     title = re.sub(r"(?:^|[-\u2013\u2014|]\s*)LinkedIn$", "", title, flags=re.I)
@@ -85,8 +97,19 @@ async def search_people(
     location: str = "",
     keywords: str = "",
     opts: SearchOptions | None = None,
+    provider: PeopleSearchProvider | None = None,
 ) -> list[PersonProfile]:
-    """Search LinkedIn profile URLs through the configured web search engines."""
+    """Use a structured provider or search indexed LinkedIn profile URLs."""
+    if provider is None and opts and opts.engines == ("leadocean",):
+        from enrichfold.leadocean import LeadOceanClient
+
+        # A structured lead can have no URL. Web fusion would drop it.
+        provider = LeadOceanClient().search_people
+    if provider is not None:
+        return await provider(
+            role=role, company=company, location=location, keywords=keywords, opts=opts
+        )
+
     phrases = (value.replace('"', "").strip() for value in (role, company, location))
     terms = [f'"{phrase}"' for phrase in phrases if phrase]
     if keywords.strip():
@@ -94,15 +117,15 @@ async def search_people(
     if not terms:
         raise ValueError("Provide a role, company, location or keywords")
 
+    if opts and "leadocean" in (opts.engines or ()):
+        fields = dict(role=role, company=company, location=location, keywords=keywords)
+        opts = opts.with_updates(extra={**opts.extra, "leadocean_people": fields})
+
     profiles: dict[str, PersonProfile] = {}
     for hit in await search("site:linkedin.com/in " + " ".join(terms), opts):
-        match = _PROFILE.fullmatch(hit.url.strip())
-        if not match:
+        url = _profile_url(hit.url)
+        if not url:
             continue
-        slug = unquote(match[1]).lower()
-        if slug == "dir" or not re.fullmatch(r"[\w-]+", slug):
-            continue
-        url = f"https://www.linkedin.com/in/{quote(slug)}"
         if url not in profiles:
             profiles[url] = _profile(hit, url)
     return list(profiles.values())
