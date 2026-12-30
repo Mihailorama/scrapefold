@@ -7,6 +7,7 @@ from html import escape
 from pathlib import Path
 
 from enrichfold.search import PerplexityAnswerEngine
+from enrichfold.search.api import _NOT_DEFAULT
 from enrichfold.search.engines.google_search import GOOGLE_ORDER
 from enrichfold.search.places import PROVIDERS
 from scrapefold.engines import get_engine, list_engine_names
@@ -22,6 +23,41 @@ URLS = {
     "Classifieds": "https://www.avito.ru/",
     "Social stats": "https://www.instagram.com/nasa/",
 }
+
+
+# ENRICHFOLD-38. Search engines do not declare free tiers. Use the keyless
+# search fallback unless the visitor explicitly allows paid calls.
+PAID_SEARCH = {
+    "static_general": "exa",
+    "geofenced": "serpapi_yandex",
+    "reddit": "reddit",
+    "telegram": "google",
+    "amazon_product": "google",
+    "classifieds": "serpapi_yandex",
+}
+
+
+def shortlist(route: str, budget: str, ladders: dict, fetch: dict) -> dict:
+    eligible = [
+        name
+        for step in ladders[route]
+        for name in step
+        if budget == "paid"
+        or (budget == "tier" and fetch[name]["free_tier"])
+        or (budget == "keyless" and not fetch[name]["requires_api_key"])
+    ]
+    # Keep ladder order and reserve a place for a different access option
+    # when the first two engines both require keys or both run without one.
+    selected = eligible[:3]
+    if len(selected) == 3 and len({fetch[n]["requires_api_key"] for n in selected}) == 1:
+        for name in eligible[3:]:
+            if fetch[name]["requires_api_key"] != fetch[selected[0]]["requires_api_key"]:
+                selected[-1] = name
+                break
+    return {
+        "search": PAID_SEARCH[route] if budget == "paid" else "duckduckgo",
+        "fetch": selected,
+    }
 
 
 def key_names(engine: type) -> list[str]:
@@ -75,14 +111,21 @@ def catalog() -> dict:
     for name in list_search_engine_names():
         provider = get_search_engine(name)
         search[name] = {"requires_api_key": provider.REQUIRES_API_KEY, "env": key_names(provider)}
+    ladders = {name: [list(step_engines(s)) for s in steps] for name, steps in LADDERS.items()}
     return {
         "fetch": fetch,
         "search": search,
         "examples": {task: {"url": url, "route": classify_url(url)} for task, url in URLS.items()},
-        "ladders": {
-            name: [list(step_engines(s)) for s in steps] for name, steps in LADDERS.items()
+        "ladders": ladders,
+        "picks": {
+            route: {
+                budget: shortlist(route, budget, ladders, fetch)
+                for budget in ("keyless", "tier", "paid")
+            }
+            for route in PAID_SEARCH
         },
         "google": list(GOOGLE_ORDER),
+        "named_only": sorted(_NOT_DEFAULT),
         "monitor": get_engine("firecrawl").NAME,
         "answer": {
             "name": PerplexityAnswerEngine.NAME,
@@ -102,44 +145,57 @@ def render(page: str, data: dict) -> str:
     fetch, search = data["fetch"], data["search"]
     description = (
         f"Pick the right tool for each job from {len(fetch)} fetch engines and {len(search)} search APIs "
-        "in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. "
-        "Firecrawl, Exa, Tavily and more, compared."
+        "in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. "
+        "Compare search sources, prices and free allowances."
     )
+    comparison = json.loads((TOOLS / "search.json").read_text())
+    products = comparison["otherNames"]
+    engines = {k: v["name"] for group in comparison["groups"].values() for k, v in group.items()}
+
+    def label(name: str, names: dict) -> str:
+        return f"{names[name]} (`{name}`)"
+
     markdown = ", ".join(
-        n
+        label(n, products)
         for n, info in fetch.items()
         if not info["requires_api_key"] and "output_native_markdown" in info["capabilities"]
     )
-    crawlers = ", ".join(n for n, info in fetch.items() if "crawl_native" in info["capabilities"])
-    keyless = ", ".join(n for n, info in search.items() if not info["requires_api_key"])
+    crawlers = ", ".join(
+        label(n, products) for n, info in fetch.items() if "crawl_native" in info["capabilities"]
+    )
+    keyless = ", ".join(
+        label(n, engines) for n, info in search.items() if not info["requires_api_key"]
+    )
     reddit = data["examples"]["Reddit"]
     first = data["ladders"][reddit["route"]][0]
     mcp = data["mcp"]
     faq = [
         (
             "Firecrawl alternatives",
-            "What are the best Firecrawl alternatives?",
+            "Which engines return Markdown without a key?",
             f"For native Markdown without an API key, try {markdown}. For a native crawl endpoint, the registry lists {crawlers}.",
         ),
         (
-            "Exa vs Tavily, and when you need neither",
-            "Exa vs Tavily: which one?",
-            f"Exa handles both URL fetches and search with {search['exa']['env'][0]}. Tavily is a search engine here and uses {search['tavily']['env'][0]}. For keyless search, try {keyless}.",
+            "Web search without a key",
+            "What runs without API keys?",
+            f"Run `scrapefold search` with a query to use {keyless}. For the shared public quota at {engines['keenable']}, add `--engines keenable`.",
         ),
         (
-            "Best SERP API for agents",
-            "Which SERP API is best for AI agents?",
-            f"For Google results with fallback, choose google. It tries configured providers in this order: {', '.join(data['google'])}.",
+            "Google, Yandex and Bing",
+            "Which provider returns the results?",
+            f"Google tries configured providers in order, starting with {label(data['google'][0], engines)}. "
+            f"{label('outscraper', engines)} runs separately. Choose {label('serpapi_yandex', engines)} "
+            f"or {label('serpapi_bing', engines)} for other indexes.",
         ),
         (
             "Web search MCP",
-            "Is there a web search MCP server that combines several engines?",
-            f"Yes. Install {mcp['extra']} and start {mcp['command']}. Pass exa,tavily as the {mcp['parameter']} parameter of the {mcp['tool']} tool to combine both.",
+            "How do I combine search engines?",
+            f"Install {mcp['extra']} and start {mcp['command']}. Leave {mcp['parameter']} unset for the default {mcp['tool']} or pass a comma-separated list. For DuckDuckGo and Google, use `duckduckgo,google`.",
         ),
         (
             "Reddit",
             "How do I scrape Reddit?",
-            f"Run scrapefold scrape {reddit['url']} to fetch a subreddit. The first step races available engines from this group: {', '.join(first)}.",
+            f"Run `scrapefold scrape {reddit['url']}` to fetch a subreddit. The first step races available engines from this group: {', '.join(label(n, products) for n in first)}.",
         ),
     ]
     title = page.split("<title>")[1].split("</title>")[0]
@@ -150,12 +206,20 @@ def render(page: str, data: dict) -> str:
         "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
-            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a.replace("`", "")},
+            }
             for _, q, a in faq
         ],
     }
+
+    def format_answer(answer: str) -> str:
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", escape(answer))
+
     answers = "\n".join(
-        f"<h2>{escape(h)}</h2>\n<h3>{escape(q)}</h3>\n<p>{escape(a)}</p>" for h, q, a in faq
+        f"<h2>{escape(h)}</h2>\n<h3>{escape(q)}</h3>\n<p>{format_answer(a)}</p>" for h, q, a in faq
     )
     answers += f'\n<script type="application/ld+json">{json.dumps(schema, indent=2)}</script>'
     for marker, content in (("meta", meta), ("faq", answers)):

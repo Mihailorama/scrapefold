@@ -36,6 +36,7 @@ def _build_params(query: str, opts: SearchOptions) -> dict[str, Any]:
 class ScrapingdogSearchEngine(SearchEngine):
     NAME = "scrapingdog"
     REQUIRES_API_KEY = True
+    ESTIMATED_COST_USD = 0.001
 
     def __init__(self, api_key: str | None = None) -> None:
         super().__init__(api_key or os.getenv("SCRAPINGDOG_API_KEY"))

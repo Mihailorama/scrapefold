@@ -8,7 +8,7 @@ Provider-neutral, provenance-first entity enrichment for people and companies.
 
 `enrichfold` has an offline-first enrichment core and web search. It ships inside the `scrapefold` package. Applications supply credentials. Search engines include Exa, Parallel,
 You.com, Tavily, Linkup, Seltz, SproutsData, TinyFish, Nimble, Browserbase, Serper, Keenable,
-Jina, SerpAPI (Google, Yandex), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
+Jina, SerpApi (Google, Yandex, Bing), Scrapingdog, Outscraper, Twingly News, DuckDuckGo, and Treg.
 Answer engines (Perplexity, Gemini grounding, OpenAI web search, OpenRouter
 `:online`, Grok web search) return an answer with its citations. Optional Keenable, Treg catalog, and Scrapefold page adapters are also available.
 Every accepted attribute retains its source
@@ -497,25 +497,30 @@ and `doctor` says why. Environment variables win over the file. Standard names:
 with `BRIGHTDATA_SERP_ZONE` (the SERP zone name), and the rest listed by
 `enrichfold list-engines`.
 
-### Google results: the cheapest ready provider
+### Google results with fallback
 
-`--engines google` asks the cheapest Google SERP provider that has a key, and
-falls back down the list on an error. The default fused search does the same,
-so a query is paid once. `enrichfold doctor` prints the order:
+`--engines google` tries configured providers in order of entry price until
+one answers. Run `enrichfold doctor` to see the order. The default search
+uses this same fallback and runs Outscraper separately if configured.
 
-| Engine | Price per 1K Google searches (2026-12-13) | Keys |
-|---|---|---|
-| `serper` | $1.00 down to $0.30 | `SERPER_API_KEY` |
-| `scrapingdog` | about $1 down to $0.26 | `SCRAPINGDOG_API_KEY` |
-| `dataforseo` (live) | $2.00 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
-| `brightdata` | $1.50 | `BRIGHTDATA_API_KEY`, `BRIGHTDATA_SERP_ZONE` |
-| `searchapi` | $1-4 | `SEARCHAPI_API_KEY` |
-| `serpapi_google` | $9-25 | `SERPAPI_API_KEY` |
+Prices checked on 2026-12-29 for 1,000 searches of up to 10 results.
+See the [comparison and sources](https://scrapefold.com/tools/#comparison)
+for plan conditions and free allowances.
 
-`dataforseo_standard` uses DataForSEO's standard queue ($0.60 per 1K) and waits
-for the task, which takes minutes: name it explicitly for batch jobs. It is
-never part of the default search, and neither are `serpapi_yandex` and
-`serpapi_bing`. Name them to search Yandex or Bing with `SERPAPI_API_KEY`.
+| Engine | Entry | Lowest public rate | Keys |
+|---|---|---|---|
+| `serper` | $1.00 | $0.30 | `SERPER_API_KEY` |
+| `scrapingdog` (Light) | $1.00 | $0.136 | `SCRAPINGDOG_API_KEY` |
+| `brightdata` | $1.50 | $1.30 for extra requests on Scale | `BRIGHTDATA_API_KEY`, `BRIGHTDATA_SERP_ZONE` |
+| `dataforseo` (live) | $4.00 | $4.00 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+| `searchapi` | $4.00 | $1.00 | `SEARCHAPI_API_KEY` |
+| `serpapi_google` | $25.00 | $2.75 reserved on top of $3,750/month | `SERPAPI_API_KEY` |
+
+`dataforseo_standard` uses the standard queue at $1.20 per 1,000 searches
+and can take minutes. Both DataForSEO rates include the default check for
+poisoned results on the first page. Deeper queries cost extra.
+Name the queue explicitly for batch jobs. Use `serpapi_yandex` or
+`serpapi_bing` with `SERPAPI_API_KEY` to search Yandex or Bing explicitly.
 
 `octen` ($1 per 1K, `OCTEN_API_KEY`) joins the default search when its key is set.
 `perplexity` and `firecrawl` run only when named, because hosts often hold those keys

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Compare and select every search engine in [Tools](docs/tools/index.html#comparison) with prices and free allowances. Update Google fallback order and cost estimates (ENRICHFOLD-39).
 - Search with Octen, the Perplexity Search API and Firecrawl Search. Octen joins the default search when `OCTEN_API_KEY` is set. `perplexity` and `firecrawl` run only when named, so existing keys add no paid calls (SCRAPEFOLD-104).
 - Reuse HTTP connections for same-origin pages in `scrape_many` and `crawl_site` with `requests` and `impersonate` (SCRAPEFOLD-8).
 - Add [`fetch_file()`](README.md#download-a-file) for size-limited public downloads with file bytes, content type, final URL and a sanitized filename (SCRAPEFOLD-25).

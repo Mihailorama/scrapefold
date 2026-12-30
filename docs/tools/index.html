@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Best Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
+<title>Web Scraping Tools and Search APIs, by Task | Scrapefold</title>
 <!-- generated meta -->
-<meta name="description" content="Pick the right tool for each job from 56 fetch engines and 31 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
-<meta property="og:title" content="Best Web Scraping Tools and Search APIs, by Task | Scrapefold">
-<meta property="og:description" content="Pick the right tool for each job from 56 fetch engines and 31 search APIs in Scrapefold: protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Firecrawl, Exa, Tavily and more, compared.">
+<meta name="description" content="Pick the right tool for each job from 56 fetch engines and 31 search APIs in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Compare search sources, prices and free allowances.">
+<meta property="og:title" content="Web Scraping Tools and Search APIs, by Task | Scrapefold">
+<meta property="og:description" content="Pick the right tool for each job from 56 fetch engines and 31 search APIs in Scrapefold for protected sites, web search, Reddit, LinkedIn, maps and Russian sites. Compare search sources, prices and free allowances.">
 <!-- end meta -->
 <link rel="canonical" href="https://scrapefold.com/tools/"> <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity (canonical loads nothing) -->
 <link rel="icon" href="../assets/favicon.svg">
@@ -35,8 +35,19 @@ button[aria-pressed=true] { background:var(--accent); color:var(--bg); font-weig
 .picker { display:grid; grid-template-columns:212px minmax(0,1fr); gap:20px }
 #tasks { display:flex; flex-direction:column; gap:5px }
 #tasks button { text-align:left; font-size:15px }
-#result { background:var(--card); padding:22px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere }
-#result h3 { margin:0; font-size:22px }
+#shortlist,#result { background:var(--card); padding:22px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere }
+#shortlist h3,#result h3 { margin:0; font-size:22px }
+#conditions { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:16px; padding-bottom:20px; margin-bottom:18px; border-bottom:1px solid var(--line) }
+#conditions label { color:var(--muted); font-size:14px; min-width:0 }
+#conditions select { display:block; margin-top:5px; background:var(--bg); width:100%; min-height:44px; font-size:16px; color:var(--text) }
+#conditions select:disabled { cursor:default; color:var(--muted); opacity:1 }
+#agent { color:var(--bg); background:var(--accent); font-weight:700; font-size:15px; min-height:44px }
+#agent:hover { background:var(--text) }
+#tools li { padding-block:6px }
+#tools strong { display:inline-block; width:68px; font-size:14px }
+#tools .engine { min-width:208px }
+#tools li > span:last-child { color:var(--muted); font-size:15px }
+#guide,#shortlist .note { font-size:14px; margin-bottom:0; max-width:none }
 .row { justify-content:space-between; gap:8px }
 code,pre,td:first-child,td:last-child { font-family:"SF Mono",Menlo,Consolas,monospace; font-size:14px }
 pre { background:var(--bg); border-radius:8px; padding:14px; white-space:pre-wrap; color:var(--ok); margin:12px 0 }
@@ -45,7 +56,10 @@ pre { background:var(--bg); border-radius:8px; padding:14px; white-space:pre-wra
 ol { padding-left:25px; margin:10px 0 16px }
 li { padding:3px 0 3px 5px }
 li::marker { color:var(--muted); font-weight:bold }
-li code { display:inline-block; margin-right:12px; overflow-wrap:anywhere }
+.engine { display:inline-block; margin-right:12px; overflow-wrap:anywhere }
+.engine code,#choices code,#fallback code,.scroll code { color:var(--muted); font-size:13px }
+.scroll td:first-child { font:inherit }
+.scroll code { display:block }
 .free { color:var(--ok) }
 .key { color:var(--accent) }
 #why { border-top:1px solid var(--line); padding-top:14px; margin-bottom:0 }
@@ -63,12 +77,73 @@ th[aria-sort=descending] button::after { content:" ↓" }
 td { padding:11px 13px; border-top:1px solid var(--line); color:var(--muted) }
 td:first-child { color:var(--text) }
 tr:hover { background:var(--card) }
+#result.searching .output { position:sticky; top:0; z-index:1; padding-block:8px; background:var(--card) }
+#access { margin:0; font-size:14px }
+#web a { scroll-margin-top:260px }
+#command span { display:inline-block }
+#choices { padding:0; border:0; margin:0; min-width:0 }
+#choices legend { font-weight:700; padding:0 }
+#choices h4 { margin:12px 0 3px; border-top:1px solid var(--line); padding-top:10px }
+#choices .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,222px),1fr)); gap:0 12px }
+#choices label { display:flex; align-items:center; gap:7px; padding:6px 0; cursor:pointer; font-size:14px }
+#choices code { display:block }
+#choices small { color:var(--accent) }
+#choices input { flex:none; width:17px; height:17px; margin:0; accent-color:var(--accent); scroll-margin-top:270px }
+#choices label:has(:checked) { color:var(--ok) }
+#prices { table-layout:fixed; line-height:1.35; overflow-wrap:anywhere }
+#prices th,#prices td { padding:7px; vertical-align:top; white-space:normal; font-family:inherit; font-size:inherit }
+#prices thead th { vertical-align:middle; z-index:1 }
+#prices button { padding:6px 0; text-align:right; color:var(--accent) }
+#prices th:not([aria-sort]) button::after { content:" ↕" }
+#prices tbody th { position:static; background:none; border-top:1px solid var(--line) }
+#prices th[scope=rowgroup] { background:var(--card); padding-block:4px; color:var(--accent) }
+#prices code,#prices small { display:block; font-size:12px; color:var(--muted); font-weight:400 }
+#prices a { scroll-margin-block:65px }
+#prices a + a { padding-inline:3px; font-size:12px; vertical-align:super; line-height:0 }
+#prices .price { text-align:right; font-variant-numeric:tabular-nums; color:var(--text) }
+@media(min-width:1100px) {
+  #compare { margin-inline:max(-140px,calc(548px - 50vw)) }
+}
+@media(min-width:900px) {
+  #prices thead th:first-child { width:20% }
+  #prices thead th:nth-child(2) { width:10.5% }
+  #prices thead th:nth-child(3) { width:7.5% }
+  #prices thead th:nth-child(4) { width:10.5% }
+  #prices thead th:nth-child(5) { width:12% }
+  #prices thead th:nth-child(6) { width:9.5% }
+}
+@media(min-width:900px) and (max-width:1100px) {
+  #prices { font-size:13px }
+  #prices th,#prices td { padding-inline:4px }
+}
+@media(max-width:899px) {
+  #prices,#prices thead,#prices tbody,#prices tr { display:block }
+  #prices thead { position:sticky; top:0; z-index:1; text-align:right; background:var(--card) }
+  #prices thead th { display:none }
+  #prices thead th:has(button) { display:block; padding-block:0 }
+  #prices button { min-height:44px }
+  #prices button::before { content:"Sort by " }
+  #prices th[scope=rowgroup] { display:block }
+  #prices tr.engine-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px 12px; padding:14px 0; border-top:1px solid var(--line) }
+  #prices tr.engine-row > * { padding:0; border:0 }
+  #prices th[scope=row] { grid-column:1 / 3; font-size:16px }
+  #prices td:nth-child(2) { grid-row:2; grid-column:1 / -1; margin-top:-6px }
+  #prices td:nth-child(3) { grid-row:1; grid-column:3; font-weight:bold }
+  #prices td:nth-child(4) { grid-column:3; grid-row:3 }
+  #prices td:nth-child(7),#prices td:nth-child(8) { grid-column:1 / -1 }
+  #prices td[data-label]::before { content:attr(data-label); display:block; color:var(--text); font-weight:600; font-size:13px }
+  #prices td:nth-child(n+7)::before { display:inline-block; width:78px }
+}
 #faq { max-width:76ch; overflow-wrap:anywhere }
 @media(max-width:720px) {
+  #choices label { min-height:44px }
+  #conditions { grid-template-columns:1fr; gap:10px }
+  #tools .engine { min-width:0; max-width:100%; margin-right:0 }
+  #tools span { display:block }
   .picker { grid-template-columns:100% }
   #tasks { display:grid; grid-template-columns:1fr 1fr }
   #tasks button { padding:9px; font-size:14px }
-  #result { padding:15px }
+  #shortlist,#result { padding:15px }
   nav { gap:10px; padding-block:12px }
   h1 { margin-top:28px }
 }
@@ -77,16 +152,63 @@ tr:hover { background:var(--card) }
 <body>
 <nav aria-label="Main">
   <a href="/"><img src="../assets/favicon.svg" width="22" height="22" alt="">Scrapefold</a>
-  <a href="#fetch">Fetch</a><a href="#search">Search</a><a href="#faq">FAQ</a>
+  <a href="#fetch">Fetch</a><a href="#search">Search</a><a href="#comparison">Prices</a><a href="#faq">FAQ</a>
 </nav>
 <main>
 <h1>Which web scraping tool or search API for which task</h1>
 <h2>Pick by task</h2>
+<section id="shortlist" aria-labelledby="pick-title" hidden>
+  <div id="conditions">
+    <label>Source
+      <select id="source">
+        <option value="web">Web</option>
+        <option value="reddit">Social networks · Reddit</option>
+        <option value="telegram">Influencers · Telegram</option>
+        <option value="amazon">Marketplaces · Amazon</option>
+        <option value="avito">Classifieds · Avito</option>
+      </select>
+    </label>
+    <label>Geography
+      <select id="geo">
+        <option value="global">Any region</option>
+        <option value="ru">Russian sites</option>
+      </select>
+    </label>
+    <label>Budget
+      <select id="budget">
+        <option value="keyless">Free without a key</option>
+        <option value="tier">Free tier</option>
+        <option value="paid">Paid tools allowed</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <h3 id="pick-title">Try these in order</h3>
+    <button id="agent" aria-live="polite">Copy for your agent</button>
+  </div>
+  <div class="legend"><span class="free">○ No key</span> &nbsp; <span class="key">◆ Key required</span></div>
+  <div id="brief" aria-live="polite">
+    <ol id="tools"></ol>
+    <p id="guide"></p>
+    <pre id="commands"></pre>
+  </div>
+  <p class="note">Share this pick by copying the page URL. Geography applies to web searches. Platform picks use the selected site.</p>
+</section>
+<h2>Full routes and commands</h2>
 <div class="picker">
   <div id="tasks" role="group" aria-label="Task"></div>
   <section id="result" aria-live="polite">
-    <div class="row"><h3 id="task">Loading engines…</h3><button id="copy" hidden>Copy command</button></div>
-    <pre id="command"></pre>
+    <div class="output">
+      <div class="row"><h3 id="task">Loading engines…</h3><button id="copy" hidden>Copy command</button></div>
+      <pre id="command"></pre>
+      <div id="access" class="note" hidden></div>
+    </div>
+    <div id="web" hidden>
+      <p>By default, Scrapefold runs DuckDuckGo and configured engines in parallel and merges their rankings, skipping engines marked “only when named”. Google counts as one engine with fallback.</p>
+      <p id="fallback"></p>
+      <p><a href="#comparison">Compare prices and results</a></p>
+      <fieldset id="choices"><legend>Choose a search engine</legend></fieldset>
+    </div>
     <div class="row"><strong id="route"></strong><select id="vendor" aria-label="Detected protection" hidden></select></div>
     <div class="legend"><span class="free">○ No key</span> &nbsp; <span id="tier" class="free">✓ Free tier</span> &nbsp; <span class="key">◆ Key required</span></div>
     <ol id="steps"></ol>
@@ -98,63 +220,77 @@ tr:hover { background:var(--card) }
 <p class="note">Install <code>scrapefold</code> for the CLI commands. The existing <code>enrichfold search</code> and <code>enrichfold ask</code> commands still work.</p>
 <section id="catalog">
   <div class="row"><label for="filter">Filter both tables</label><input id="filter" type="search" placeholder="Engine, capability or variable"></div>
-  <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials.</p>
+  <p class="note">Click a column to sort. Key requirements are engine defaults. A free tier can still require a key. A dash means no value is listed. Google uses the selected provider’s credentials. Keenable also accepts keyless searches when named.</p>
   <h2 id="fetch">All fetch engines</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="fetch"><table aria-labelledby="fetch"></table></div>
   <h2 id="search">All search engines</h2>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="search"><table aria-labelledby="search"></table></div>
 </section>
+<section id="compare" aria-labelledby="comparison">
+  <h2 id="comparison">Compare search engines</h2>
+  <p class="note">Prices in USD per 1,000 searches, checked <time id="checked"></time>. The command requests ten results. Entry uses pay as you go or the first paid plan. The lowest rate can require a commitment. <span id="rounding"></span> Jina rates are minimums. Reddit assumes ten threads per Monid search.</p>
+  <p class="note">Page text describes the search response. The CLI shows the snippet field. Python also exposes raw results in <code>raw_by_engine</code>.</p>
+  <p class="note">Select Entry to sort all engines, reverse the order or restore groups. Engine names link to sources. An asterisk marks engines that run only when named.</p>
+  <table id="prices" aria-labelledby="comparison">
+    <thead><tr>
+      <th scope="col">Engine</th><th scope="col">Results</th>
+      <th scope="col" class="price"><button id="sort-price">Entry</button></th>
+      <th scope="col" class="price">Lowest</th><th scope="col">Free allowance</th>
+      <th scope="col">Page text</th><th scope="col">Strength</th><th scope="col">Limitation</th>
+    </tr></thead>
+  </table>
+</section>
 <section id="faq" aria-label="Frequently asked questions">
 <!-- generated faq -->
 <h2>Firecrawl alternatives</h2>
-<h3>What are the best Firecrawl alternatives?</h3>
-<p>For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl.</p>
-<h2>Exa vs Tavily, and when you need neither</h2>
-<h3>Exa vs Tavily: which one?</h3>
-<p>Exa handles both URL fetches and search with EXA_API_KEY. Tavily is a search engine here and uses TAVILY_API_KEY. For keyless search, try duckduckgo.</p>
-<h2>Best SERP API for agents</h2>
-<h3>Which SERP API is best for AI agents?</h3>
-<p>For Google results with fallback, choose google. It tries configured providers in this order: serper, scrapingdog, dataforseo, brightdata, searchapi, serpapi_google.</p>
+<h3>Which engines return Markdown without a key?</h3>
+<p>For native Markdown without an API key, try Crawl4AI (<code>crawl4ai</code>), Jina Reader (<code>jina</code>), Keenable (<code>keenable</code>). For a native crawl endpoint, the registry lists Firecrawl (<code>firecrawl</code>).</p>
+<h2>Web search without a key</h2>
+<h3>What runs without API keys?</h3>
+<p>Run <code>scrapefold search</code> with a query to use DuckDuckGo (<code>duckduckgo</code>). For the shared public quota at Keenable, add <code>--engines keenable</code>.</p>
+<h2>Google, Yandex and Bing</h2>
+<h3>Which provider returns the results?</h3>
+<p>Google tries configured providers in order, starting with Google via Serper (<code>serper</code>). Google via Outscraper (<code>outscraper</code>) runs separately. Choose Yandex via SerpApi (<code>serpapi_yandex</code>) or Bing via SerpApi (<code>serpapi_bing</code>) for other indexes.</p>
 <h2>Web search MCP</h2>
-<h3>Is there a web search MCP server that combines several engines?</h3>
-<p>Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both.</p>
+<h3>How do I combine search engines?</h3>
+<p>Install scrapefold[mcp] and start scrapefold mcp. Leave engines unset for the default search or pass a comma-separated list. For DuckDuckGo and Google, use <code>duckduckgo,google</code>.</p>
 <h2>Reddit</h2>
 <h3>How do I scrape Reddit?</h3>
-<p>Run scrapefold scrape https://www.reddit.com/r/python/ to fetch a subreddit. The first step races available engines from this group: lurkapi, scrapecreators, socialcrawl, apify_actor, requests, impersonate.</p>
+<p>Run <code>scrapefold scrape https://www.reddit.com/r/python/</code> to fetch a subreddit. The first step races available engines from this group: LurkAPI (<code>lurkapi</code>), Scrape Creators (<code>scrapecreators</code>), SocialCrawl (<code>socialcrawl</code>), Apify Actor (<code>apify_actor</code>), HTTPX (<code>requests</code>), Browser impersonation (<code>impersonate</code>).</p>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "What are the best Firecrawl alternatives?",
+      "name": "Which engines return Markdown without a key?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For native Markdown without an API key, try crawl4ai, jina, keenable. For a native crawl endpoint, the registry lists firecrawl."
+        "text": "For native Markdown without an API key, try Crawl4AI (crawl4ai), Jina Reader (jina), Keenable (keenable). For a native crawl endpoint, the registry lists Firecrawl (firecrawl)."
       }
     },
     {
       "@type": "Question",
-      "name": "Exa vs Tavily: which one?",
+      "name": "What runs without API keys?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Exa handles both URL fetches and search with EXA_API_KEY. Tavily is a search engine here and uses TAVILY_API_KEY. For keyless search, try duckduckgo."
+        "text": "Run scrapefold search with a query to use DuckDuckGo (duckduckgo). For the shared public quota at Keenable, add --engines keenable."
       }
     },
     {
       "@type": "Question",
-      "name": "Which SERP API is best for AI agents?",
+      "name": "Which provider returns the results?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "For Google results with fallback, choose google. It tries configured providers in this order: serper, scrapingdog, dataforseo, brightdata, searchapi, serpapi_google."
+        "text": "Google tries configured providers in order, starting with Google via Serper (serper). Google via Outscraper (outscraper) runs separately. Choose Yandex via SerpApi (serpapi_yandex) or Bing via SerpApi (serpapi_bing) for other indexes."
       }
     },
     {
       "@type": "Question",
-      "name": "Is there a web search MCP server that combines several engines?",
+      "name": "How do I combine search engines?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Install scrapefold[mcp] and start scrapefold mcp. Pass exa,tavily as the engines parameter of the search tool to combine both."
+        "text": "Install scrapefold[mcp] and start scrapefold mcp. Leave engines unset for the default search or pass a comma-separated list. For DuckDuckGo and Google, use duckduckgo,google."
       }
     },
     {
@@ -162,7 +298,7 @@ tr:hover { background:var(--card) }
       "name": "How do I scrape Reddit?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Run scrapefold scrape https://www.reddit.com/r/python/ to fetch a subreddit. The first step races available engines from this group: lurkapi, scrapecreators, socialcrawl, apify_actor, requests, impersonate."
+        "text": "Run scrapefold scrape https://www.reddit.com/r/python/ to fetch a subreddit. The first step races available engines from this group: LurkAPI (lurkapi), Scrape Creators (scrapecreators), SocialCrawl (socialcrawl), Apify Actor (apify_actor), HTTPX (requests), Browser impersonation (impersonate)."
       }
     }
   ]
@@ -183,12 +319,114 @@ if (location.hostname === 'scrapefold.com') {
   analytics.dataset.ga4 = 'G-4ZY26YBTS8';
   document.head.append(analytics);
 }
+const redditAccess = 'Reddit search uses REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET. If set, MONID_API_KEY takes priority and can spend credit.';
+function element(parent, tag, text = '') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function product(parent, title, id) {
+  parent.append(title + ' ');
+  element(parent, 'code', id);
+}
+function engineTag(name, keyed, info) {
+  const tag = document.createElement('span');
+  tag.className = 'engine ' + (keyed ? 'key' : 'free');
+  product(tag, (keyed ? '◆ ' : '○ ') + info.name, name);
+  tag.title = info.env.join(', ');
+  return tag;
+}
+function fetchReason(info) {
+  const has = flag => info.capabilities.includes(flag);
+  if (has('site_classified')) return info.requires_api_key
+    ? 'Site-specific access with ' + info.env.join(' and ') + '.'
+    : 'Site-specific reader without a key.';
+  if (has('output_native_markdown')) return 'Returns native Markdown and supports JavaScript.';
+  if (has('screenshot')) return 'Can render JavaScript and capture screenshots.';
+  if (has('js_rendering')) return has('stealth') ? 'Combines JavaScript rendering with stealth.' : 'Runs JavaScript for dynamic pages.';
+  return has('stealth') ? 'Adds stealth without running JavaScript.' : 'Reads plain HTML without a browser.';
+}
+function shortlist(data) {
+  const source = $('source'), geo = $('geo'), budget = $('budget');
+  const controls = [source, geo, budget];
+  const params = new URLSearchParams(location.search);
+  for (const control of controls) {
+    const value = params.get(control.id);
+    if ([...control.options].some(option => option.value === value)) control.value = value;
+  }
+  const sources = {
+    web: ['static_general', '', 'page'],
+    ru: ['geofenced', 'ru', 'Russian page'],
+    reddit: ['reddit', 'reddit.com', 'Reddit thread'],
+    telegram: ['telegram', 't.me', 'public Telegram channel'],
+    amazon: ['amazon_product', 'amazon.com', 'Amazon product'],
+    avito: ['classifieds', 'avito.ru', 'Avito listing']
+  };
+  const searchReasons = {
+    duckduckgo: 'Searches the web without a key.',
+    reddit: 'Finds posts in a subreddit and includes comments.',
+    serpapi_yandex: 'Searches Yandex for Russian sites.',
+    google: 'Tries configured Google providers in order.',
+    exa: 'One key covers both web search and page fetches.'
+  };
+  function update() {
+    geo.disabled = source.value !== 'web';
+    if (geo.disabled) geo.value = source.value === 'avito' ? 'ru' : 'global';
+    const url = new URL(location.href);
+    for (const control of controls) url.searchParams.set(control.id, control.value);
+    history.replaceState(null, '', url);
+
+    const [route, site, target] = sources[source.value === 'web' && geo.value === 'ru' ? 'ru' : source.value];
+    const pick = data.picks[route][budget.value];
+    $('tools').replaceChildren();
+    function add(stage, name, info, reason) {
+      const row = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = stage;
+      const why = document.createElement('span');
+      why.textContent = reason;
+      row.append(label, ' ', engineTag(name, info.requires_api_key, info), ' ', why);
+      $('tools').append(row);
+    }
+    add('Search', pick.search, data.search[pick.search], searchReasons[pick.search]);
+    for (const name of pick.fetch) add('Fetch', name, data.fetch[name], fetchReason(data.fetch[name]));
+
+    const nativeReddit = pick.search === 'reddit';
+    const scope = site && !nativeReddit ? `site:${site} ` : '';
+    const subreddit = nativeReddit ? ' --subreddit "$SUBREDDIT"' : '';
+    const guide = ['Set QUERY to your search terms.'];
+    if (nativeReddit) guide.push('Set SUBREDDIT to the community name.', redditAccess);
+    if (source.value === 'reddit' && !nativeReddit) guide.push('This finds indexed pages only.');
+    guide.push(`Set URL to the ${target} link you choose. Fetch stops at the first usable response.`);
+    if (geo.value === 'ru') guide.push('For a Russian exit, configure SCRAPEFOLD_RU_PROXY.');
+    if (budget.value === 'tier') guide.push('Remove keyed engines from --engines unless you have confirmed enough free quota.');
+    if (budget.value === 'paid') guide.push('Keyed tools may charge per attempt.');
+    $('guide').textContent = guide.join(' ');
+    $('commands').textContent = `scrapefold search "${scope}$QUERY" --engine ${pick.search}${subreddit} --count 3 --json\n` +
+      `scrapefold fetch "$URL" --engines ${pick.fetch.join(',')} --json`;
+    $('agent').textContent = 'Copy for your agent';
+  }
+  $('conditions').onchange = update;
+  $('agent').onclick = async () => {
+    try {
+      const choice = controls.map(control => control.selectedOptions[0].textContent).join(' · ');
+      await navigator.clipboard.writeText(choice + '\n' + $('brief').innerText);
+      $('agent').textContent = 'Copied';
+    } catch {
+      window.getSelection().selectAllChildren($('brief'));
+      $('agent').textContent = 'Select text to copy';
+    }
+  };
+  update();
+  $('shortlist').hidden = false;
+}
 const notes = {
   "Page to Markdown": "Already have the URL? Start with a keyless HTTP request. The router can try browsers if the page needs JavaScript.",
   "Protected site": "Exa can fetch a URL, but a challenge can call for a different browser or provider. Select the detected protection to see the follow-up route.",
   "Page monitoring": "A scheduled monitor keeps check history and page diffs between visits.",
-  "Web search": "Use Exa alone for a single source. Combine it with Tavily to merge rankings, or use DuckDuckGo without a key.",
-  "Answer with citations": "Use Exa for individual hits. This command returns a written answer with its source links.",
+  "Web search": "To merge selected rankings, pass a comma-separated list of engine identifiers.",
+  "Answer with citations": "Use search for individual hits. This command returns a written answer with its source links.",
   "Reddit": "Search finds candidate discussions. Fetch the thread URL to try Reddit-specific providers alongside direct requests.",
   "LinkedIn": "The public profile reader checks structured data first. Exa is one of the later options. Keenable needs a key on LinkedIn.",
   "Maps and places": "A web result can mention a café anywhere. This query limits places to a radius around coordinates.",
@@ -203,22 +441,25 @@ function catalogTable(kind, engines) {
   const headers = ['Engine', 'Key required'];
   if (kind === 'fetch') headers.push('Free tier', 'Capabilities');
   headers.push('Credential variables');
-  const yes = flag => flag == null ? '—' : flag ? 'Yes' : 'No';
+  const yes = flag => flag == null ? '-' : flag ? 'Yes' : 'No';
   const rows = Object.entries(engines).map(([name, info]) => {
     const row = [name, yes(info.requires_api_key)];
-    if (kind === 'fetch') row.push(yes(info.free_tier), info.capabilities.map(c => labels[c]).join(', ') || '—');
-    return [...row, info.env.join(', ') || '—'];
+    if (kind === 'fetch') row.push(yes(info.free_tier), info.capabilities.map(c => labels[c]).join(', ') || '-');
+    return [...row, info.env.join(', ') || '-'];
   });
   const head = table.createTHead().insertRow(), body = table.createTBody();
   let column = 0, direction = 1;
   function draw() {
     const query = $('filter').value.trim().toLowerCase();
     body.replaceChildren();
-    rows.sort((a,b) => direction * a[column].localeCompare(b[column]));
+    const value = row => column === 0 ? engines[row[0]].name : row[column];
+    rows.sort((a,b) => direction * value(a).localeCompare(value(b)));
     for (const row of rows) {
-      if (!row.join(' ').toLowerCase().includes(query)) continue;
+      const title = engines[row[0]].name;
+      if (![title, ...row].join(' ').toLowerCase().includes(query)) continue;
       const tr = body.insertRow();
-      row.forEach(value => tr.insertCell().textContent = value);
+      product(tr.insertCell(), title, row[0]);
+      row.slice(1).forEach(value => tr.insertCell().textContent = value);
     }
     if (!body.rows.length) {
       const cell = body.insertRow().insertCell();
@@ -242,6 +483,100 @@ function catalogTable(kind, engines) {
   $('filter').addEventListener('input', draw);
   draw();
 }
+function searchChoices(data, comparison) {
+  function choice(parent, name, named) {
+    const label = element(parent, 'label');
+    const radio = element(label, 'input');
+    radio.type = 'radio';
+    radio.name = 'engine';
+    radio.value = name;
+    radio.checked = !name;
+    if (!name) return label.append('Default search');
+    const text = element(label, 'span');
+    product(text, data.search[name].name, name);
+    if (named) element(text, 'small', 'Only when named');
+  }
+  $('checked').textContent = comparison.checked;
+  const light = comparison.groups.Google.scrapingdog.lowest;
+  $('rounding').textContent = `The Scrapingdog rate of $${light} rounds to $${light.toFixed(2)}.`;
+  const fallback = $('fallback');
+  fallback.append('Google tries configured providers until one answers. ');
+  data.google.forEach((name, i) => {
+    if (i) fallback.append(' → ');
+    product(fallback, data.search[name].name, name);
+  });
+  fallback.append('. Outscraper runs separately.');
+  choice($('choices'), '', false);
+  const rows = [];
+  const table = $('prices');
+  const headers = table.tHead.rows[0].cells;
+  for (const [group, engines] of Object.entries(comparison.groups)) {
+    element($('choices'), 'h4', group);
+    const options = element($('choices'), 'div');
+    options.className = 'options';
+    const sorted = Object.entries(engines).sort(([,a], [,b]) => (a.entry ?? Infinity) - (b.entry ?? Infinity));
+    for (const [name, info] of sorted) {
+      const named = data.named_only.includes(name);
+      choice(options, name, named);
+      const row = document.createElement('tr');
+      row.className = 'engine-row';
+      const title = element(row, 'th');
+      title.scope = 'row';
+      info.sources.forEach((url, i) => {
+        const link = element(title, 'a', i ? '[' + (i + 1) + ']' : info.name);
+        link.href = url;
+        link.setAttribute('aria-label', info.name + ' source ' + (i + 1));
+      });
+      const id = element(title, 'code', name);
+      if (named) element(id, 'span', ' *').setAttribute('aria-label', 'Only when named');
+      function cell(text) {
+        const td = row.insertCell();
+        td.textContent = text;
+        if (td.cellIndex > 1) td.dataset.label = headers[td.cellIndex].textContent;
+        return td;
+      }
+      function price(amount, condition) {
+        const td = cell(amount == null ? 'not published' : '$' + amount.toFixed(2));
+        td.className = 'price';
+        if (condition) element(td, 'small', condition);
+      }
+      cell(info.results);
+      price(info.entry, name === 'google' ? 'minimum' : '');
+      price(info.lowest, info.condition);
+      for (const value of [info.free, info.text, info.strength, info.limit]) cell(value);
+      rows.push({group, row, entry:info.entry});
+    }
+  }
+  let direction = 0;
+  function draw() {
+    for (const body of [...table.tBodies]) body.remove();
+    const ordered = direction ? [...rows].sort((a,b) => {
+      if (a.entry == null) return b.entry == null ? 0 : 1;
+      if (b.entry == null) return -1;
+      return direction * (a.entry - b.entry);
+    }) : rows;
+    let body, previous;
+    for (const {group, row} of ordered) {
+      if (!body || (!direction && group !== previous)) {
+        body = table.createTBody();
+        if (!direction) {
+          const heading = element(body.insertRow(), 'th', group);
+          heading.scope = 'rowgroup';
+          heading.colSpan = headers.length;
+        }
+        previous = group;
+      }
+      body.append(row);
+    }
+  }
+  $('sort-price').onclick = () => {
+    direction = direction === 0 ? 1 : direction === 1 ? -1 : 0;
+    if (direction) headers[2].setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+    else headers[2].removeAttribute('aria-sort');
+    draw();
+  };
+  draw();
+}
 function picker(data) {
   const vendor = $('vendor');
   for (const label of ['Cloudflare','DataDome','Akamai','PerimeterX']) {
@@ -251,19 +586,25 @@ function picker(data) {
     for (const button of $('tasks').children) button.setAttribute('aria-pressed', button.textContent === task);
     $('task').textContent = task;
     $('copy').textContent = 'Copy command';
-    $('why').replaceChildren(Object.assign(document.createElement('strong'), {textContent:'Why not just Exa? '}), notes[task]);
+    $('why').textContent = notes[task];
+    const web = task === 'Web search';
+    $('web').hidden = !web;
+    $('result').classList.toggle('searching', web);
+    $('access').hidden = !web;
+    $('route').hidden = web;
+    $('detail').hidden = web;
+    $('steps').hidden = web;
+    document.querySelector('#result .legend').hidden = web;
     $('tier').hidden = !data.examples[task] && task !== 'Protected site';
     vendor.hidden = task !== 'Protected site';
     $('steps').replaceChildren();
     function step(names, registry) {
       const li = document.createElement('li');
       for (const name of names) {
-        const info = registry[name], tag = document.createElement('code');
+        const info = registry[name];
         const keyed = info.requires_api_key || (task === 'LinkedIn' && name === 'keenable');
-        tag.className = keyed ? 'key' : 'free';
-        tag.textContent = (keyed ? '◆ ' : '○ ') + name;
+        const tag = engineTag(name, keyed, info);
         if (info.free_tier) tag.append(Object.assign(document.createElement('span'), {className:'free', textContent:' ✓'}));
-        tag.title = info.env.join(', ');
         li.append(tag);
       }
       $('steps').append(li);
@@ -278,19 +619,30 @@ function picker(data) {
         'Engines on one line race in parallel. The router stops on a usable result and can skip steps based on access, policy or budget.';
       if (task === "Classifieds") $("command").textContent = "scrapefold classifieds https://www.avito.ru/moskva/kvartiry/prodam --pages 2 --json";
       if (task === 'Reddit') {
-        $('command').textContent += '\nscrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json';
-        $('detail').textContent += ' The separate search uses DuckDuckGo without a key.';
+        $('command').textContent = 'scrapefold search "asyncio" --engine reddit --subreddit Python --count 3 --json\nscrapefold fetch "$URL" --json';
+        $('detail').textContent += ' ' + redditAccess + ' Set URL to a thread link from the results.';
       }
     } else if (task === 'Page monitoring') {
       $('command').textContent = 'scrapefold monitor list --json';
       $('route').textContent = 'Scheduled page checks';
       step([data.monitor], data.fetch);
       $('detail').textContent = 'Set FIRECRAWL_API_KEY. Use monitor create to schedule paid checks, checks to list runs, check to read diffs and delete to stop monitoring.';
-    } else if (task === 'Web search') {
-      $('command').textContent = 'scrapefold search "python async" --engines exa,tavily --json';
-      $('route').textContent = 'Parallel search · merged results';
-      step(['exa','tavily'], data.search);
-      $('detail').textContent = 'For Google results, replace exa,tavily with google. Configured providers run in order until one succeeds: ' + data.google.join(' → ') + '.';
+    } else if (web) {
+      const name = $('choices').querySelector(':checked').value;
+      $('command').textContent = 'scrapefold search "python async" ';
+      const flags = document.createElement('span');
+      flags.textContent = name ? '--engines ' + name + ' --json' : '--json';
+      $('command').append(flags);
+      const access = {
+        '': 'No key needed. Configured engines can spend credit.',
+        duckduckgo: 'No key needed.',
+        google: 'Set credentials for at least one Google fallback provider.',
+        keenable: 'No key needed when named. Set KEENABLE_API_KEY to include it by default.',
+        reddit: redditAccess,
+        brightdata: 'Set BRIGHTDATA_API_KEY and BRIGHTDATA_SERP_ZONE.',
+        dataforseo: 'Set DATAFORSEO_LOGIN or DATAFORSEO_USERNAME, plus DATAFORSEO_PASSWORD.'
+      };
+      $('access').textContent = access[name === 'dataforseo_standard' ? 'dataforseo' : name] || 'Set ' + data.search[name].env.join(' or ') + '.';
     } else {
       const answer = task === 'Answer with citations';
       const provider = answer ? data.answer : data.places;
@@ -298,7 +650,7 @@ function picker(data) {
         ? `scrapefold ask "Who created Python?" --engine ${provider.name} --json`
         : `scrapefold places "cafe" --lat 52.52 --lng 13.405 --radius-m 500 --provider ${provider.name} --max-requests 1 --json`;
       $('route').textContent = 'Single provider · no fallback';
-      step([provider.name], {[provider.name]: {requires_api_key:true, env:provider.env}});
+      step([provider.name], {[provider.name]: {name:provider.title, requires_api_key:true, env:provider.env}});
       $('detail').textContent = (answer ? '' : '500 m around central Berlin, one request maximum. ') + 'Set ' + provider.env.join(' or ') + '.';
     }
   }
@@ -308,6 +660,7 @@ function picker(data) {
     button.onclick = () => show(task);
     $('tasks').append(button);
   }
+  $('choices').onchange = () => show('Web search');
   vendor.onchange = () => show('Protected site');
   $('copy').hidden = !navigator.clipboard;
   $('copy').onclick = async () => {
@@ -318,10 +671,19 @@ function picker(data) {
   };
   show('Page to Markdown');
 }
-fetch('engines.json').then(response => {
+async function load(file) {
+  const response = await fetch(file);
   if (!response.ok) throw new Error(response.statusText);
   return response.json();
-}).then(data => {
+}
+Promise.all([load('engines.json'), load('search.json')]).then(([data, comparison]) => {
+  for (const [id, info] of Object.entries(data.fetch)) info.name = comparison.otherNames[id];
+  for (const provider of [data.answer, data.places]) provider.title = comparison.otherNames[provider.name];
+  for (const group of Object.values(comparison.groups)) {
+    for (const [id, info] of Object.entries(group)) data.search[id].name = info.name;
+  }
+  shortlist(data);
+  searchChoices(data, comparison);
   picker(data);
   catalogTable('fetch', data.fetch);
   catalogTable('search', data.search);
