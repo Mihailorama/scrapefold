@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 28 search engines and cited answers.
+  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 31 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -130,7 +130,7 @@ The default `timeout_s=30` covers DNS, redirects and the transfer. `max_bytes` d
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 56 URL engines, 28 search engines and five answer engines.
+One installation provides 56 URL engines, 31 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -156,8 +156,9 @@ remain available. The CLI and MCP servers read the real environment first, then
 
 Search adapters are enabled when their API key is present: `EXA_API_KEY`,
 `PARALLEL_API_KEY`, `YOU_API_KEY`, `TAVILY_API_KEY`, `LINKUP_API_KEY`,
-`SELTZ_API_KEY`, `TINYFISH_API_KEY`, `NIMBLE_API_KEY`, or
-`BROWSERBASE_API_KEY`. Use
+`SELTZ_API_KEY`, `TINYFISH_API_KEY`, `NIMBLE_API_KEY`, `OCTEN_API_KEY`, or
+`BROWSERBASE_API_KEY`. Perplexity Search and Firecrawl Search run only when named,
+for example `--engines perplexity,firecrawl`. Use
 `SearchOptions(engines=("parallel", "tavily"))` to choose a fixed set.
 URL fetch uses `ScrapeOptions(engines=("nimble",))`, `("tinyfish",)`, or
 `("linkup",)` with the same vendor key. Browserbase Fetch works with
@@ -814,7 +815,7 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-The [tool picker](https://scrapefold.com/tools/) lists all 28 search engines.
+The [tool picker](https://scrapefold.com/tools/) lists all 31 search engines.
 For Google results with fallback, run `scrapefold search "your query" --engines google`.
 The table compares specialist SERP APIs, including several in the registry.
 

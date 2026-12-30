@@ -1,9 +1,10 @@
 """DataForSEO Google organic SERP (ENRICHFOLD-36).
 
 ``dataforseo`` uses the live endpoint (``/v3/serp/google/organic/live/regular``,
-about $2 per 1K, seconds). ``dataforseo_standard`` posts to the standard queue
-(``task_post``, about $0.60 per 1K) and polls ``task_get`` until the task is
-done, which takes minutes: use it for batch jobs, not interactive search.
+$4 per 1K, seconds). ``dataforseo_standard`` posts to the standard queue
+(``task_post``, $1.20 per 1K) and polls ``task_get`` until the task is
+done, which can take minutes. Both prices cover the first 10 results with
+DataForSEO's default poisoned-result resolution enabled (2026-12-29).
 
 Auth is HTTP Basic with ``DATAFORSEO_LOGIN`` (or ``DATAFORSEO_USERNAME``) and
 ``DATAFORSEO_PASSWORD``. ``location_code`` defaults to 2840 (United States) and
@@ -69,6 +70,7 @@ def _hits(data: dict[str, Any], count: int) -> list[SearchHit]:
 class DataForSEOSearchEngine(SearchEngine):
     NAME = "dataforseo"
     REQUIRES_API_KEY = True
+    ESTIMATED_COST_USD = 0.004
 
     def __init__(self, login: str | None = None, password: str | None = None) -> None:
         self.login = login or os.getenv("DATAFORSEO_LOGIN") or os.getenv("DATAFORSEO_USERNAME")
@@ -92,6 +94,7 @@ class DataForSEOSearchEngine(SearchEngine):
 
 class DataForSEOStandardSearchEngine(DataForSEOSearchEngine):
     NAME = "dataforseo_standard"
+    ESTIMATED_COST_USD = 0.0012
     WAIT_S = 900.0
     POLL_S = 15.0
 

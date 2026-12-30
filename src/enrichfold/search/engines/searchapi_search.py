@@ -34,6 +34,7 @@ def build_params(query: str, opts: SearchOptions) -> dict[str, Any]:
 class SearchApiSearchEngine(SearchEngine):
     NAME = "searchapi"
     REQUIRES_API_KEY = True
+    ESTIMATED_COST_USD = 0.004
 
     def __init__(self, api_key: str | None = None) -> None:
         super().__init__(api_key or os.getenv("SEARCHAPI_API_KEY"))

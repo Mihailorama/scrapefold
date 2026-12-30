@@ -1,0 +1,522 @@
+{
+  "checked": "2026-12-30",
+  "groups": {
+    "DuckDuckGo": {
+      "duckduckgo": {
+        "name": "DuckDuckGo",
+        "results": "DuckDuckGo links mostly from Bing",
+        "entry": 0,
+        "lowest": 0.0,
+        "free": "No key or API charge",
+        "text": "Snippets only",
+        "strength": "Works without credentials.",
+        "limit": "Bot check in our test on 2026-12-29.",
+        "sources": [
+          "https://duckduckgo.com/duckduckgo-help-pages/results/sources"
+        ]
+      }
+    },
+    "Google": {
+      "google": {
+        "name": "Google, cheapest configured provider",
+        "results": "Google fallback",
+        "entry": 1,
+        "lowest": 0.136,
+        "free": "Provider allowance",
+        "text": "Snippets only",
+        "strength": "Tries the next configured provider on error.",
+        "limit": "Price depends on which provider answers.",
+        "sources": [
+          "https://serper.dev/",
+          "https://www.scrapingdog.com/pricing"
+        ],
+        "condition": "minimum"
+      },
+      "serper": {
+        "name": "Google via Serper",
+        "results": "Google",
+        "entry": 1,
+        "lowest": 0.3,
+        "free": "2,500 queries",
+        "text": "Snippets only",
+        "strength": "Supports country and language settings.",
+        "limit": "Prepaid credits expire after six months.",
+        "sources": [
+          "https://serper.dev/"
+        ],
+        "condition": "at 12.5M queries"
+      },
+      "scrapingdog": {
+        "name": "Google via Scrapingdog",
+        "results": "Google Light",
+        "entry": 1,
+        "lowest": 0.136,
+        "free": "20 Light searches",
+        "text": "Snippets only",
+        "strength": "Supports country targeting.",
+        "limit": "Advanced results double the five-credit cost.",
+        "sources": [
+          "https://www.scrapingdog.com/pricing",
+          "https://docs.scrapingdog.com/google-search-scraper-api"
+        ],
+        "condition": "at $30,000/mo"
+      },
+      "dataforseo_standard": {
+        "name": "Google via DataForSEO queue",
+        "results": "Google, standard queue",
+        "entry": 1.2,
+        "lowest": 1.2,
+        "free": "$1 trial",
+        "text": "Snippets only",
+        "strength": "Checks for poisoned results by default.",
+        "limit": "Polling can take minutes.",
+        "sources": [
+          "https://dataforseo.com/pricing/serp/google-organic-serp-api",
+          "https://dataforseo.com/pricing"
+        ]
+      },
+      "brightdata": {
+        "name": "Google via Bright Data",
+        "results": "Google",
+        "entry": 1.5,
+        "lowest": 1.3,
+        "free": "5,000 requests/month",
+        "text": "Snippets only",
+        "strength": "Bills successful requests only.",
+        "limit": "Needs a SERP zone and an API key.",
+        "sources": [
+          "https://brightdata.com/pricing/serp"
+        ],
+        "condition": "extra requests on Scale"
+      },
+      "dataforseo": {
+        "name": "Google via DataForSEO live",
+        "results": "Google, live",
+        "entry": 4,
+        "lowest": 4.0,
+        "free": "$1 trial",
+        "text": "Snippets only",
+        "strength": "One live call checks for poisoned results.",
+        "limit": "Each additional page costs extra.",
+        "sources": [
+          "https://dataforseo.com/pricing/serp/google-organic-serp-api",
+          "https://dataforseo.com/pricing"
+        ]
+      },
+      "searchapi": {
+        "name": "Google via SearchApi",
+        "results": "Google",
+        "entry": 4,
+        "lowest": 1.0,
+        "free": "100 searches at signup",
+        "text": "Snippets only",
+        "strength": "Supports country and language settings.",
+        "limit": "Hourly limit of 20% of the plan quota.",
+        "sources": [
+          "https://www.searchapi.io/pricing"
+        ],
+        "condition": "at 5M searches"
+      },
+      "outscraper": {
+        "name": "Google via Outscraper",
+        "results": "Google, separate from fallback",
+        "entry": 5,
+        "lowest": 3.0,
+        "free": "First 10 pages",
+        "text": "Snippets only",
+        "strength": "Supports region and language settings.",
+        "limit": "Requests one page per query.",
+        "sources": [
+          "https://outscraper.com/pricing/"
+        ],
+        "condition": "above 100,000 pages"
+      },
+      "serpapi_google": {
+        "name": "Google via SerpApi",
+        "results": "Google",
+        "entry": 25,
+        "lowest": 2.75,
+        "free": "250/month shared",
+        "text": "Snippets only",
+        "strength": "Cached searches use no quota.",
+        "limit": "Starter allows 200 searches per hour.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/search-api"
+        ],
+        "condition": "reserved + $3,750/mo"
+      }
+    },
+    "Yandex": {
+      "serpapi_yandex": {
+        "name": "Yandex via SerpApi",
+        "results": "Yandex",
+        "entry": 25,
+        "lowest": 2.75,
+        "free": "250/month shared",
+        "text": "Snippets only",
+        "strength": "Requests fresh results from yandex.ru.",
+        "limit": "Bypasses the free cache on every request.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/yandex-search-api"
+        ],
+        "condition": "reserved + $3,750/mo"
+      }
+    },
+    "Bing": {
+      "serpapi_bing": {
+        "name": "Bing via SerpApi",
+        "results": "Bing",
+        "entry": 25,
+        "lowest": 2.75,
+        "free": "250/month shared",
+        "text": "Snippets only",
+        "strength": "Supports a language and country pair.",
+        "limit": "Uses one shared SerpApi quota with Google and Yandex.",
+        "sources": [
+          "https://serpapi.com/pricing",
+          "https://serpapi.com/enterprise",
+          "https://serpapi.com/bing-search-api"
+        ],
+        "condition": "reserved + $3,750/mo"
+      }
+    },
+    "Independent and AI web search": {
+      "jina": {
+        "name": "Jina Reader",
+        "results": "Jina Reader",
+        "entry": 0.5,
+        "lowest": 0.45,
+        "free": "10M tokens for noncommercial use",
+        "text": "Full text in raw results",
+        "strength": "Reads pages with the search.",
+        "limit": "Bills at least 10,000 tokens per request.",
+        "sources": [
+          "https://jina.ai/pricing",
+          "https://jina.ai/reader/"
+        ],
+        "condition": "minimum"
+      },
+      "parallel": {
+        "name": "Parallel",
+        "results": "Parallel Fast",
+        "entry": 1,
+        "lowest": 1.0,
+        "free": "$5/month with a card and up to $80 at signup",
+        "text": "Excerpts",
+        "strength": "Returns passages for each query.",
+        "limit": "Results beyond ten cost extra.",
+        "sources": [
+          "https://docs.parallel.ai/getting-started/pricing",
+          "https://parallel.ai/pricing"
+        ]
+      },
+      "seltz": {
+        "name": "Seltz",
+        "results": "Seltz Pro",
+        "entry": 3,
+        "lowest": 3.0,
+        "free": "$25/month",
+        "text": "Page text",
+        "strength": "Reranks results from its own index.",
+        "limit": "Default cap of 20,000 characters per result.",
+        "sources": [
+          "https://docs.seltz.ai/pricing.md",
+          "https://docs.seltz.ai/search/guides/choose-a-tier.md",
+          "https://docs.seltz.ai/search/search-concepts.md"
+        ]
+      },
+      "keenable": {
+        "name": "Keenable",
+        "results": "Keenable",
+        "entry": 4,
+        "lowest": 1.0,
+        "free": "100,000 requests/month with a key",
+        "text": "Snippets only",
+        "strength": "Also works without a key when named.",
+        "limit": "Keyless pool shared per IP, 1,000 requests/hour.",
+        "sources": [
+          "https://keenable.ai/pricing"
+        ],
+        "condition": "dedicated at 100+ req/s"
+      },
+      "browserbase": {
+        "name": "Browserbase",
+        "results": "Parallel Advanced",
+        "entry": 5,
+        "lowest": 5.0,
+        "free": "1,000 searches/month shared",
+        "text": "No, titles and links",
+        "strength": "Can switch providers for unsupported options.",
+        "limit": "Returns up to 25 results per call.",
+        "sources": [
+          "https://docs.browserbase.com/platform/search/overview",
+          "https://www.browserbase.com/pricing"
+        ]
+      },
+      "linkup": {
+        "name": "Linkup",
+        "results": "Linkup Standard",
+        "entry": 5,
+        "lowest": 5.0,
+        "free": "Refill to $20/mo for eligible work emails",
+        "text": "Excerpts",
+        "strength": "Selects passages relevant to the query.",
+        "limit": "A written answer costs extra.",
+        "sources": [
+          "https://docs.linkup.so/pages/documentation/development/pricing",
+          "https://docs.linkup.so/pages/documentation/endpoints/search/overview"
+        ]
+      },
+      "nimble": {
+        "name": "Nimble",
+        "results": "Nimble Standard",
+        "entry": 5,
+        "lowest": 5.0,
+        "free": "5,000 API calls/month",
+        "text": "Descriptions",
+        "strength": "Supports location and locale.",
+        "limit": "Full pages cost extra.",
+        "sources": [
+          "https://docs.nimbleway.com/nimble-sdk/admin/pricing.md",
+          "https://docs.nimbleway.com/nimble-sdk/web-tools/search.md"
+        ]
+      },
+      "tinyfish": {
+        "name": "TinyFish",
+        "results": "TinyFish",
+        "entry": 5,
+        "lowest": 1.5,
+        "free": "Hobby, 30 requests/min",
+        "text": "Snippets only",
+        "strength": "Builder has no monthly minimum.",
+        "limit": "Hobby stops at the free limit.",
+        "sources": [
+          "https://www.tinyfish.ai/pricing",
+          "https://docs.tinyfish.ai/account-billing/limits"
+        ],
+        "condition": "$3 FastPass, one hour"
+      },
+      "you": {
+        "name": "You.com",
+        "results": "You.com web or news",
+        "entry": 5,
+        "lowest": 5.0,
+        "free": "$10 at signup plus $90 after verification",
+        "text": "Descriptions",
+        "strength": "Includes up to 100 results per call.",
+        "limit": "Live page extraction costs extra.",
+        "sources": [
+          "https://you.com/docs/pricing.md"
+        ]
+      },
+      "exa": {
+        "name": "Exa",
+        "results": "Exa Auto",
+        "entry": 7,
+        "lowest": 7.0,
+        "free": "$10/month plus $10 signup bonus",
+        "text": "No text requested",
+        "strength": "Supports optional page text and highlights.",
+        "limit": "Results beyond ten cost extra.",
+        "sources": [
+          "https://exa.ai/pricing",
+          "https://exa.ai/docs/reference/search"
+        ]
+      },
+      "tavily": {
+        "name": "Tavily",
+        "results": "Tavily Basic",
+        "entry": 8,
+        "lowest": 5.0,
+        "free": "1,000 credits/month",
+        "text": "Excerpts",
+        "strength": "One credit covers a basic search.",
+        "limit": "The adapter omits raw page content.",
+        "sources": [
+          "https://docs.tavily.com/documentation/api-credits",
+          "https://docs.tavily.com/documentation/api-reference/endpoint/search"
+        ],
+        "condition": "on Growth"
+      },
+      "perplexity": {
+        "name": "Perplexity Search",
+        "results": "Perplexity index",
+        "entry": 1,
+        "lowest": 1.0,
+        "free": "None listed",
+        "text": "Page text in each snippet",
+        "strength": "Returns extracted page text with every result.",
+        "limit": "Fast mode by default. The full index costs $5 per 1,000.",
+        "sources": [
+          "https://docs.perplexity.ai/getting-started/pricing"
+        ]
+      },
+      "octen": {
+        "name": "Octen",
+        "results": "Octen index",
+        "entry": 1,
+        "lowest": 1.0,
+        "free": "$5 signup balance",
+        "text": "Ten full-text results per call included",
+        "strength": "Returns query-matched highlights.",
+        "limit": "Unlimited calls need a monthly plan from $15.",
+        "sources": [
+          "https://octen.ai/pricing"
+        ]
+      },
+      "firecrawl": {
+        "name": "Firecrawl Search",
+        "results": "Firecrawl",
+        "entry": 2.53,
+        "lowest": 1.2,
+        "free": "500 searches a month",
+        "text": "No text requested",
+        "strength": "Uses the same key as Firecrawl scraping.",
+        "limit": "Two credits per ten results; the price depends on the plan.",
+        "sources": [
+          "https://www.firecrawl.dev/pricing"
+        ]
+      }
+    },
+    "News": {
+      "sproutsdata": {
+        "name": "SproutsData",
+        "results": "SproutsData news articles",
+        "entry": 5.95,
+        "lowest": 5.95,
+        "free": "Signup balance expires after 90 days",
+        "text": "Summaries",
+        "strength": "Empty searches are free.",
+        "limit": "Auto charges extra after ten rows.",
+        "sources": [
+          "https://dashboard.sproutsdata.ai/docs/guides/credits",
+          "https://sproutsdata.ai/pricing"
+        ]
+      },
+      "twingly": {
+        "name": "Twingly News",
+        "results": "Twingly News",
+        "entry": null,
+        "lowest": null,
+        "free": "100 trial requests",
+        "text": "Article text in raw results",
+        "strength": "Filters articles by country.",
+        "limit": "Five requests per second per key.",
+        "sources": [
+          "https://www.twingly.com/news-api/"
+        ]
+      }
+    },
+    "Social": {
+      "reddit": {
+        "name": "Reddit",
+        "results": "Reddit via OAuth or Monid",
+        "entry": 1.65,
+        "lowest": 1.65,
+        "free": "Not specified",
+        "text": "Posts and comments",
+        "strength": "Includes up to three comments per post.",
+        "limit": "Monid bills a search and a call per retained thread.",
+        "sources": [
+          "https://monid.ai/tools/reddit.md",
+          "reddit.md"
+        ],
+        "condition": "Monid, 10 threads"
+      },
+      "lurkapi": {
+        "name": "X via LurkAPI",
+        "results": "X",
+        "entry": 8.36,
+        "lowest": 5.31,
+        "free": "100 credits at signup, refills to 20 daily",
+        "text": "Post text",
+        "strength": "Supports X search operators.",
+        "limit": "One page costs nine credits.",
+        "sources": [
+          "https://lurkapi.com/docs/twitter/search",
+          "https://lurkapi.com/pricing"
+        ],
+        "condition": "at 500,000 credits"
+      }
+    },
+    "Other": {
+      "treg": {
+        "name": "Treg",
+        "results": "Treg providers",
+        "entry": 0.89,
+        "lowest": 0.89,
+        "free": "$1 signup credit",
+        "text": "Varies by provider",
+        "strength": "Selects a provider for each query.",
+        "limit": "Fields vary by provider.",
+        "sources": [
+          "https://treg.to/catalog/web",
+          "https://treg.to/pricing"
+        ]
+      }
+    }
+  },
+  "otherNames": {
+    "anysite": "AnySite",
+    "apify_actor": "Apify Actor",
+    "apify_linkedin": "Apify LinkedIn",
+    "brightdata_unlocker_sync": "Bright Data Web Unlocker",
+    "browserbase": "Browserbase",
+    "camoufox": "Camoufox",
+    "clearcote": "Clearcote",
+    "cloakbrowser": "CloakBrowser",
+    "cloudflare": "Cloudflare Browser Rendering",
+    "crawl4ai": "Crawl4AI",
+    "enrichlayer": "EnrichLayer",
+    "exa": "Exa",
+    "firecrawl": "Firecrawl",
+    "flowda": "Flowda",
+    "fortress": "Fortress",
+    "impersonate": "Browser impersonation",
+    "jina": "Jina Reader",
+    "keenable": "Keenable",
+    "labelup": "LabelUp",
+    "lightpanda": "Lightpanda",
+    "linkedin_public": "LinkedIn public profiles",
+    "linkup": "Linkup",
+    "lurkapi": "LurkAPI",
+    "maxun": "Maxun",
+    "moli": "Moli",
+    "nimble": "Nimble",
+    "obscura": "Obscura",
+    "outscraper": "Outscraper",
+    "oxylabs": "Oxylabs",
+    "pixelrag": "PixelRAG",
+    "pydoll": "Pydoll",
+    "requests": "HTTPX",
+    "scrapecreators": "Scrape Creators",
+    "scraperapi": "ScraperAPI",
+    "scrapingbee": "ScrapingBee",
+    "scrapingdog": "Scrapingdog",
+    "scrapingdog_dedicated": "Scrapingdog dedicated",
+    "scrapling_fast": "Scrapling Fast",
+    "scrapling_stealth": "Scrapling Stealth",
+    "selenium": "Selenium",
+    "serper": "Serper",
+    "shardbrowser": "ShardBrowser",
+    "socialcrawl": "SocialCrawl",
+    "socialfetch": "Social Fetch",
+    "sociavault": "SociaVault",
+    "spytrend": "SpyTrend",
+    "telegram": "Telegram",
+    "telemetr": "Telemetr",
+    "tgstat": "TGStat",
+    "tinyfish": "TinyFish",
+    "treg": "Treg",
+    "twingly": "Twingly",
+    "wayback": "Wayback Machine",
+    "perplexity": "Perplexity",
+    "tiktok_public": "TikTok public profile",
+    "youtube_data": "YouTube Data API",
+    "wikidata": "Wikidata"
+  }
+}

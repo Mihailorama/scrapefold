@@ -44,6 +44,7 @@ def build_url(query: str, opts: SearchOptions) -> str:
 class BrightDataSearchEngine(SearchEngine):
     NAME = "brightdata"
     REQUIRES_API_KEY = True
+    ESTIMATED_COST_USD = 0.0015
 
     def __init__(self, api_key: str | None = None, zone: str | None = None) -> None:
         super().__init__(api_key or os.getenv("BRIGHTDATA_API_KEY"))
