@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Changed
+
+- Speed up HTML-to-Markdown and plain-text conversion with a single Lexbor parse across engines (SCRAPEFOLD-27).
+
 ## [0.22.0] - 2026-12-30
 
 An HTTP mode for the MCP server, parallel crawls, free follower counts, file downloads, five more search engines and a public engine comparison.
@@ -25,10 +29,6 @@ An HTTP mode for the MCP server, parallel crawls, free follower counts, file dow
 - Add opt-in LurkAPI keyword search for X posts and Instagram Reels in Enrichfold (ENRICHFOLD-26).
 - Find candidate LinkedIn profiles by role, company, location or keywords with [`search_people`](docs/enrichfold/people-search.md) (ENRICHFOLD-13).
 - Report per-engine timing, errors, hit counts and known costs in `search_detailed()` and `enrichfold search --json` (ENRICHFOLD-4).
-
-### Changed
-
-- Speed up HTML-to-Markdown and plain-text conversion with a single Lexbor parse across engines (SCRAPEFOLD-27).
 
 ### Fixed
 - Make the README custom engine example runnable offline with the current API (SCRAPEFOLD-79).
