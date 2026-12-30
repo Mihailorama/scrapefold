@@ -4,16 +4,9 @@ Engines that return raw HTML (Firecrawl, ScrapingBee, Selenium, Scrapling, …)
 call ``html_to_both()`` to populate both ``ScrapeResult.text`` and
 ``ScrapeResult.markdown`` before constructing the result.
 
-Design decisions
-----------------
-- Uses **markdownify** (MIT) for markdown output; markdownify wraps
-  BeautifulSoup4 and handles headings, lists, code blocks, tables, and links.
-- Plain-text output is produced by stripping markdown markers from the
-  markdownify result, giving consistent content across both outputs.
-- Scripts and styles are removed with BeautifulSoup4 before conversion.
-- Malformed HTML is parsed leniently via ``html.parser`` (stdlib) as the
-  fallback inside BeautifulSoup4 — never raises on invalid markup.
-- ``html2text`` (GPL) is intentionally NOT used.
+Lexbor parses each page once. The shared renderer uses markdownify's
+element formatters and plain text is derived from the resulting Markdown.
+BeautifulSoup remains in use for standalone page link extraction.
 """
 
 from __future__ import annotations
@@ -24,7 +17,8 @@ import re
 from urllib.parse import urldefrag, urljoin, urlparse
 
 from bs4 import BeautifulSoup
-from markdownify import markdownify as _markdownify
+
+from ._html_markdown import render as _render_markdown
 
 _log = logging.getLogger(__name__)
 
@@ -33,22 +27,17 @@ _log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _MULTI_SPACE_RE = re.compile(r"[ \t]+")
-_MULTI_BLANK_RE = re.compile(r"\n{3,}")
-_MARKDOWN_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
-_MARKDOWN_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)]*)\)")
+_MULTI_BLANK_RE = re.compile(r"\n\n\n+")
+# Consume incomplete labels too, so a run of unmatched "[" is scanned only once.
+_MARKDOWN_LINK_RE = re.compile(r"\[([^\]]*+)(?:\]\(([^)]*+)(?P<closed>\))?)?")
+_MARKDOWN_IMAGE_RE = re.compile("!" + _MARKDOWN_LINK_RE.pattern)
 _MARKDOWN_INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 _MARKDOWN_FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 _MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s+", re.MULTILINE)
-_MARKDOWN_LIST_MARKER_RE = re.compile(r"^(\s*)([-*+]|\d+\.)\s+", re.MULTILINE)
+# Indentation ends at the line boundary. Never rescan a whole run of blank lines.
+_MARKDOWN_LIST_MARKER_RE = re.compile(r"^([^\S\n]*+)([-*+]|\d+\.)\s+", re.MULTILINE)
 _MARKDOWN_HR_RE = re.compile(r"^[-*_]{3,}\s*$", re.MULTILINE)
 _MARKDOWN_TABLE_SEP_RE = re.compile(r"^\|[-| :]+\|$", re.MULTILINE)
-
-
-def _clean_soup(soup: BeautifulSoup) -> BeautifulSoup:
-    """Remove script and style tags in place, return the same soup."""
-    for tag in soup.find_all(["script", "style"]):
-        tag.decompose()
-    return soup
 
 
 def _parse_html(html: str) -> BeautifulSoup:
@@ -58,29 +47,6 @@ def _parse_html(html: str) -> BeautifulSoup:
     except Exception:  # pragma: no cover  # belt-and-suspenders
         _log.debug("html.parser failed; returning empty soup")
         return BeautifulSoup("", "html.parser")
-
-
-def _resolve_url(href: str, base_url: str) -> str:
-    """Resolve *href* against *base_url*. Returns href unchanged on error."""
-    try:
-        resolved = urljoin(base_url, href)
-        # Sanity-check: must still be http(s)
-        scheme = urlparse(resolved).scheme
-        if scheme in ("http", "https"):
-            return resolved
-    except Exception:  # pragma: no cover
-        pass
-    return href
-
-
-def _rewrite_links(soup: BeautifulSoup, base_url: str) -> None:
-    """Resolve relative hrefs and srcs in the soup tree in place."""
-    for tag in soup.find_all("a", href=True):
-        href = tag.get("href", "")
-        tag["href"] = _resolve_url(str(href), base_url)
-    for tag in soup.find_all("img", src=True):
-        src = tag.get("src", "")
-        tag["src"] = _resolve_url(str(src), base_url)
 
 
 def page_links(html: str | None, markdown: str, *, base_url: str) -> list[str]:
@@ -103,7 +69,9 @@ def page_links(html: str | None, markdown: str, *, base_url: str) -> list[str]:
         hrefs = [
             match.group(2).strip().split()[0].strip("<>")
             for match in _MARKDOWN_LINK_RE.finditer(source)
-            if match.group(2).strip() and source[max(0, match.start() - 1) : match.start()] != "!"
+            if match["closed"]
+            and match.group(2).strip()
+            and source[max(0, match.start() - 1) : match.start()] != "!"
         ]
     links: dict[str, None] = {}
     for href in hrefs:
@@ -145,12 +113,14 @@ def markdown_to_text(md: str) -> str:
     text = _MARKDOWN_FENCE_RE.sub(_unfence, md)
 
     # Drop images entirely (no meaningful text representation)
-    text = _MARKDOWN_IMAGE_RE.sub("", text)
+    text = _MARKDOWN_IMAGE_RE.sub(lambda m: "" if m["closed"] else m[0], text)
 
-    # Inline links: keep text, keep URL
-    text = _MARKDOWN_LINK_RE.sub(
-        lambda m: f"{m.group(1)} ({m.group(2)})" if m.group(2) else m.group(1), text
-    )
+    def _link(m: re.Match[str]) -> str:
+        if not m["closed"]:
+            return m[0]
+        return f"{m[1]} ({m[2]})" if m[2] else m[1]
+
+    text = _MARKDOWN_LINK_RE.sub(_link, text)
 
     # Inline code: strip backticks, keep content
     text = _MARKDOWN_INLINE_CODE_RE.sub(lambda m: m.group(0)[1:-1], text)
@@ -162,13 +132,15 @@ def markdown_to_text(md: str) -> str:
     text = _MARKDOWN_LIST_MARKER_RE.sub(r"\1", text)
 
     # Table separator rows (|---|---|) — drop entirely
-    text = _MARKDOWN_TABLE_SEP_RE.sub("", text)
+    if "|" in text:
+        text = _MARKDOWN_TABLE_SEP_RE.sub("", text)
 
     # Collapse intra-line whitespace
     lines = []
     for line in text.splitlines():
-        line = _MULTI_SPACE_RE.sub(" ", line).strip()
-        lines.append(line)
+        if "  " in line or "\t" in line:
+            line = _MULTI_SPACE_RE.sub(" ", line)
+        lines.append(line.strip())
 
     # Re-join and collapse excess blank lines
     text = "\n".join(lines)
@@ -181,29 +153,13 @@ def markdown_to_text(md: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _render_markdown(html: str, *, base_url: str | None) -> str:
-    """Single shared parse + markdownify pass; returns normalized markdown."""
-    if not html or not html.strip():
-        return ""
-    soup = _clean_soup(_parse_html(html))
-    if base_url:
-        _rewrite_links(soup, base_url)
-    md = _markdownify(
-        str(soup),
-        heading_style="ATX",
-        bullets="-",
-        code_language="",
-    )
-    return _MULTI_BLANK_RE.sub("\n\n", md).strip()
-
-
 def _markdown_to_text(md: str, *, base_url: str | None) -> str:
     """Flatten markdown into plain text. Without ``base_url`` link URLs are dropped."""
     if not md:
         return ""
     if not base_url:
-        md = _MARKDOWN_IMAGE_RE.sub("", md)
-        md = _MARKDOWN_LINK_RE.sub(lambda m: m.group(1), md)
+        md = _MARKDOWN_IMAGE_RE.sub(lambda m: "" if m["closed"] else m[0], md)
+        md = _MARKDOWN_LINK_RE.sub(lambda m: m[1] if m["closed"] else m[0], md)
     return markdown_to_text(md)
 
 
@@ -231,7 +187,7 @@ def html_to_markdown(html: str, *, base_url: str | None = None) -> str:
 
 def html_to_both(html: str, *, base_url: str | None = None) -> tuple[str, str]:
     """Convenience: returns ``(text, markdown)`` from a single HTML string,
-    sharing a single parse + markdownify pass.
+    sharing a single parse and render pass.
 
     Engines use this to fill both ``ScrapeResult.text`` and
     ``ScrapeResult.markdown`` in one call.

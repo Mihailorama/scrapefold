@@ -38,6 +38,7 @@ dependencies = [
     "tldextract>=5.3",
     "urlextract>=1.8",
     "markdownify>=1.2",
+    "selectolax>=1.0.2",
     "beautifulsoup4>=4.14",
     "typer>=0.25",
     "pyyaml>=6.0",

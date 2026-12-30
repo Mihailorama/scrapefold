@@ -7,6 +7,8 @@ stripping, malformed HTML, nested elements, and html_to_both consistency.
 
 from __future__ import annotations
 
+import pytest
+
 from scrapefold.html_to_text import html_to_both, html_to_markdown, html_to_text
 
 # ---------------------------------------------------------------------------
@@ -405,3 +407,83 @@ def test_no_leading_trailing_whitespace_in_text() -> None:
     html = "<p>Clean text.</p>"
     result = html_to_text(html)
     assert result == result.strip()
+
+
+@pytest.mark.parametrize(
+    ("html", "markdown"),
+    [
+        (
+            "<article><section><div>one</div><p>two<br>three</p><hr></section></article>",
+            "one\n\ntwo  \nthree\n\n---",
+        ),
+        (
+            "<h4>你好</h4><h5>Мир</h5><h6>a_b * 2</h6>",
+            "#### 你好\n\n##### Мир\n\n###### a\\_b \\* 2",
+        ),
+        (
+            "<p><i>a</i> <em>b</em> <strong>c</strong> <b>d</b> <s>e</s> "
+            "<del>f</del> <q>g</q> H<sub>2</sub>O x<sup>2</sup></p>",
+            '*a* *b* **c** **d** ~~e~~ ~~f~~ "g" H2O x2',
+        ),
+        (
+            "<p><code>a_b</code> <kbd>Alt</kbd> <samp>x*y</samp> <code>a`b</code></p>",
+            "`a_b` `Alt` `x*y` `` a`b ``",
+        ),
+        (
+            "<dl><dt>term</dt><dd>meaning</dd></dl>"
+            "<blockquote><p>first</p><p>second</p></blockquote>",
+            "term\n:   meaning\n\n> first\n>\n> second",
+        ),
+        (
+            '<ol start="9"><li>a<ul><li>b</li></ul></li><li>c</li></ol>',
+            "9. a\n   - b\n10. c",
+        ),
+        (
+            '<table><caption>T</caption><thead><tr><th colspan="2">A</th></tr></thead>'
+            '<tbody><tr><td>X<br>Y</td><td><img alt="Z" src="z"></td></tr></tbody></table>',
+            "T\n\n| A | |\n| --- | --- |\n| X Y | Z |",
+        ),
+        (
+            "<table><tr><td>A<td>B<tr><td>C<td>D</table>",
+            "|  |  |\n| --- | --- |\n| A | B |\n| C | D |",
+        ),
+        (
+            '<video poster="p"><source src="v">Video</video><figcaption>Title</figcaption>',
+            "[![Video](p)](v)\n\nTitle",
+        ),
+        (
+            '<img data-src="/a" alt="lazy"><img alt="B" src="../b" title="image">',
+            '![lazy]()![B](https://example.org/b "image")',
+        ),
+        (
+            '<template><a href="/abc">Link</a></template>'
+            "<pre><code><span>one</span>\n   a_b</code></pre>",
+            "[Link](https://example.org/abc)\n\n```\none\n   a_b\n```",
+        ),
+        (
+            '<a href="">today</a> <a href="#x">here</a> <a href="next" title="N">go</a>',
+            "[today](https://example.org/a/b) [here](https://example.org/a/b#x) "
+            '[go](https://example.org/a/next "N")',
+        ),
+    ],
+)
+def test_element_rendering(html: str, markdown: str) -> None:
+    base = "https://example.org/a/b"
+    text, md = html_to_both(html, base_url=base)
+    assert md == markdown == html_to_markdown(html, base_url=base)
+    assert text == html_to_text(html, base_url=base)
+
+
+def test_deep_nesting_keeps_content_without_scripts() -> None:
+    html = "<div>" * 2000 + "<script>ignored</script><p>visible</p>"
+    assert html_to_both(html) == ("visible", "visible")
+
+
+def test_unmatched_link_delimiters_preserve_text() -> None:
+    content = "[" * 30_000 + " literal ![unfinished](url"
+    assert html_to_both(f"<p>{content}</p>") == (content, content)
+
+
+def test_long_run_of_blank_lines_between_words() -> None:
+    html = "before" + "<br>" * 15_000 + "after"
+    assert html_to_text(html) == "before\n\nafter"
