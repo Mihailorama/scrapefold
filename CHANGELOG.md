@@ -18,7 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
-- `pydoll` now reports the page's HTTP status, so the ladder moves on from its 403 block pages instead of returning them. Reddit and Skyscanner block pages are recognized by their text too (SCRAPEFOLD-106).
+- `pydoll` now reports the page's HTTP status, so the ladder moves on from its 403 block pages instead of returning them. Skyscanner's captcha page, served with 200, is recognized by its text (SCRAPEFOLD-106).
 
 ## [0.22.0] - 2026-12-30
 

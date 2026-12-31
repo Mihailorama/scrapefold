@@ -426,5 +426,6 @@ async def test_status_of_the_shown_page(reply: object, expected: int | None) -> 
         return_value=(_make_chrome(tab), _make_options_cls()),
     ):
         result = await PydollEngine().scrape(_TEST_URL, ScrapeOptions(wait_ms=0))
+    assert "responseStatus" in tab.execute_script.await_args.args[0]
     assert result.status_code == expected
     assert is_suspicious(result) is (expected == 403)
