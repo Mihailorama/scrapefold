@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Search Google Maps without a key or browser with `find_places(provider="google")` or `scrapefold places --provider google`. The free route includes hours and status when available and can fall back to Playwright. Browser results now include review counts across languages (ENRICHFOLD-41).
 - Run `pydoll` and `scrapling_stealth` in a browser window with `SCRAPEFOLD_HEADED=1` when a display is available (SCRAPEFOLD-94).
 - Add opt-in [LeadOcean](docs/enrichfold/people-search.md#leadocean) people and company search, enrichment, free counts and record usage reporting (SCRAPEFOLD-105).
 

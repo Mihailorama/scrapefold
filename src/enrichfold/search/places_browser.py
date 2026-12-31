@@ -77,10 +77,12 @@ def parse_place_href(href: str, name: str) -> Place | None:
 
 def _rating(label: str) -> tuple[float | None, int | None]:
     """ "4,9 estrellas 1.234 reseñas" -> (4.9, 1234)."""
-    nums = re.findall(r"\d[\d.,\s]*", label)
-    rating = float(nums[0].strip().replace(",", ".")) if nums else None
-    reviews = int(re.sub(r"\D", "", nums[1])) if len(nums) > 1 else None
-    return rating, reviews
+    stars = re.search(r"\d(?:[.,\u066b]\d+)?", label)
+    if not stars:
+        return None, None
+    rating = float(re.sub("[,\u066b]", ".", stars[0]))
+    count = re.search(r"\d+(?:[.,'\u2019٬\s]\d{3})*", label[stars.end() :])
+    return rating, int(re.sub(r"\D", "", count[0])) if count else None
 
 
 async def find_places_browser(
@@ -120,14 +122,20 @@ async def find_places_browser(
         browser = await pw.chromium.launch(headless=headless, executable_path=executable_path)
         try:
             context = await browser.new_context(
-                locale=language, viewport={"width": width, "height": 900}
+                # Maps omits counts from the search data and labels for HeadlessChrome.
+                user_agent=(
+                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                    f"(KHTML, like Gecko) Chrome/{browser.version.split('.')[0]}.0.0.0 Safari/537.36"
+                ),
+                locale=language,
+                viewport={"width": width, "height": 900},
             )
             context.set_default_timeout(timeout_s * 1000)
             page = await context.new_page()
             await page.goto(url, wait_until="domcontentloaded")
             if "consent." in page.url:
                 await page.get_by_role("button", name=_REJECT).first.click()
-                await page.wait_for_url(re.compile(r"/maps/"))
+                await page.wait_for_url(re.compile(r"/maps/"), wait_until="domcontentloaded")
             if "/sorry/" in page.url:
                 raise SearchEngineError("browser_maps", "Google asked for a CAPTCHA")
             feed = page.locator('div[role="feed"]')

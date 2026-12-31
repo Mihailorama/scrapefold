@@ -3,13 +3,17 @@ returns at most 120 of those inside the requested map square, 20 per page."""
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
+import httpx
 import pytest
+from pytest_httpx import HTTPXMock
 
-from enrichfold.search import find_places
+from enrichfold.search import Place, PlacesResult, find_places, places_browser
 from enrichfold.search.engines.base import SearchEngineError
+from enrichfold.search.places_google import google_results
 
 CENTRE = (40.0, -3.0)
 
@@ -175,3 +179,172 @@ async def test_page_spilling_outside_the_tile_stops_paging() -> None:
         "cafe", *CENTRE, 400, provider="serpapi", max_requests=10, call=padded
     )
     assert len(calls) == 1 and len(result.places) == 9 and result.truncated is False
+
+
+# Trimmed tbm=map responses. The empty query and past-end page both had
+# a single metadata row ending in [] at index 18. All IDs are synthetic.
+EMPTY_MAP = [["query", [[None] * 12 + [["a", "b"]] + [None] * 5 + [[]]]]]
+CHANGED_MAP = [["query", [[None] * 10 + [["a", "b"]], [None] * 14 + [["moved"]]]]]
+
+
+def map_row() -> list[Any]:
+    business: list[Any] = [None] * 204
+    business[2] = ["Street", "Town"]
+    business[4] = [None] * 7 + [4.8, 232]
+    business[7] = ["https://cafe.test"]
+    business[9] = [None, None, *CENTRE]
+    business[10] = "0x1:0xffffffffffffffff"
+    business[11] = "Cafe"
+    business[13] = ["Coffee shop"]
+    business[78] = "ChIJtest"
+    business[178] = [["+1 202 555 0100"]]
+    business[203] = [
+        [["Monday", 1, None, [["9-12"], ["14-18"]]]],
+        [None] * 4 + [["Open"]],
+    ]
+    return [None] * 14 + [business]
+
+
+async def test_google_web_request_and_fields(httpx_mock: HTTPXMock) -> None:
+    data = [["query", [[None] * 10 + [["a", "b"]], map_row()]]]
+    httpx_mock.add_response(text=")]}'\n" + json.dumps(data))
+    result = await find_places(
+        "cafe", *CENTRE, 400, provider="google", max_requests=2, language="es"
+    )
+    (request,) = httpx_mock.get_requests()
+    params = request.url.params
+    assert request.url.host == "maps.google.com" and "api_key" not in params
+    assert "Mozilla" in request.headers["user-agent"]
+    assert (params["q"], params["hl"], params["tbm"]) == ("cafe", "es", "map")
+    assert "!1d800!2d-3.0000000!3d40.0000000!" in params["pb"]
+    assert "!7i20!8i0!" in params["pb"]
+    assert result.requests == 1 and not result.truncated
+    (p,) = result.places
+    assert (p.name, p.place_id, p.category) == ("Cafe", "ChIJtest", "Coffee shop")
+    assert p.source_url == "https://maps.google.com/?cid=18446744073709551615"
+    assert (p.latitude, p.longitude) == CENTRE
+    assert (p.phone, p.website, p.address) == (
+        "+1 202 555 0100",
+        "https://cafe.test",
+        "Street, Town",
+    )
+    assert (p.rating, p.reviews) == (4.8, 232)
+    assert p.raw["opening_hours"] == {"Monday": ["9-12", "14-18"]}
+    assert p.raw["business_status"] == "Open"
+
+
+async def test_google_empty_and_single_exact_match(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(json=EMPTY_MAP)
+    httpx_mock.add_response(json=[["query", [map_row()]]])
+    empty = await find_places("none", *CENTRE, 400, provider="google", max_requests=1)
+    assert empty == PlacesResult((), 1, False)
+    exact = await find_places("cafe", *CENTRE, 400, provider="google", max_requests=1)
+    assert exact.places[0].name == "Cafe"
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        (httpx.Response(200, text="<form action='https://consent.google.com/'>"), "consent"),
+        (httpx.Response(302, headers={"location": "https://www.google.com/sorry/"}), "/sorry/"),
+        (httpx.Response(429), "HTTP 429"),
+        (httpx.Response(200, text="not JSON"), "non-JSON"),
+        (httpx.Response(200, json=CHANGED_MAP), "structure"),
+        (httpx.Response(200, json=[["query", [[]]]]), "structure"),
+        (httpx.Response(200, json=[["query", None]]), "structure"),
+    ],
+)
+def test_google_unreadable_is_not_empty(response: httpx.Response, reason: str) -> None:
+    with pytest.raises(SearchEngineError, match=reason):
+        google_results(response)
+
+
+async def test_google_keeps_paging_after_spill_and_splits_once() -> None:
+    calls = []
+    near = grid(5, 20)[:20]
+    far = [{**p, "gps_coordinates": {"latitude": 41, "longitude": -3}} for p in near]
+
+    async def maps(params: dict[str, Any]) -> dict[str, Any]:
+        calls.append(params)
+        if params["ll"].endswith(",400m"):
+            return {"local_results": []}
+        if params["start"] == 180:
+            return {"local_results": [{**p, "data_cid": "late" + p["data_cid"]} for p in near]}
+        return {"local_results": far if params["start"] else near}
+
+    result = await find_places("cafe", *CENTRE, 400, provider="google", max_requests=14, call=maps)
+    assert [p["start"] for p in calls] == [*range(0, 200, 20), 0, 0, 0, 0]
+    assert len(result.places) == 40 and not result.truncated
+
+
+async def test_google_fallback_keeps_partial_results(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    first = grid(5, 20)[:20]
+
+    async def maps(params: dict[str, Any]) -> dict[str, Any]:
+        if params["start"]:
+            raise SearchEngineError("google_maps", "HTTP 429")
+        return {"local_results": first}
+
+    async def browser(*args: Any, **kwargs: Any) -> PlacesResult:
+        assert args == ("cafe", *CENTRE, 400)
+        assert kwargs["language"] == "es" and kwargs["max_places"] == 2
+        duplicate = Place("duplicate", "", cid=first[0]["data_cid"])
+        return PlacesResult((duplicate, Place("extra", "", cid="extra")), 2, False)
+
+    monkeypatch.setattr(places_browser, "find_places_browser", browser)
+    result = await find_places(
+        "cafe", *CENTRE, 400, provider="google", max_requests=4, language="es", call=maps
+    )
+    assert result.requests == 4 and result.truncated
+    assert len(result.places) == 21 and result.places[-1].cid == "extra"
+    assert result.places[0].phone == first[0]["phone"]
+    assert "switching to browser" in caplog.text
+
+
+async def test_google_and_browser_failure(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def browser(*args: Any, **kwargs: Any) -> PlacesResult:
+        assert not kwargs["details"]
+        raise SearchEngineError("browser_maps", "pip install playwright")
+
+    monkeypatch.setattr(places_browser, "find_places_browser", browser)
+    httpx_mock.add_response(json=CHANGED_MAP)
+    with pytest.raises(SearchEngineError, match=r"structure.*pip install playwright"):
+        await find_places("cafe", *CENTRE, 400, provider="google", max_requests=1)
+    assert len(httpx_mock.get_requests()) == 1
+
+
+def test_google_places_cli_json(httpx_mock: HTTPXMock) -> None:
+    from typer.testing import CliRunner
+
+    from scrapefold.cli import app
+
+    httpx_mock.add_response(json=[["query", [map_row()]]])
+    args = ["places", "cafe", "--lat", "40", "--lng", "-3", "--radius-m", "400", "--json"]
+    runner = CliRunner()
+    assert runner.invoke(app, args).exit_code == 2
+    result = runner.invoke(app, [*args, "--provider", "google"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert data["requests"] == 1 and not data["truncated"]
+    assert data["places"][0]["raw"]["business_status"] == "Open"
+
+
+async def test_google_bad_row_lost_connection_and_no_browser_keep_places(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def browser(*args: Any, **kwargs: Any) -> PlacesResult:
+        raise SearchEngineError("browser_maps", "pip install playwright")
+
+    monkeypatch.setattr(places_browser, "find_places_browser", browser)
+    no_coordinates = map_row()
+    no_coordinates[14][9] = None
+    httpx_mock.add_exception(httpx.ReadTimeout("slow"))
+    httpx_mock.add_response(json=[["query", [[None], *[map_row()] * 19, no_coordinates]]])
+    httpx_mock.add_response(status_code=429)
+    result = await find_places("cafe", *CENTRE, 400, provider="google", max_requests=5)
+    assert [p.name for p in result.places] == ["Cafe"]
+    assert result.requests == 2 and result.truncated

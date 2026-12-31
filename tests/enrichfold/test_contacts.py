@@ -78,3 +78,18 @@ def test_parse_place_href_and_rating():
 def test_junk_emails_dropped(bad):
     found, _ = extract_contacts(f"<p>{bad}</p>", "https://a.es/")
     assert not [c for c in found if c.kind == "email"]
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("4.8 stars", (4.8, None)),
+        ("4,8 estrellas 232 reseñas", (4.8, 232)),
+        ("4.8 stars, 1,234 reviews", (4.8, 1234)),
+        ("4,8 Sterne 1.234 Rezensionen", (4.8, 1234)),
+        ("4,8 étoiles 1\u202f234 avis", (4.8, 1234)),
+        ("٤\u066b٨ نجوم \u0661٬٢٣٤ مراجعة", (4.8, 1234)),
+    ],
+)
+def test_maps_rating_labels(label, expected):
+    assert _rating(label) == expected
