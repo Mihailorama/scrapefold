@@ -24,6 +24,7 @@ from contextlib import suppress
 from typing import Any
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
+from scrapefold.envfile import headed
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import (
     ScrapeOptions,
@@ -105,6 +106,8 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     # headless=True (scrapling's default) and network_idle=True. Override with
     # extra={"scrapling_network_idle": False}.
     kwargs["network_idle"] = True
+    if headed():
+        kwargs["headless"] = False
 
     # Always forward the scrapefold timeout so scrapling's internal 30s
     # default cannot win silently — even when timeout_s matches our default.

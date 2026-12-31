@@ -108,7 +108,7 @@ async def test_basic_fetch_success(method: bool) -> None:
     assert result.text
     assert result.markdown
     assert result.html
-    # headless is forced on
+    # headless is the default
     assert opts_cls._instances[0].headless is True
 
 

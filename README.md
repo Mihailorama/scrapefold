@@ -387,6 +387,11 @@ empty value. The default is empty. The router adds free local browsers in
 the listed order, skips duplicates and warns about unknown, paid or non-browser
 names. Explicit engine lists keep their order and membership.
 
+`pydoll` and `scrapling_stealth` run headless. To give them a real window, set
+`SCRAPEFOLD_HEADED=1` and start Scrapefold with a display, on a server through
+`xvfb-run -a scrapefold fetch https://example.com --engines pydoll`. Without a
+display they log a warning and stay headless.
+
 **Before setting `SCRAPEFOLD_EXTRA_ENGINES=fortress`**, read the
 [Fortress Source Available License 1.1, §§1–4](https://github.com/tiliondev/fortress/blob/main/LICENSE).
 Using the software constitutes acceptance. Development and evaluation are free.
