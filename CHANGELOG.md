@@ -6,9 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-31
+
+Google Maps search without a key or a browser, faster page conversion, LeadOcean search and stealth browsers that can run in a real window.
+
 ### Added
 
-- Search Google Maps without a key or browser with `find_places(provider="google")` or `scrapefold places --provider google`. The free route includes hours and status when available and can fall back to Playwright. Browser results now include review counts across languages (ENRICHFOLD-41).
+- Search Google Maps without a key or browser with `find_places(provider="google")` or `scrapefold places --provider google`. The free route includes hours and status when available and can fall back to Playwright. Browser results now include review counts across languages (SCRAPEFOLD-140).
 - Run `pydoll` and `scrapling_stealth` in a browser window with `SCRAPEFOLD_HEADED=1` when a display is available (SCRAPEFOLD-94).
 - Add opt-in [LeadOcean](docs/enrichfold/people-search.md#leadocean) people and company search, enrichment, free counts and record usage reporting (SCRAPEFOLD-105).
 
@@ -1195,7 +1199,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/mihailorama/scrapefold/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/mihailorama/scrapefold/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/mihailorama/scrapefold/compare/v0.20.0...v0.20.1
