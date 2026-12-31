@@ -125,7 +125,11 @@ class TestIsSuspiciousAntibotPhrases:
             ("Powered and protected by ![Akamai](https://www.akamai.com/logo.svg)" + "x" * 300, {}),
             ("It needs a human touch! Please complete the check" + "x" * 300, {}),
             # Captcha page pydoll returned as content (SCRAPEFOLD-106).
-            ("Are you a person or a robot? Please don\u2019t take this" + "x" * 300, {}),
+            (
+                "Are you a person or a robot? some scripts and bots are remarkably lifelike"
+                + "x" * 300,
+                {},
+            ),
             ("Too Many Requests Provisioned request rate has been exceeded" + "x" * 300, {}),
             ('{"message":"To scrape Google use our Google Search API. Docs"}' + "x" * 300, {}),
         ],

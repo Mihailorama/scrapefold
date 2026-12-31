@@ -53,7 +53,7 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
     "Title: Client Challenge",  # the same page through Jina Reader
     "Powered and protected by ![Akamai]",  # Akamai block page as markdown (Adidas)
     "It needs a human touch",  # PerimeterX block page (Fiverr)
-    "Are you a person or a robot?",  # PerimeterX captcha served with 200 (Skyscanner)
+    "some scripts and bots are remarkably lifelike",  # PerimeterX captcha served with 200 (Skyscanner)
     "Provisioned request rate has been exceeded",  # rate-limit page (Expedia)
     "To scrape Google use our Google Search API",  # Scrapingdog's refusal JSON
 )
