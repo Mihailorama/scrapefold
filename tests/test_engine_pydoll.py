@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from scrapefold.detection import is_suspicious
 from scrapefold.engines.base import EngineError
 from scrapefold.engines.pydoll import PydollEngine, _adapt_options
 from scrapefold.options import ScrapeOptions
@@ -405,3 +406,26 @@ def test_browser_start_waits_as_long_as_the_scrape_timeout() -> None:
     # pydoll's own 10 s start window failed every launch on a loaded host (SCRAPEFOLD-44).
     options = _adapt_options(ScrapeOptions(timeout_s=45), _make_options_cls())
     assert options.start_timeout == 45
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ({"result": {"result": {"type": "number", "value": 403}}}, 403),
+        ({"result": {"result": {"type": "number", "value": 0}}}, None),
+        ({"result": {"result": {"type": "undefined"}}}, None),
+        (RuntimeError("script blocked"), None),
+    ],
+)
+async def test_status_of_the_shown_page(reply: object, expected: int | None) -> None:
+    """A 403 block page must look blocked to the router (SCRAPEFOLD-106)."""
+    tab = _make_tab()
+    tab.execute_script = AsyncMock(side_effect=[reply])
+    with patch(
+        "scrapefold.engines.pydoll._load_sdk",
+        return_value=(_make_chrome(tab), _make_options_cls()),
+    ):
+        result = await PydollEngine().scrape(_TEST_URL, ScrapeOptions(wait_ms=0))
+    assert "responseStatus" in tab.execute_script.await_args.args[0]
+    assert result.status_code == expected
+    assert is_suspicious(result) is (expected == 403)

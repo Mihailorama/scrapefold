@@ -16,6 +16,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 - Speed up HTML-to-Markdown and plain-text conversion with a single Lexbor parse across engines (SCRAPEFOLD-27).
 
+### Fixed
+
+- `pydoll` now reports the page's HTTP status, so the ladder moves on from its 403 block pages instead of returning them. Skyscanner's captcha page, served with 200, is recognized by its text (SCRAPEFOLD-106).
+
 ## [0.22.0] - 2026-12-30
 
 An HTTP mode for the MCP server, parallel crawls, free follower counts, file downloads, five more search engines and a public engine comparison.
