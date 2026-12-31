@@ -134,6 +134,18 @@ def _adapt_options(opts: ScrapeOptions, options_cls: Any) -> Any:
     return options
 
 
+async def _page_status(tab: Any) -> int | None:
+    """HTTP status of the page now shown, so a block page is not taken for content."""
+    script = "performance.getEntriesByType('navigation')[0]?.responseStatus"
+    try:
+        reply = await tab.execute_script(script, return_by_value=True)
+        # Chrome reports 0 when it hides or never got a status.
+        return int(reply["result"]["result"]["value"]) or None
+    except Exception as exc:  # the page is still usable without a status
+        logger.debug("pydoll status unavailable: %s", exc)
+        return None
+
+
 class PydollEngine(ScrapeEngine):
     """pydoll stealth Chromium engine (CDP-driven, no WebDriver).
 
@@ -207,6 +219,7 @@ class PydollEngine(ScrapeEngine):
 
             source = tab.page_source
             html = str(await (source() if callable(source) else source))
+            status_code = await _page_status(tab)
 
             screenshot_b64: str | None = None
             if opts.take_screenshot:
@@ -220,6 +233,7 @@ class PydollEngine(ScrapeEngine):
             markdown=markdown,
             html=html,
             engine=self.NAME,
+            meta={"status_code": status_code} if status_code else {},
             elapsed_ms=0,  # base class patches this
             cost_usd=0.0,
             screenshot_b64=screenshot_b64,
