@@ -272,36 +272,58 @@ With `LURKAPI_API_KEY`, use `--engine lurkapi` for X posts or set `SearchOptions
 
 ## Businesses in an area (Google Maps)
 
-`find_places` lists the businesses Google Maps shows for a query inside a
-circle, with name, category, phone, website, address, coordinates, rating and a
-Maps link as the source of every field:
+`find_places` searches a circle and returns a Maps link, name, category,
+phone, website, address, coordinates, rating and review count when available.
+The `google` provider uses the Maps web search directly. It needs no API key or
+browser. Opening hours and current status, when available, are in
+`place.raw["opening_hours"]` and `place.raw["business_status"]`.
 
 ```python
 from enrichfold.search import find_places
 
 result = await find_places(
     "club de pádel", 39.4699, -0.3763, 3000,  # query, centre, radius in metres
-    provider="scrapingdog",  # SCRAPINGDOG_API_KEY, or "serpapi" (SERPAPI_API_KEY)
-    max_requests=10,  # every page is one paid request
+    provider="google",
+    max_requests=10,
     language="es",
 )
 for place in result.places:
     print(place.name, place.phone, place.website, place.source_url)
 ```
 
-One Maps search stops at about 120 places, so a tile that comes back full is
-split into four and searched again. A page padded with places from outside
-the tile ends the tile. Places outside the circle are dropped. `truncated` is
-true when the budget ran out first. The tile-splitting idea comes from
+```bash
+scrapefold places dentist --lat 39.4699 --lng -0.3763 --radius-m 1000 --provider google --max-requests 10 --json
+```
+
+Choose a provider explicitly. The paid options are `scrapingdog`
+(`SCRAPINGDOG_API_KEY`) and `serpapi` (`SERPAPI_API_KEY`). Each page counts as
+one request. Results are filtered to the circle and deduplicated by `cid`.
+
+Google can return nearby places several pages after showing distant ones.
+The free route reads up to ten pages of 20 per tile. It splits a tile into
+four if at least half the first page was local and six or more pages were
+full. Paid routes stop at six pages or when most of a page is outside the tile.
+`truncated` flags a request or depth limit that prevented further coverage.
+
+If Google blocks the request or the response becomes unreadable, the free
+route logs the switch and tries the browser for the same circle. It keeps
+places already found and sets `truncated=True` because the browser covers
+one view. Failed search requests and detail pages count toward the budget.
+With no budget left, the browser reads only the list. If the browser is
+unavailable or fails, `SearchEngineError` reports both reasons. No paid
+provider runs automatically.
+
+The request format and field positions come from
+[gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper)
+(MIT). The tile-splitting idea comes from
 [google-maps-leads-scraper](https://github.com/userisaziz/google-maps-leads-scraper)
 (MIT).
 
-### Without an API key: a real browser
+### Search one map view in a browser
 
-`find_places_browser` reads the same list from maps.google.com in headless
-Chromium (`pip install "scrapefold[browser]"`, then `playwright install
-chromium`). It costs nothing per request and returns the same `Place` records,
-so results from both routes merge by `place.cid`:
+`find_places_browser` reads the list in headless Chromium
+(`pip install "scrapefold[browser]"`, then `playwright install chromium`).
+It returns the same `Place` records and counts detail pages opened in `requests`.
 
 ```python
 from enrichfold.search import find_places_browser
@@ -310,9 +332,7 @@ result = await find_places_browser("cafetería", 39.4699, -0.3763, 400, language
 ```
 
 It covers one map view (about 120 places at most), answers the cookie screen
-with "Reject all", and raises if Google shows a CAPTCHA. It never tries to solve
-one: switch to `find_places` then. In a test in central Valencia it read 46
-cafés with address and category in about 70 seconds.
+with "Reject all", and raises if Google shows a CAPTCHA on the search page.
 
 ### Emails, phones and company IDs from the website
 
