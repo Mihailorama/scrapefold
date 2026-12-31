@@ -1,38 +1,30 @@
-"""Every business in an area from Google Maps, through a Maps search API.
+"""Google Maps places inside a circle (ENRICHFOLD-41).
 
-Providers: ``scrapingdog`` (``/google_maps``, ``SCRAPINGDOG_API_KEY``) and
-``serpapi`` (``engine=google_maps``, ``SERPAPI_API_KEY``). Both take
-``ll=@lat,lng,<height>m``, page in steps of 20 up to an offset of 100, and
-return the same place fields (``title``, ``data_cid``, ``gps_coordinates``,
-``phone``, ``website`` ...).
-
-One Maps search stops at about 120 places (6 pages of 20). ``find_places``
-covers a circle with a square tile, searches it page by page with
-``ll``, and splits a tile that comes back full (six full pages, all inside the tile)
-into four
-smaller ones, until the area is covered, ``max_depth`` is reached or the
-request budget runs out. Places outside the circle are dropped (Maps does not
-promise to stay inside ``ll``), and each place is kept once, by ``data_cid``.
-
-The tile-splitting idea comes from userisaziz/google-maps-leads-scraper
-(MIT); no code was copied. Every page is one paid request, so
-``max_requests`` is required. For emails and company IDs, pass each place's
-``website`` to :func:`enrichfold.contacts.contacts_for`. For a free route
-without an API key, see :mod:`enrichfold.search.places_browser`.
+Each page costs one request. The keyless Google web route and the paid
+ScrapingDog and SerpAPI routes share the same tile search and CID deduplication.
+The tile-splitting idea comes from userisaziz/google-maps-leads-scraper (MIT).
+For emails and company IDs, pass each website to enrichfold.contacts.contacts_for.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
+
 from enrichfold.search.engines.base import SearchEngineError, check_response
+from enrichfold.search.places_google import google_params, google_results
+
+logger = logging.getLogger(__name__)
 
 # provider -> endpoint, query key, offset key, results key, fixed params, key envs
 PROVIDERS: dict[str, tuple[str, str, str, str, dict[str, str], tuple[str, ...]]] = {
+    "google": ("https://maps.google.com/search", "q", "start", "local_results", {}, ()),
     "scrapingdog": (
         "https://api.scrapingdog.com/google_maps",
         "query",
@@ -79,8 +71,7 @@ class PlacesResult:
     places: tuple[Place, ...]
     requests: int
     truncated: bool
-    """True when the budget ran out or a full tile could not be split further,
-    so businesses may be missing."""
+    """True if the budget, depth limit or single browser view limited coverage."""
 
 
 def _distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -140,9 +131,11 @@ async def find_places(
 ) -> PlacesResult:
     """Places matching ``query`` within ``radius_m`` of the centre.
 
-    ``provider`` is ``"scrapingdog"`` or ``"serpapi"``. ``call(params)`` can
+    ``provider`` is ``"google"``, ``"scrapingdog"`` or ``"serpapi"``. ``call(params)`` can
     replace the HTTP request (tests, own transport); it gets the provider's
-    query parameters without the key and returns the JSON.
+    query parameters without the key and returns the JSON. For Google, it
+    takes q, ll, start and optional hl, and returns normalized local_results.
+    If Google fails, a single browser view can supplement the results.
     """
     if provider not in PROVIDERS:
         raise ValueError(f"provider must be one of {sorted(PROVIDERS)}")
@@ -150,30 +143,67 @@ async def find_places(
         raise ValueError("max_requests must be at least 1")
     endpoint, q_key, offset_key, results_key, fixed, envs = PROVIDERS[provider]
     name = f"{provider}_maps"
+    google = provider == "google"
     key = api_key or next((os.environ[e] for e in envs if os.getenv(e)), None)
-    if call is None and not key:
+    if envs and call is None and not key:
         raise SearchEngineError(name, f"{envs[0]} is not set")
 
     async def http(params: dict[str, Any]) -> dict[str, Any]:
-        import httpx
-
         async with httpx.AsyncClient(timeout=timeout_s) as client:
+            if google:
+                response = await client.get(
+                    endpoint,
+                    params=google_params(params),
+                    # The default HTTP client label gets ratings without counts.
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; enrichfold)"},
+                )
+                return google_results(response)
             response = await client.get(endpoint, params={**params, "api_key": key})
         check_response(response)
         return response.json()
 
     send = call or http
+    max_start = 180 if google else MAX_START  # Google still serves page ten, then a metadata row
     found: dict[str, Place] = {}
     requests = 0
     truncated = False
+
+    async def browser_fallback(exc: Exception) -> PlacesResult:
+        from enrichfold.search.places_browser import find_places_browser
+
+        reason = (
+            exc.message if isinstance(exc, SearchEngineError) else str(exc) or type(exc).__name__
+        )
+        logger.warning("Google Maps failed (%s), switching to browser", reason)
+        remaining = max_requests - requests
+        try:
+            view = await find_places_browser(
+                query,
+                latitude,
+                longitude,
+                radius_m,
+                language=language or "en",
+                timeout_s=timeout_s,
+                details=remaining > 0,
+                max_places=min(120, remaining or 120),
+            )
+        except Exception as browser_exc:
+            browser_reason = str(browser_exc).split("\n", 1)[0] or type(browser_exc).__name__
+            raise SearchEngineError(
+                name, f"{reason}. Browser failed: {browser_reason}"
+            ) from browser_exc
+        for hit in view.places:
+            found.setdefault(hit.cid, hit)
+        return PlacesResult(tuple(found.values()), requests + view.requests, True)
+
     # (centre lat, centre lng, side in metres, depth); the root square holds the circle.
     tiles = [(latitude, longitude, 2 * radius_m, 0)]
     while tiles:
         lat, lng, side, depth = tiles.pop(0)
         if _distance_m(latitude, longitude, lat, lng) > radius_m + side * 0.71:
             continue  # the tile lies outside the circle
-        full = True
-        for start in range(0, MAX_START + 1, PAGE_SIZE):
+        full = False
+        for start in range(0, max_start + 1, PAGE_SIZE):
             if requests >= max_requests:
                 return PlacesResult(tuple(found.values()), requests, True)
             params: dict[str, Any] = {
@@ -184,11 +214,15 @@ async def find_places(
             }
             if language:
                 params["language" if provider == "scrapingdog" else "hl"] = language
+            requests += 1
             try:
                 data = await send(params)
+                if google and (data.get("error") or not isinstance(data.get(results_key), list)):
+                    raise SearchEngineError(name, str(data.get("error") or "invalid results")[:200])
             except Exception as exc:
-                raise SearchEngineError(name, str(exc)) from exc
-            requests += 1
+                if not google:
+                    raise SearchEngineError(name, str(exc)) from exc
+                return await browser_fallback(exc)
             if data.get("error"):
                 if "hasn't returned any results" in str(data["error"]):
                     data = {}
@@ -204,8 +238,14 @@ async def find_places(
                     outside += 1
                 if _distance_m(latitude, longitude, place.latitude, place.longitude) <= radius_m:
                     found.setdefault(place.cid, place)
-            if len(page) < PAGE_SIZE or outside * 2 > len(page):
-                full = False
+            # Google can bring nearby places back after several distant pages.
+            # Use the first page for locality, and split only after six full pages.
+            if not google or start == 0:
+                full = outside * 2 <= len(page)
+            if len(page) < PAGE_SIZE:
+                full = google and full and start > MAX_START
+                break
+            if not google and not full:
                 break
         if full:
             if depth >= max_depth:

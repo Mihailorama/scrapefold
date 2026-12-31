@@ -100,7 +100,7 @@ def places(
     latitude: float = typer.Option(..., "--latitude", "--lat", min=-90, max=90),
     longitude: float = typer.Option(..., "--longitude", "--lng", min=-180, max=180),
     radius_m: int = typer.Option(..., min=1),
-    provider: str = typer.Option(..., help="scrapingdog or serpapi"),
+    provider: str = typer.Option(..., help="google (free), scrapingdog or serpapi"),
     max_requests: int = typer.Option(1, min=1),
     language: str | None = None,
     json_out: bool = typer.Option(False, "--json"),
