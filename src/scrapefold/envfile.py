@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 from pathlib import Path
 from threading import Lock
 
@@ -45,3 +46,15 @@ def extra_engines() -> tuple[str, ...]:
             continue
         names.append(name)
     return tuple(names)
+
+
+def headed() -> bool:
+    """True when the host asked for browser windows and has a display to draw them on."""
+    if os.getenv("SCRAPEFOLD_HEADED", "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return False
+    if sys.platform in {"darwin", "win32"} or os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"):
+        return True
+    logging.getLogger(__name__).warning(
+        "SCRAPEFOLD_HEADED: no display, running headless (start under xvfb-run)"
+    )
+    return False

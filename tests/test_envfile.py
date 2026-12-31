@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
-from scrapefold.envfile import load_env_file
+from scrapefold.engines.pydoll import _adapt_options
+from scrapefold.engines.scrapling_stealth import _adapt
+from scrapefold.envfile import headed, load_env_file
+from scrapefold.options import ScrapeOptions
 
 
 def _write(tmp_path: Path, body: str, mode: int = 0o600) -> Path:
@@ -71,3 +75,26 @@ def test_both_env_files(tmp_path, monkeypatch, primary_mode, legacy_mode, shared
             assert os.getenv("REAL_TEST") == "real"
             assert os.getenv("SHARED_TEST") == shared
             assert os.getenv("FALLBACK_TEST") == fallback
+
+
+@pytest.mark.parametrize(
+    ("setting", "display", "platform", "expected"),
+    [
+        ("", ":99", "linux", False),
+        ("0", ":99", "linux", False),
+        ("1", "", "linux", False),
+        ("1", ":99", "linux", True),
+        ("1", "", "darwin", True),
+    ],
+)
+def test_headed_needs_the_setting_and_a_display(
+    monkeypatch: pytest.MonkeyPatch, setting: str, display: str, platform: str, expected: bool
+) -> None:
+    """SCRAPEFOLD-94: browser windows are opt-in and fall back to headless."""
+    monkeypatch.setattr("scrapefold.envfile.sys.platform", platform)
+    monkeypatch.setenv("SCRAPEFOLD_HEADED", setting)
+    monkeypatch.setenv("DISPLAY", display)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    assert headed() is expected
+    assert _adapt_options(ScrapeOptions(), MagicMock).headless is not expected
+    assert _adapt(ScrapeOptions(), "https://example.com/").get("headless", True) is not expected

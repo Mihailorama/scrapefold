@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- Run `pydoll` and `scrapling_stealth` in a browser window with `SCRAPEFOLD_HEADED=1` when a display is available (SCRAPEFOLD-94).
 - Add opt-in [LeadOcean](docs/enrichfold/people-search.md#leadocean) people and company search, enrichment, free counts and record usage reporting (SCRAPEFOLD-105).
 
 ### Changed

@@ -37,6 +37,7 @@ import logging
 from typing import Any
 
 from scrapefold.engines.base import EngineCapabilities, ScrapeEngine
+from scrapefold.envfile import headed
 from scrapefold.html_to_text import html_to_both
 from scrapefold.options import (
     ScrapeOptions,
@@ -79,14 +80,14 @@ def _load_sdk() -> tuple[Any, Any]:
 def _adapt_options(opts: ScrapeOptions, options_cls: Any) -> Any:
     """Build a ChromiumOptions from browser-level options.
 
-    Always headless with the container-safe sandbox flags. ``user_agent`` and
+    Headless unless SCRAPEFOLD_HEADED is set, with the container-safe sandbox flags. ``user_agent`` and
     ``language`` map to their dedicated ChromiumOptions setters. Extra hooks via
     ``opts.extra``: ``pydoll_binary`` sets a non-default Chrome/Chromium path
     (for containers where auto-detection fails), ``pydoll_args`` appends raw
     Chrome flags (e.g. ``--proxy-server=...``).
     """
     options = options_cls()
-    options.headless = True
+    options.headless = not headed()
     # pydoll waits only 10 s for the browser to answer; a loaded host needs longer.
     options.start_timeout = max(int(opts.timeout_s), 10)
 
@@ -125,7 +126,8 @@ def _adapt_options(opts: ScrapeOptions, options_cls: Any) -> Any:
         _add(str(arg))
 
     logger.debug(
-        "pydoll options headless=True binary=%s args=%s",
+        "pydoll options headless=%s binary=%s args=%s",
+        options.headless,
         getattr(options, "binary_location", None),
         options.arguments,
     )
@@ -179,7 +181,7 @@ class PydollEngine(ScrapeEngine):
         super().__init__(api_key)
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
-        """Drive a headless stealth Chromium and return the rendered page."""
+        """Drive a stealth Chromium and return the rendered page."""
         chrome_cls, options_cls = _load_sdk()
         options = _adapt_options(opts, options_cls)
 
