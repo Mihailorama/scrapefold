@@ -310,8 +310,9 @@ route logs the switch and tries the browser for the same circle. It keeps
 places already found and sets `truncated=True` because the browser covers
 one view. Failed search requests and detail pages count toward the budget.
 With no budget left, the browser reads only the list. If the browser is
-unavailable or fails, `SearchEngineError` reports both reasons. No paid
-provider runs automatically.
+unavailable or fails, places already found are returned with
+`truncated=True`. With none found, `SearchEngineError` reports both reasons.
+No paid provider runs automatically.
 
 The request format and field positions come from
 [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper)

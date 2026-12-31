@@ -331,3 +331,20 @@ def test_google_places_cli_json(httpx_mock: HTTPXMock) -> None:
     data = json.loads(result.stdout)
     assert data["requests"] == 1 and not data["truncated"]
     assert data["places"][0]["raw"]["business_status"] == "Open"
+
+
+async def test_google_bad_row_lost_connection_and_no_browser_keep_places(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def browser(*args: Any, **kwargs: Any) -> PlacesResult:
+        raise SearchEngineError("browser_maps", "pip install playwright")
+
+    monkeypatch.setattr(places_browser, "find_places_browser", browser)
+    no_coordinates = map_row()
+    no_coordinates[14][9] = None
+    httpx_mock.add_exception(httpx.ReadTimeout("slow"))
+    httpx_mock.add_response(json=[["query", [[None], *[map_row()] * 19, no_coordinates]]])
+    httpx_mock.add_response(status_code=429)
+    result = await find_places("cafe", *CENTRE, 400, provider="google", max_requests=5)
+    assert [p.name for p in result.places] == ["Cafe"]
+    assert result.requests == 2 and result.truncated

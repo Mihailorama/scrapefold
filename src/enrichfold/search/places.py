@@ -151,12 +151,13 @@ async def find_places(
     async def http(params: dict[str, Any]) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=timeout_s) as client:
             if google:
-                response = await client.get(
-                    endpoint,
-                    params=google_params(params),
-                    # The default HTTP client label gets ratings without counts.
-                    headers={"User-Agent": "Mozilla/5.0 (compatible; enrichfold)"},
-                )
+                # The default HTTP client label gets ratings without counts.
+                client.headers["User-Agent"] = "Mozilla/5.0 (compatible; enrichfold)"
+                web_params = google_params(params)
+                try:
+                    response = await client.get(endpoint, params=web_params)
+                except httpx.TransportError:  # one lost connection must not end a long search
+                    response = await client.get(endpoint, params=web_params)
                 return google_results(response)
             response = await client.get(endpoint, params={**params, "api_key": key})
         check_response(response)
@@ -189,6 +190,9 @@ async def find_places(
             )
         except Exception as browser_exc:
             browser_reason = str(browser_exc).split("\n", 1)[0] or type(browser_exc).__name__
+            if found:
+                logger.warning("Browser failed (%s), returning partial results", browser_reason)
+                return PlacesResult(tuple(found.values()), requests, True)
             raise SearchEngineError(
                 name, f"{reason}. Browser failed: {browser_reason}"
             ) from browser_exc

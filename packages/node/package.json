@@ -6,12 +6,12 @@
   "author": "Mihail R.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Mihailorama/enrichfold.git",
+    "url": "git+https://github.com/Mihailorama/scrapefold.git",
     "directory": "packages/node"
   },
-  "homepage": "https://github.com/Mihailorama/enrichfold#readme",
+  "homepage": "https://github.com/Mihailorama/scrapefold#readme",
   "bugs": {
-    "url": "https://github.com/Mihailorama/enrichfold/issues"
+    "url": "https://github.com/Mihailorama/scrapefold/issues"
   },
   "keywords": [
     "enrichment",

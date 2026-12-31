@@ -97,7 +97,14 @@ def google_results(response: httpx.Response) -> dict[str, Any]:
         if len(rows) == 1 and _at(rows, 0, 18) != []:
             raise SearchEngineError("google_maps", "unrecognized empty results structure")
         rows = rows[1:]
-    try:
-        return {"local_results": [_item(row) for row in rows]}
-    except (TypeError, IndexError, KeyError) as exc:
-        raise SearchEngineError("google_maps", "unexpected place field structure") from exc
+    items: list[dict[str, Any]] = []
+    error: Exception | None = None
+    for row in rows:
+        try:
+            items.append(_item(row))
+        except (SearchEngineError, TypeError, IndexError, KeyError) as exc:
+            error = exc
+            items.append({})  # keeps the page length, which decides whether to read the next page
+    if error and not any(items):
+        raise SearchEngineError("google_maps", "unexpected place structure") from error
+    return {"local_results": items}
