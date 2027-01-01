@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
-- Anubis challenge pages served with status 200 no longer count as opened pages (SCRAPEFOLD-96).
+- Anubis challenge pages served with status 200 no longer count as opened pages. Articles that mention Anubis paths still do (SCRAPEFOLD-96).
 - The anti-bot benchmark recognizes the real Coinbase, Idealista and Coles pages in any language or layout (SCRAPEFOLD-96).
 
 ## [0.23.0] - 2026-12-31
