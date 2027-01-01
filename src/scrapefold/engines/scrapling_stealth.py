@@ -37,7 +37,7 @@ from scrapefold.result import ScrapeResult
 
 _DEFAULT_OPTS = ScrapeOptions()
 _IDLE_MS = 10_000
-_READ_S = 2  # kept back from timeout_s to read the page after the wait
+_READ_S = 5  # kept back from timeout_s: closing the browser counts too and takes up to 2 s
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +69,8 @@ async def _finish(operation: Coroutine[Any, Any, None]) -> None:
 def _settle(timeout_s: float, wait_ms: float = 0, then: Any = None) -> Any:
     """Build a page_action that waits for network idle and keeps the page if it never comes.
 
-    The wait ends after ``_IDLE_MS``, or earlier so the HTML can still be read
-    before ``timeout_s`` runs out. ``then`` is the caller's own page_action.
+    The wait ends after ``_IDLE_MS``, or earlier so the page can be read and
+    the browser closed before ``timeout_s`` runs out. ``then`` is the caller's own page_action.
     """
     deadline = time.monotonic() + timeout_s - wait_ms / 1000 - _READ_S
 
@@ -198,8 +198,8 @@ class ScraplingStealthEngine(ScrapeEngine):
     )
 
     async def _fetch(self, url: str, opts: ScrapeOptions) -> ScrapeResult:
+        kwargs = _adapt(opts, url)  # first: its deadline must include the slow cold import
         session_cls = _load_stealth_session()
-        kwargs = _adapt(opts, url)
 
         logger.debug("scrapling_stealth fetch url=%s kwargs=%s", url, list(kwargs))
 

@@ -324,12 +324,33 @@ async def test_network_idle_wait_leaves_time_to_read_the_page() -> None:
         await _adapt(ScrapeOptions(**opts), "https://example.com/")["page_action"](page)
         return page.wait_for_load_state
 
-    assert 5_000 < (await waited(timeout_s=8)).await_args.kwargs["timeout"] <= 6_000
+    assert 2_000 < (await waited(timeout_s=8)).await_args.kwargs["timeout"] <= 3_000
     (await waited(timeout_s=8, wait_ms=7_000)).assert_not_awaited()
 
     own = AsyncMock()
     (await waited(extra={"scrapling_page_action": own})).assert_awaited_once()
     own.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_cold_import_counts_against_the_network_idle_wait() -> None:
+    import time
+
+    session_cls = MagicMock(side_effect=RuntimeError("stop"))
+
+    def slow_import() -> MagicMock:
+        time.sleep(0.3)
+        return session_cls
+
+    with (
+        patch("scrapefold.engines.scrapling_stealth._load_stealth_session", slow_import),
+        pytest.raises(Exception, match="stop"),
+    ):
+        await _engine().scrape("https://example.com/", ScrapeOptions(timeout_s=8))
+    page = MagicMock()
+    page.wait_for_load_state = AsyncMock()
+    await session_cls.call_args[1]["page_action"](page)
+    assert page.wait_for_load_state.await_args.kwargs["timeout"] <= 2_700
 
 
 @pytest.mark.parametrize("prefix", ["scrapling_", "scrapling_stealth_"])
