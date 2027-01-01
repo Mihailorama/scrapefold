@@ -54,6 +54,7 @@ DEFAULT_ANTIBOT_PHRASES: tuple[str, ...] = (
     "Powered and protected by ![Akamai]",  # Akamai block page as markdown (Adidas)
     "It needs a human touch",  # PerimeterX block page (Fiverr)
     "some scripts and bots are remarkably lifelike",  # PerimeterX captcha served with 200 (Skyscanner)
+    "/.within.website/x/cmd/anubis/",  # Anubis proof-of-work page served with 200, in any language
     "Provisioned request rate has been exceeded",  # rate-limit page (Expedia)
     "To scrape Google use our Google Search API",  # Scrapingdog's refusal JSON
 )
