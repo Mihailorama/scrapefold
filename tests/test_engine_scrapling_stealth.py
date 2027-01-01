@@ -298,12 +298,65 @@ def test_scrapling_proxy_in_supported_options() -> None:
 
 
 @pytest.mark.anyio
-async def test_network_idle_on_by_default_like_ai_utils() -> None:
-    """SCRAPEFOLD-26: ai-utils calls StealthyFetcher.fetch(..., network_idle=True)."""
+async def test_network_idle_wait_is_capped() -> None:
+    """SCRAPEFOLD-96: pages that keep polling never go idle and used to time out."""
     with _patch_session(_make_response()) as session_cls:
         await _engine().scrape("https://example.com/", ScrapeOptions())
-        assert session_cls.call_args[1]["network_idle"] is True
+        kwargs = session_cls.call_args[1]
+        assert "network_idle" not in kwargs
+        page = MagicMock()
+        page.wait_for_load_state = AsyncMock(side_effect=TimeoutError)
+        await kwargs["page_action"](page)  # a page that never goes idle is kept
+        page.wait_for_load_state.assert_awaited_once_with("networkidle", timeout=10_000)
 
-        opts = ScrapeOptions(extra={"scrapling_network_idle": False})
-        await _engine().scrape("https://example.com/", opts)
-        assert session_cls.call_args[1]["network_idle"] is False
+        await _engine().scrape("https://example.com/", ScrapeOptions(wait_until="networkidle"))
+        assert session_cls.call_args[1]["network_idle"] is True
+        assert "page_action" not in session_cls.call_args[1]
+
+
+@pytest.mark.anyio
+async def test_network_idle_wait_leaves_time_to_read_the_page() -> None:
+    from scrapefold.engines.scrapling_stealth import _adapt
+
+    async def waited(**opts: object) -> MagicMock:
+        page = MagicMock()
+        page.wait_for_load_state = AsyncMock(side_effect=TimeoutError)
+        await _adapt(ScrapeOptions(**opts), "https://example.com/")["page_action"](page)
+        return page.wait_for_load_state
+
+    assert 2_000 < (await waited(timeout_s=8)).await_args.kwargs["timeout"] <= 3_000
+    (await waited(timeout_s=8, wait_ms=7_000)).assert_not_awaited()
+
+    own = AsyncMock()
+    (await waited(extra={"scrapling_page_action": own})).assert_awaited_once()
+    own.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_cold_import_counts_against_the_network_idle_wait() -> None:
+    import time
+
+    session_cls = MagicMock(side_effect=RuntimeError("stop"))
+
+    def slow_import() -> MagicMock:
+        time.sleep(0.3)
+        return session_cls
+
+    with (
+        patch("scrapefold.engines.scrapling_stealth._load_stealth_session", slow_import),
+        pytest.raises(Exception, match="stop"),
+    ):
+        await _engine().scrape("https://example.com/", ScrapeOptions(timeout_s=8))
+    page = MagicMock()
+    page.wait_for_load_state = AsyncMock()
+    await session_cls.call_args[1]["page_action"](page)
+    assert page.wait_for_load_state.await_args.kwargs["timeout"] <= 2_700
+
+
+@pytest.mark.parametrize("prefix", ["scrapling_", "scrapling_stealth_"])
+def test_network_idle_override_turns_the_wait_off(prefix: str) -> None:
+    from scrapefold.engines.scrapling_stealth import _adapt
+
+    kwargs = _adapt(ScrapeOptions(extra={f"{prefix}network_idle": False}), "https://example.com/")
+    assert kwargs["network_idle"] is False
+    assert "page_action" not in kwargs
