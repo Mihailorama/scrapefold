@@ -35,6 +35,7 @@ from scrapefold.options import (
 from scrapefold.result import ScrapeResult
 
 _DEFAULT_OPTS = ScrapeOptions()
+_IDLE_MS = 10_000
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,12 @@ async def _finish(operation: Coroutine[Any, Any, None]) -> None:
         raise
 
 
+async def _settle(page: Any) -> None:
+    """Wait for network idle, but take the page as it is after ``_IDLE_MS``."""
+    with suppress(Exception):
+        await page.wait_for_load_state("networkidle", timeout=_IDLE_MS)
+
+
 def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     """Map unified ScrapeOptions to AsyncStealthySession kwargs.
 
@@ -73,11 +80,12 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
           timeout       — from opts.timeout_s (converted to ms)
           wait          — from opts.wait_ms
           wait_selector — from opts.wait_for_selector
-          network_idle  — True only for opts.wait_until == "networkidle"
+          network_idle  — True only for opts.wait_until == "networkidle",
+                          otherwise ``_settle`` waits at most ``_IDLE_MS``
 
     ai-utils parity (SCRAPEFOLD-26), ``get_content_scrapling(stealth=True)``:
       matched  — StealthyFetcher, headless (default)
-      differs  — network_idle only on request (SCRAPEFOLD-96); timeout is
+      differs  — network idle wait is capped (SCRAPEFOLD-96); timeout is
                  ``opts.timeout_s`` (ai-utils: 30 s); the page HTML is
                  read from ``response.html_content``; HTTP >= 400 is returned
                  with ``status_code`` for the router to judge instead of a
@@ -103,9 +111,12 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     if opts.wait_for_selector:
         kwargs["wait_selector"] = opts.wait_for_selector
 
-    # Only on request: pages that keep polling (Amazon, Walmart) never go idle, and
-    # scrapling waits the whole timeout, so a loaded page was lost (SCRAPEFOLD-96).
+    # scrapling's own network_idle waits the whole timeout on pages that keep polling
+    # (Amazon, Walmart) and the loaded page is lost. No wait at all loses pages whose
+    # JS check needs a few seconds (DataDome, Anubis). So cap it (SCRAPEFOLD-96).
     kwargs["network_idle"] = opts.wait_until == "networkidle"
+    if not kwargs["network_idle"]:
+        kwargs["page_action"] = _settle
     if headed():
         kwargs["headless"] = False
 
