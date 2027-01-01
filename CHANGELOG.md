@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- The MCP tool `scrape_url` works again on plain pages. It failed on every page opened by the `requests` engine (SCRAPEFOLD-142).
 - Anubis challenge pages served with status 200 no longer count as opened pages. Articles that mention Anubis paths still do (SCRAPEFOLD-96).
 - The anti-bot benchmark recognizes the real Coinbase, Idealista and Coles pages in any language or layout (SCRAPEFOLD-96).
 
