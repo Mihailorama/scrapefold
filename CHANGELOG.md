@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Fixed
 
+- `scrapling_stealth` no longer waits for the network to go idle by default. Pages that keep loading data, such as Amazon and Walmart, ran into the timeout although they had opened. Pass `wait_until="networkidle"` to wait (SCRAPEFOLD-96).
 - Anubis challenge pages served with status 200 no longer count as opened pages. Articles that mention Anubis paths still do (SCRAPEFOLD-96).
 - The anti-bot benchmark recognizes the real Coinbase, Idealista and Coles pages in any language or layout (SCRAPEFOLD-96).
 

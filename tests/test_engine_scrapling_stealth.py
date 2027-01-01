@@ -298,12 +298,15 @@ def test_scrapling_proxy_in_supported_options() -> None:
 
 
 @pytest.mark.anyio
-async def test_network_idle_on_by_default_like_ai_utils() -> None:
-    """SCRAPEFOLD-26: ai-utils calls StealthyFetcher.fetch(..., network_idle=True)."""
+async def test_network_idle_only_on_request() -> None:
+    """SCRAPEFOLD-96: pages that keep polling never go idle and used to time out."""
     with _patch_session(_make_response()) as session_cls:
         await _engine().scrape("https://example.com/", ScrapeOptions())
+        assert session_cls.call_args[1]["network_idle"] is False
+
+        await _engine().scrape("https://example.com/", ScrapeOptions(wait_until="networkidle"))
         assert session_cls.call_args[1]["network_idle"] is True
 
-        opts = ScrapeOptions(extra={"scrapling_network_idle": False})
+        opts = ScrapeOptions(extra={"scrapling_network_idle": True})
         await _engine().scrape("https://example.com/", opts)
-        assert session_cls.call_args[1]["network_idle"] is False
+        assert session_cls.call_args[1]["network_idle"] is True

@@ -73,11 +73,12 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
           timeout       — from opts.timeout_s (converted to ms)
           wait          — from opts.wait_ms
           wait_selector — from opts.wait_for_selector
-          network_idle  — always True (ai-utils parity)
+          network_idle  — True only for opts.wait_until == "networkidle"
 
     ai-utils parity (SCRAPEFOLD-26), ``get_content_scrapling(stealth=True)``:
-      matched  — StealthyFetcher, headless (default), network_idle=True
-      differs  — timeout is ``opts.timeout_s`` (ai-utils: 30 s); the page HTML is
+      matched  — StealthyFetcher, headless (default)
+      differs  — network_idle only on request (SCRAPEFOLD-96); timeout is
+                 ``opts.timeout_s`` (ai-utils: 30 s); the page HTML is
                  read from ``response.html_content``; HTTP >= 400 is returned
                  with ``status_code`` for the router to judge instead of a
                  hard failure.
@@ -102,10 +103,9 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     if opts.wait_for_selector:
         kwargs["wait_selector"] = opts.wait_for_selector
 
-    # ai-utils parity (SCRAPEFOLD-26): ai-utils calls StealthyFetcher.fetch with
-    # headless=True (scrapling's default) and network_idle=True. Override with
-    # extra={"scrapling_network_idle": False}.
-    kwargs["network_idle"] = True
+    # Only on request: pages that keep polling (Amazon, Walmart) never go idle, and
+    # scrapling waits the whole timeout, so a loaded page was lost (SCRAPEFOLD-96).
+    kwargs["network_idle"] = opts.wait_until == "networkidle"
     if headed():
         kwargs["headless"] = False
 
@@ -154,6 +154,7 @@ class ScraplingStealthEngine(ScrapeEngine):
         {
             "language",
             "render_js",
+            "wait_until",
             "wait_ms",
             "wait_for_selector",
             "user_agent",
