@@ -52,6 +52,7 @@ async def test_html_200_populates_text_markdown_html(httpx_mock: HTTPXMock) -> N
     assert "Hello" in result.text
     assert "Hello" in result.markdown
     assert result.meta["status_code"] == 200
+    json.dumps(result.meta)  # MCP clients get it as JSON (SCRAPEFOLD-142)
     assert result.engine == "requests"
 
 

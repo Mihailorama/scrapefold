@@ -269,7 +269,7 @@ class RequestsEngine(_HttpEngine):
             meta={
                 "status_code": response.status_code,
                 "content_type": content_type,
-                "final_url": response.url,
+                "final_url": str(response.url),
                 # Consumed by router reclassification (detection SIGNATURES).
                 "headers": dict(response.headers),
                 "cookies": dict(response.cookies),
