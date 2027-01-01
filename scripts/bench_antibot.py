@@ -59,7 +59,7 @@ SITES = {
         ("https://www.indeed.com/jobs?q=python+developer", "Python Developer"),
         ("https://medium.com/tag/programming", "Programming"),
         ("https://genius.com/Queen-bohemian-rhapsody-lyrics", "Galileo"),
-        ("https://www.coinbase.com/price/bitcoin", "Bitcoin"),
+        ("https://www.coinbase.com/price/bitcoin", "BTC"),
         ("https://www.trovaprezzi.it/prezzo_ferramenta_scheda_caldaia_baxi.aspx", "Baxi"),
         ("https://www.idealista.it/", "immobili"),
         ("https://www.researchgate.net/topic/Machine-Learning", "Machine Learning"),
@@ -116,7 +116,7 @@ SITES = {
     ],
     "Imperva": [
         ("https://www.pokemoncenter.com/category/plush", "Plush"),
-        ("https://www.coles.com.au/browse/fruit-vegetables", "Coles"),
+        ("https://www.coles.com.au/browse/fruit-vegetables", "1kg"),
     ],
     "Anubis": [
         ("https://lore.kernel.org/lkml/", "PATCH"),
