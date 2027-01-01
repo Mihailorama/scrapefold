@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Coroutine
 from contextlib import suppress
 from typing import Any
@@ -36,6 +37,7 @@ from scrapefold.result import ScrapeResult
 
 _DEFAULT_OPTS = ScrapeOptions()
 _IDLE_MS = 10_000
+_READ_S = 2  # kept back from timeout_s to read the page after the wait
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +66,23 @@ async def _finish(operation: Coroutine[Any, Any, None]) -> None:
         raise
 
 
-async def _settle(page: Any) -> None:
-    """Wait for network idle, but take the page as it is after ``_IDLE_MS``."""
-    with suppress(Exception):
-        await page.wait_for_load_state("networkidle", timeout=_IDLE_MS)
+def _settle(timeout_s: float, wait_ms: float = 0, then: Any = None) -> Any:
+    """Build a page_action that waits for network idle and keeps the page if it never comes.
+
+    The wait ends after ``_IDLE_MS``, or earlier so the HTML can still be read
+    before ``timeout_s`` runs out. ``then`` is the caller's own page_action.
+    """
+    deadline = time.monotonic() + timeout_s - wait_ms / 1000 - _READ_S
+
+    async def action(page: Any) -> None:
+        budget = min(_IDLE_MS, int((deadline - time.monotonic()) * 1000))
+        if budget > 0:  # Playwright reads 0 as "no timeout"
+            with suppress(Exception):
+                await page.wait_for_load_state("networkidle", timeout=budget)
+        if then:
+            await then(page)
+
+    return action
 
 
 def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
@@ -80,8 +95,8 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
           timeout       — from opts.timeout_s (converted to ms)
           wait          — from opts.wait_ms
           wait_selector — from opts.wait_for_selector
-          network_idle  — True only for opts.wait_until == "networkidle",
-                          otherwise ``_settle`` waits at most ``_IDLE_MS``
+          network_idle  — True for opts.wait_until == "networkidle"; when unset,
+                          ``_settle`` waits at most ``_IDLE_MS``
 
     ai-utils parity (SCRAPEFOLD-26), ``get_content_scrapling(stealth=True)``:
       matched  — StealthyFetcher, headless (default)
@@ -114,9 +129,9 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     # scrapling's own network_idle waits the whole timeout on pages that keep polling
     # (Amazon, Walmart) and the loaded page is lost. No wait at all loses pages whose
     # JS check needs a few seconds (DataDome, Anubis). So cap it (SCRAPEFOLD-96).
-    kwargs["network_idle"] = opts.wait_until == "networkidle"
-    if not kwargs["network_idle"]:
-        kwargs["page_action"] = _settle
+    # An explicit wait_until or scrapling_network_idle decides instead of the cap.
+    if opts.wait_until == "networkidle":
+        kwargs["network_idle"] = True
     if headed():
         kwargs["headless"] = False
 
@@ -134,6 +149,10 @@ def _adapt(opts: ScrapeOptions, url: str) -> dict[str, Any]:
     # StealthyFetcher also accepted this legacy alias.
     if "custom_config" in kwargs and not kwargs.get("selector_config"):
         kwargs["selector_config"] = kwargs.pop("custom_config")
+    if "network_idle" not in kwargs:
+        kwargs["page_action"] = _settle(
+            opts.timeout_s, kwargs.get("wait", 0), kwargs.get("page_action")
+        )
     return kwargs
 
 
