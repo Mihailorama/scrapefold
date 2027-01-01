@@ -130,6 +130,12 @@ class TestIsSuspiciousAntibotPhrases:
                 + "x" * 300,
                 {},
             ),
+            # Anubis challenge impersonate returned as content (SCRAPEFOLD-96).
+            (
+                "![](https://lore.kernel.org/.within.website/x/cmd/anubis/static/img/pensive.webp)"
+                + "x" * 300,
+                {"status_code": 200},
+            ),
             ("Too Many Requests Provisioned request rate has been exceeded" + "x" * 300, {}),
             ('{"message":"To scrape Google use our Google Search API. Docs"}' + "x" * 300, {}),
         ],
