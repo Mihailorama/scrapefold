@@ -131,7 +131,7 @@ class RedditSearchEngine(SearchEngine):
         async with httpx.AsyncClient(
             base_url="https://oauth.reddit.com",
             headers={
-                "User-Agent": "linux:scrapefold:0.23.0 (https://github.com/Mihailorama/scrapefold)"
+                "User-Agent": "linux:scrapefold:0.23.1 (https://github.com/Mihailorama/scrapefold)"
             },
             timeout=opts.timeout_s,
         ) as client:

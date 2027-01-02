@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.23.1] - 2027-01-02
+
+Fixes for the MCP `scrape_url` tool, `scrapling_stealth` on pages that keep loading data, and slow default search.
+
 ### Fixed
 
 - Default web search cancels pending engines once five seconds have passed and at least three engines have returned hits. Jina search now skips page content (SCRAPEFOLD-139).
@@ -1207,7 +1211,8 @@ Seven Codex round-3 implementation items tracked in `docs/TECH_DEBT.md`:
 - GitHub Actions CI: lint + type-check + offline tests on Python 3.10/3.11/3.12; PyPI publish via trusted publishing on `v*` tag; opt-in `paid` and `network` test jobs via `workflow_dispatch`.
 - Smoke tests + `ScrapeEngine` ABC contract tests.
 
-[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/mihailorama/scrapefold/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/mihailorama/scrapefold/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/mihailorama/scrapefold/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/mihailorama/scrapefold/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/mihailorama/scrapefold/compare/v0.20.1...v0.21.0
