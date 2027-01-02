@@ -260,6 +260,10 @@ Search returns `query` and `results`. Ask returns `engine`, `model`, `answer` an
 their flags and JSON output. Places returns `places`, `requests` and `truncated`.
 Choose `scrapingdog` or `serpapi` and cap usage with `--max-requests` (default 1).
 
+Both CLIs support [`email find` and `email verify`](../enrichfold/emails.md).
+Use `--json` for the address, verdict, source and attempt costs. Only pass
+`--allow-paid` when the caller authorizes spending provider credits.
+
 ### Firecrawl page monitors
 
 Set `FIRECRAWL_API_KEY` in the environment or private file described above.

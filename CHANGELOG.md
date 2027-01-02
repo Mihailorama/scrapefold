@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Find and verify [work email addresses](docs/enrichfold/emails.md) with `find_email`, `verify_email` or `scrapefold email`. Paid lookups require explicit opt-in (SCRAPEFOLD-124).
+
 ### Fixed
 
 - `scrapling_stealth` waits at most 10 seconds for the network to go idle. Pages that keep loading data, such as Amazon and Walmart, ran into the timeout although they had opened. Pass `wait_until="networkidle"` to wait for the full timeout (SCRAPEFOLD-96).
