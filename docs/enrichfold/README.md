@@ -165,6 +165,16 @@ result = ResearchEngine([
 
 ## Web search and Scrapefold pages
 
+By default, search returns as soon as all engines finish. After five seconds,
+it cancels any remaining engines once at least three engines have each returned
+one or more hits. Empty responses and errors do not count toward the three.
+Cancelled attempts have `ok=False`, elapsed `ms`, an error and zero results.
+Specify `SearchOptions(engines=...)` or `--engines` to wait for every named engine.
+
+Jina search uses [`X-Respond-With: no-content`](https://docs.jina.ai/openapi.json)
+to get titles, URLs and snippets without fetching each page. The raw search
+results no longer include full page content, links or images.
+
 For an audit record, use `run = await search_detailed(query, opts)` from `enrichfold.search`.
 `run.results` contains the same fused results as `search()`. Each entry in `run.engines`
 records the engine, elapsed `ms`, `ok`, `error`, and the number of hits (`results`) before
