@@ -457,6 +457,21 @@
           "https://lurkapi.com/pricing"
         ],
         "condition": "at 500,000 credits"
+      },
+      "socialfetch": {
+        "name": "Social Fetch",
+        "results": "X, LinkedIn, Instagram Reels",
+        "entry": 28,
+        "lowest": 2.7,
+        "free": "100 credits at signup",
+        "text": "Post text or captions",
+        "strength": "Searches posts by keyword and reports credits charged.",
+        "limit": "Prices shown for X (2 credits). LinkedIn costs 5 credits and Reels cost 1 per page.",
+        "sources": [
+          "https://www.socialfetch.dev/pricing.json",
+          "https://www.socialfetch.dev/openapi.json"
+        ],
+        "condition": "Scale annual plan"
       }
     },
     "Other": {

@@ -65,8 +65,9 @@ def _search(args: argparse.Namespace) -> int:
         ]
         stats = [asdict(s) for s in run.engines]
         for stat in stats:
-            if stat["records_used"] is None:
-                del stat["records_used"]
+            for field in ("records_used", "credits_charged"):
+                if stat[field] is None:
+                    del stat[field]
         out = {"query": args.query, "results": rows, "engines": stats}
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:

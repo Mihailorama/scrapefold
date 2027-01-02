@@ -69,6 +69,7 @@ class EngineStat:
     cost_units: float | None
     results: int
     records_used: int | None = None
+    credits_charged: int | None = None
 
 
 @dataclass(frozen=True)

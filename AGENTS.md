@@ -6,7 +6,7 @@ This file mirrors [CLAUDE.md](CLAUDE.md) — pointers, not content. Read the doc
 
 ## What this project is
 
-`scrapefold` — unified Python library for web scraping with one async API across 56 fetch engines, 32 search engines and a built-in anti-bot escalation ladder.
+`scrapefold` — unified Python library for web scraping with one async API across 56 fetch engines, 33 search engines and a built-in anti-bot escalation ladder.
 
 ## Start here
 

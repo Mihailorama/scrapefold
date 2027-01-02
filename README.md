@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong>Turn any URL into clean markdown.</strong><br>
-  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 32 search engines and cited answers.
+  One async Python interface over 56 URL engines — with automatic anti-bot escalation and LLM-ready output. Includes 33 search engines and cited answers.
 </p>
 
 <p align="center">
@@ -130,7 +130,9 @@ The default `timeout_s=30` covers DNS, redirects and the transfer. `max_bytes` d
 
 [SproutsData](docs/enrichfold/README.md#sproutsdata) supports opt-in news, funding and job searches with `SPROUTS_API_KEY`.
 
-One installation provides 56 URL engines, 32 search engines and five answer engines.
+[Social Fetch](docs/enrichfold/README.md#social-fetch) supports opt-in keyword search for X posts, LinkedIn posts and Instagram Reels with `SOCIALFETCH_API_KEY`.
+
+One installation provides 56 URL engines, 33 search engines and five answer engines.
 Use `pip install "scrapefold[browser]"` for the optional Playwright places browser.
 
 ```bash
@@ -820,7 +822,7 @@ Sorted cheapest-first. The **cost** column is scrapefold's internal per-1000-cal
 
 ### SERP APIs
 
-The [tool picker](https://scrapefold.com/tools/) lists all 32 search engines.
+The [tool picker](https://scrapefold.com/tools/) lists all 33 search engines.
 For Google results with fallback, run `scrapefold search "your query" --engines google`.
 The table compares specialist SERP APIs, including several in the registry.
 
