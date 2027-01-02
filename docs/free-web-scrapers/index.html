@@ -133,7 +133,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:42%;--hi:66%;--at:54.1%"></span><b>42-66%</b></td>
 <td class="num" data-label="Opened in every run">29</td>
 <td class="num" data-label="Median per attempt">0.6 s</td>
-<td class="num" data-label="Peak memory">93 MB</td>
+<td class="num" data-label="Peak memory">93 MiB</td>
 </tr>
 <tr>
 <th scope="row">pydoll</th>
@@ -142,7 +142,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:42%;--hi:66%;--at:54.1%"></span><b>42-66%</b></td>
 <td class="num" data-label="Opened in every run">31</td>
 <td class="num" data-label="Median per attempt">9.7 s</td>
-<td class="num" data-label="Peak memory">439 MB</td>
+<td class="num" data-label="Peak memory">439 MiB</td>
 </tr>
 <tr>
 <th scope="row">scrapling_stealth</th>
@@ -151,7 +151,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:31%;--hi:55%;--at:42.6%"></span><b>31-55%</b></td>
 <td class="num" data-label="Opened in every run">25</td>
 <td class="num" data-label="Median per attempt">13.6 s</td>
-<td class="num" data-label="Peak memory">405 MB</td>
+<td class="num" data-label="Peak memory">405 MiB</td>
 </tr>
 <tr>
 <th scope="row">camoufox</th>
@@ -160,7 +160,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:30%;--hi:54%;--at:41.0%"></span><b>30-54%</b></td>
 <td class="num" data-label="Opened in every run">24</td>
 <td class="num" data-label="Median per attempt">18.3 s</td>
-<td class="num" data-label="Peak memory">867 MB</td>
+<td class="num" data-label="Peak memory">867 MiB</td>
 </tr>
 <tr>
 <th scope="row">scrapling_fast</th>
@@ -169,7 +169,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:16%;--hi:37%;--at:24.6%"></span><b>16-37%</b></td>
 <td class="num" data-label="Opened in every run">15</td>
 <td class="num" data-label="Median per attempt">1.0 s</td>
-<td class="num" data-label="Peak memory">149 MB</td>
+<td class="num" data-label="Peak memory">149 MiB</td>
 </tr>
 <tr>
 <th scope="row">lightpanda</th>
@@ -178,7 +178,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:16%;--hi:37%;--at:24.6%"></span><b>16-37%</b></td>
 <td class="num" data-label="Opened in every run">14</td>
 <td class="num" data-label="Median per attempt">0.4 s</td>
-<td class="num" data-label="Peak memory">300 MB</td>
+<td class="num" data-label="Peak memory">300 MiB</td>
 </tr>
 <tr>
 <th scope="row">requests</th>
@@ -187,7 +187,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:14%;--hi:35%;--at:23.0%"></span><b>14-35%</b></td>
 <td class="num" data-label="Opened in every run">13</td>
 <td class="num" data-label="Median per attempt">0.6 s</td>
-<td class="num" data-label="Peak memory">155 MB</td>
+<td class="num" data-label="Peak memory">155 MiB</td>
 </tr>
 <tr>
 <th scope="row">obscura</th>
@@ -196,7 +196,7 @@ footer p { font-size:14px; margin-top:8px }
 <td class="num ci" data-label="95% interval"><span aria-hidden="true" style="--lo:9%;--hi:28%;--at:16.4%"></span><b>9-28%</b></td>
 <td class="num" data-label="Opened in every run">10</td>
 <td class="num" data-label="Median per attempt">2.8 s</td>
-<td class="num" data-label="Peak memory">574 MB</td>
+<td class="num" data-label="Peak memory">574 MiB</td>
 </tr>
 </tbody>
 </table></div>
@@ -311,8 +311,8 @@ footer p { font-size:14px; margin-top:8px }
 <p>On 21 pages, none of the free engines passed our check. Cloudflare accounted for 10 of those.</p>
 <h2 id="when-to-launch-chrome">When to launch Chrome</h2>
 <ol>
-<li>Start with curl_cffi (<code>impersonate</code>). It ran without a browser, took a median of 0.6 s per attempt and used 93 MB of memory at peak.</li>
-<li>If the expected phrase is missing or you detect a block page, retry the URL in Chrome with <code>pydoll</code>. Its median was 9.7 s per attempt and peak memory was 439 MB.</li>
+<li>Start with curl_cffi (<code>impersonate</code>). It ran without a browser, took a median of 0.6 s per attempt and used 93 MiB of memory at peak.</li>
+<li>If the expected phrase is missing or you detect a block page, retry the URL in Chrome with <code>pydoll</code>. Its median was 9.7 s per attempt and peak memory was 439 MiB.</li>
 <li>Consider paying only for pages that both engines still can't open.</li>
 </ol>
 <p>Each engine opened 33 pages, but not the same 33, so together they reached 40. Among all 8 engines, 6 pages opened only with <code>impersonate</code> and 2 only with <code>pydoll</code>. The other 6 engines added nothing to that total.</p>
@@ -390,7 +390,7 @@ footer p { font-size:14px; margin-top:8px }
 </tr>
 </tbody>
 </table></div>
-<p>Install Chrome and put the lightpanda and obscura binaries on your PATH first. <code>scrapefold doctor</code> shows which engines are ready.</p>
+<p>Install Chrome and put the lightpanda and obscura binaries on your PATH first.</p>
 <p>The commands below run all engines on the same checkout. To match our split between commits, run the engines separately by commit and keep the output files separate.</p>
 <pre><code class="language-bash">git clone https://github.com/Mihailorama/scrapefold &amp;&amp; cd scrapefold
 python -m pip install -e '.[impersonate,scrapling,pydoll,camoufox,obscura]'
