@@ -13,7 +13,7 @@ import httpx
 
 from . import leadocean
 from .config import setting
-from .contacts import site_contacts
+from .contacts import _http_fetch, site_contacts
 from .identity import canonical_website_domain, company_email_domain
 from .search.options import SearchOptions
 
@@ -99,14 +99,15 @@ async def _quota(client: httpx.AsyncClient, name: str, key: str, verify: bool) -
             "https://api.leadocean.io/v1/account", headers={"x-api-key": key}
         )
         data = _json(response)["data"]
-        if data["account"]["plan"].lower() != "free":
-            return "paid_only"
         records = data["records"]
         needed = 1 if verify else 2
         remaining = _number(records["remaining"])
         if remaining < needed:
             return "quota_exhausted"
-        return "free" if remaining - _number(records.get("addOn", 0)) >= needed else "paid_only"
+        if data["account"]["plan"].lower() != "free":
+            return "paid_only"
+        # A missing addOn leaves the free share unknown, so it must not default to zero.
+        return "free" if remaining - _number(records["addOn"]) >= needed else "paid_only"
 
     # These balances include purchased credits and don't identify a free allocation.
     if name == "snov":
@@ -228,7 +229,18 @@ async def _site(
 ) -> tuple[EmailResult, int]:
     domain = query["domain"]
     first, last = query["first_name"].casefold(), query["last_name"].casefold()
-    for contact in await site_contacts(domain):
+    pages = 0
+
+    async def fetch(url: str) -> str:
+        nonlocal pages
+        body = await _http_fetch(url, 20)
+        pages += 1
+        return body
+
+    contacts = await site_contacts(domain, fetch=fetch)
+    if not pages:  # site_contacts skips failed pages, an unreachable site is not a miss
+        raise RuntimeError("Company site could not be read")
+    for contact in contacts:
         if contact.kind != "email" or company_email_domain(contact.value) != domain:
             continue
         parts = re.split(r"[._-]", contact.value.split("@")[0].casefold())

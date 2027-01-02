@@ -329,3 +329,43 @@ def test_cli_provider_failure_keeps_attempts(httpx_mock, monkeypatch):
     assert "zerobounce" in data["error"]
     assert data["attempts"][2]["outcome"] == "error"
     assert len(httpx_mock.get_requests()) == 1
+
+
+@pytest.mark.parametrize(
+    "account,records,outcome",
+    [
+        ("free", {"remaining": 5}, "quota_unknown"),
+        ("free", {"remaining": 5, "addOn": 5}, "paid_only"),
+        ("growth", {"remaining": 0, "addOn": 0}, "quota_exhausted"),
+    ],
+)
+async def test_leadocean_quota_is_not_guessed(httpx_mock, monkeypatch, account, records, outcome):
+    monkeypatch.setenv("LEADOCEAN_API_KEY", "test")
+    httpx_mock.add_response(
+        url=f"{OCEAN}/account",
+        json={"success": True, "data": {"account": {"plan": account}, "records": records}},
+    )
+    assert (await verify_email(EMAIL, ["leadocean"])).attempts[0].outcome == outcome
+
+
+async def test_leadocean_finds_a_second_work_address(httpx_mock, monkeypatch):
+    monkeypatch.setenv("LEADOCEAN_API_KEY", "test")
+    ocean(httpx_mock, 1)
+    rows = [
+        {"type": "work", "email": "jane@other.test", "status": "invalid"},
+        {"type": "work", "email": EMAIL, "status": "verified"},
+    ]
+    httpx_mock.add_response(
+        url=f"{OCEAN}/people/enrich",
+        json={
+            "success": True,
+            "data": {"contact_data": {"contact_emails": rows}},
+            "meta": {"credits": 1},
+        },
+    )
+    assert (await verify_email(EMAIL, ["leadocean"])).status == "valid"
+
+
+async def test_unreachable_site_is_an_error(httpx_mock):
+    httpx_mock.add_response(url="https://company.test", status_code=503)
+    assert (await find_email(**PERSON, providers=["site"])).attempts[0].outcome == "error"
