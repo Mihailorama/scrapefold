@@ -69,7 +69,9 @@ class SocialFetchSearchEngine(SearchEngine):
             url = post.get("url") if isinstance(post, dict) else None
             if not isinstance(url, str) or not url.startswith("https://"):
                 continue
-            profile = post.get("owner" if platform == "instagram" else "author") or {}
+            profile = post.get("owner" if platform == "instagram" else "author")
+            if not isinstance(profile, dict):  # one odd post must not lose the whole page
+                profile = {}
             name = profile.get("displayName") or profile.get("name")
             handle = profile.get("handle")
             author = f"@{handle}" if handle else name

@@ -140,3 +140,11 @@ async def test_http_errors(status, code, monkeypatch, httpx_mock, caplog):
     if status == 402:
         assert code in str(err.value)
     assert "sentinel" not in str(err.value) + caplog.text
+
+
+async def test_odd_author_keeps_the_page(httpx_mock: HTTPXMock) -> None:
+    url = "https://x.com/a/status/1"
+    tweets = [{"url": url, "author": "a", "text": "hello"}]
+    httpx_mock.add_response(json={"data": {"tweets": tweets}, "meta": {"creditsCharged": 2}})
+    (hit,) = await get_search_engine("socialfetch")(api_key="test").search("q", SearchOptions())
+    assert (hit.url, hit.title) == (url, "hello")
