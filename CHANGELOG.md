@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Add opt-in Social Fetch keyword search for X posts, LinkedIn posts and Instagram Reels with per-call credit reporting (SCRAPEFOLD-127).
+
 ### Fixed
 
 - Default web search cancels pending engines once five seconds have passed and at least three engines have returned hits. Jina search now skips page content (SCRAPEFOLD-139).

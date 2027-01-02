@@ -280,6 +280,26 @@ The `twingly` news engine reads `TWINGLY_API_KEY` (a trial key allows 100 reques
 
 With `LURKAPI_API_KEY`, use `--engine lurkapi` for X posts or set `SearchOptions(engines=("lurkapi",), extra={"lurkapi_platform": "instagram"})` for Instagram Reels.
 
+### Social Fetch
+
+With `SOCIALFETCH_API_KEY`, run `enrichfold search "coffee" --engine socialfetch --json`
+for X posts. Social Fetch only runs when named. In Python, select the platform with
+`SearchOptions(engines=("socialfetch",), extra={"socialfetch_platform": "linkedin"})`.
+Set `socialfetch_platform` to `x` (default, also `twitter`) for X posts, `linkedin` for
+LinkedIn posts or `instagram` for Reels. Each hit retains the original author in
+`raw["author"]` for posts or `raw["owner"]` for Reels when available.
+
+One [page](https://www.socialfetch.dev/openapi.json) costs
+[2 credits for X, 5 for LinkedIn or 1 for Reels](https://www.socialfetch.dev/pricing.json)
+as of 2027-01-02. The [X overview](https://www.socialfetch.dev/docs/platforms/twitter)
+lists 1 credit, but the [endpoint reference](https://www.socialfetch.dev/docs/api/v1/twitter/search/get)
+and pricing file both list 2.
+
+The engine skips the paid Instagram country filter and never requests
+another page. Even an empty page can cost credits. `search_detailed()` and CLI JSON
+report `meta.creditsCharged` as `engines[].credits_charged` when supplied.
+[HTTP 402](https://www.socialfetch.dev/docs/errors) means the balance or monthly key limit is exhausted.
+
 ## Businesses in an area (Google Maps)
 
 `find_places` searches a circle and returns a Maps link, name, category,

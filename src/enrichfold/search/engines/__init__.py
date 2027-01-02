@@ -182,6 +182,12 @@ _REGISTRY: dict[str, Callable[[], type[SearchEngine]]] = {
             fromlist=["LurkAPISearchEngine"],
         ).LurkAPISearchEngine
     ),
+    "socialfetch": lambda: (
+        __import__(
+            "enrichfold.search.engines.socialfetch_search",
+            fromlist=["SocialFetchSearchEngine"],
+        ).SocialFetchSearchEngine
+    ),
     "reddit": lambda: (
         __import__(
             "enrichfold.search.engines.reddit", fromlist=["RedditSearchEngine"]

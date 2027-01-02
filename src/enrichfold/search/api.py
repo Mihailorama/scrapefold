@@ -47,6 +47,7 @@ _NOT_DEFAULT: frozenset[str] = frozenset(
         "reddit",
         "serpapi_bing",
         "serpapi_yandex",
+        "socialfetch",
         "sproutsdata",
     }
 )
@@ -125,13 +126,14 @@ async def search_detailed(
     per_engine: dict[str, list[SearchHit]] = {}
     for engine, task, outcome, ms in zip(engines, tasks, outcomes, elapsed_ms, strict=True):
         cost = engine.reported_cost_usd
+        records, credits = engine.records_used, engine.credits_charged
         if task in pending:
             outcome = SearchEngineError(engine.NAME, "cancelled after enough engines returned hits")
         if isinstance(outcome, BaseException):
             if (
                 raise_on_failure
                 and len(engines) == 1
-                and engine.NAME in ("reddit", "sproutsdata", "lurkapi", "leadocean")
+                and engine.NAME in ("reddit", "sproutsdata", "lurkapi", "leadocean", "socialfetch")
                 and isinstance(outcome, SearchEngineError)
             ):
                 raise outcome
@@ -140,13 +142,11 @@ async def search_detailed(
             if isinstance(outcome, SearchEngineError) and not outcome.message and outcome.__cause__:
                 error = type(outcome.__cause__).__name__
             logger.warning("search engine %s failed: %s", engine.NAME, error)
-            stats.append(EngineStat(engine.NAME, ms, False, error, cost, 0, engine.records_used))
+            stats.append(EngineStat(engine.NAME, ms, False, error, cost, 0, records, credits))
             continue
         if cost is None:
             cost = engine.ESTIMATED_COST_USD
-        stats.append(
-            EngineStat(engine.NAME, ms, True, None, cost, len(outcome), engine.records_used)
-        )
+        stats.append(EngineStat(engine.NAME, ms, True, None, cost, len(outcome), records, credits))
         # ``google`` answers through one provider; credit that provider.
         per_engine[outcome[0].engine if outcome else engine.NAME] = outcome
 

@@ -742,6 +742,12 @@
         "SERPER_API_KEY"
       ]
     },
+    "socialfetch": {
+      "requires_api_key": true,
+      "env": [
+        "SOCIALFETCH_API_KEY"
+      ]
+    },
     "sproutsdata": {
       "requires_api_key": true,
       "env": [
@@ -1643,6 +1649,7 @@
     "reddit",
     "serpapi_bing",
     "serpapi_yandex",
+    "socialfetch",
     "sproutsdata"
   ],
   "monitor": "firecrawl",

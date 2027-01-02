@@ -79,6 +79,7 @@ class SearchEngine(ABC):
     # The fan-out creates a fresh instance per attempt, including duplicate selections.
     reported_cost_usd: float | None = None
     records_used: int | None = None
+    credits_charged: int | None = None
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key
