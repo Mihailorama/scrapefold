@@ -28,6 +28,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, TypeVar
 
 from enrichfold.contacts import contacts_for
+from enrichfold.emails import find_email, verify_email
 from enrichfold.search import ask, find_places
 from scrapefold._log_redact import install as _install_log_redaction
 from scrapefold._network import FileTooLargeError
@@ -153,6 +154,7 @@ __all__ = [
     "extract_into",
     "fetch_file",
     "find_citations",
+    "find_email",
     "find_places",
     "fuse",
     "get_ladder",
@@ -164,6 +166,7 @@ __all__ = [
     "scrape_many",
     "scrape_sync",
     "search",
+    "verify_email",
 ]
 
 

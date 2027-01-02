@@ -365,6 +365,9 @@ for site, found in contacts.items():
 It reads what the site prints. It does not check that a mailbox exists or that
 an ID is valid.
 
+To find a specific person's work address or check deliverability, see
+[Find and verify a work email](emails.md). Both commands use free lookups by default.
+
 ## Treg: people, companies, and other catalog sources
 
 Install `scrapefold` and supply `TREG_TOKEN`.

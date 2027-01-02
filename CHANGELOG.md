@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Added
+
+- Find and verify [work email addresses](docs/enrichfold/emails.md) with `find_email`, `verify_email` or `scrapefold email`. Paid lookups require explicit opt-in (SCRAPEFOLD-124).
+
 ### Fixed
 
 - `scrapefold doctor` names the command that installs the browser `scrapling_stealth` needs: `patchright install chromium`. `scrapling install` fetches a different build, and the engine then reported `missing_browser` (SCRAPEFOLD-96).

@@ -1,6 +1,6 @@
 """scrapefold — Typer CLI entry point.
 
-Subcommands: batch, classifieds, search, ask, places, fetch, scrape, actor, monitor, crawl, list-engines, classify, install, doctor, update, mcp.
+Subcommands: batch, classifieds, search, ask, places, email, fetch, scrape, actor, monitor, crawl, list-engines, classify, install, doctor, update, mcp.
 --json flag everywhere; errors fatal with non-zero exit code.
 """
 
@@ -128,6 +128,53 @@ def places(
             typer.echo(f"{place.name}  {place.address}  {place.source_url}")
         if result.truncated:
             typer.echo("Results may be incomplete.", err=True)
+
+
+email = typer.Typer(help="Find or verify a work email.", no_args_is_help=True)
+app.add_typer(email, name="email")
+
+
+@email.command("find")
+def email_find(
+    first: str = typer.Option(...),
+    last: str = typer.Option(...),
+    domain: str = typer.Option(...),
+    allow_paid: bool = False,
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Find a published work address for a person."""
+    from enrichfold.cli import _email
+
+    raise typer.Exit(
+        _email(
+            argparse.Namespace(
+                action="find",
+                first=first,
+                last=last,
+                domain=domain,
+                allow_paid=allow_paid,
+                json=json_out,
+            )
+        )
+    )
+
+
+@email.command("verify")
+def email_verify(
+    address: str,
+    allow_paid: bool = False,
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Check deliverability of an email address."""
+    from enrichfold.cli import _email
+
+    raise typer.Exit(
+        _email(
+            argparse.Namespace(
+                action="verify", address=address, allow_paid=allow_paid, json=json_out
+            )
+        )
+    )
 
 
 def _engines_arg(engines: str | None) -> tuple[str, ...] | None:

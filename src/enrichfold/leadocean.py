@@ -199,8 +199,11 @@ class LeadOceanClient:
         contact = result["data"].get("contact_data") or {}
         job = _current(contact)
         emails = contact.get("contact_emails") or []
+        works = [e for e in emails if e.get("type") == "work" and e.get("email")]
+        # A person can have several work addresses: the requested one wins over the first.
         work: dict[str, Any] = next(
-            (e for e in emails if e.get("type") == "work" and e.get("email")), {}
+            (e for e in works if e["email"].casefold() == work_email.casefold()),
+            works[0] if works else {},
         )
         phones = contact.get("contact_phones") or []
         return LeadOceanPerson(

@@ -1,4 +1,4 @@
-"""``enrichfold`` command line: search, ask, engine status, MCP registration."""
+"""``enrichfold`` command line: search, ask, email, engine status, MCP registration."""
 
 from __future__ import annotations
 
@@ -107,6 +107,42 @@ def _ask(args: argparse.Namespace) -> int:
             print("\nSources:")
             for i, c in enumerate(citations, 1):
                 print(f"[{i}] {c['title'] or c['url']} {c['url']}")
+    return 0
+
+
+def _email(args: argparse.Namespace) -> int:
+    from scrapefold import find_email, verify_email
+
+    try:
+        if args.action == "find":
+            result = asyncio.run(
+                find_email(
+                    first_name=args.first,
+                    last_name=args.last,
+                    domain=args.domain,
+                    allow_paid=args.allow_paid,
+                )
+            )
+        else:
+            result = asyncio.run(verify_email(args.address, allow_paid=args.allow_paid))
+    except ValueError as exc:
+        return _fail(args, str(exc))
+    failures = [a.provider for a in result.attempts if a.outcome == "error"]
+    if not result.value and failures:
+        message = f"Email lookup failed for {', '.join(failures)}"
+        if args.json:
+            print(json.dumps({**asdict(result), "error": message}))
+        else:
+            print(message, file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(asdict(result), ensure_ascii=False))
+    elif result.value:
+        print(f"{result.value}  {result.status}  [{result.provider}]")
+        if result.source_url:
+            print(result.source_url)
+    else:
+        print("No result")
     return 0
 
 
@@ -223,6 +259,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_ask)
+
+    email = sub.add_parser("email", help="find or verify a work email")
+    actions = email.add_subparsers(dest="action", required=True)
+    find = actions.add_parser("find")
+    find.add_argument("--first", required=True)
+    find.add_argument("--last", required=True)
+    find.add_argument("--domain", required=True)
+    verify = actions.add_parser("verify")
+    verify.add_argument("address")
+    for p in (find, verify):
+        p.add_argument("--allow-paid", action="store_true")
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(func=_email)
 
     p = sub.add_parser("list-engines", help="search engines and key status")
     p.add_argument("--json", action="store_true")
