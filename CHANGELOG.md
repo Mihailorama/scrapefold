@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+### Fixed
+
+- `scrapefold doctor` names the command that installs the browser `scrapling_stealth` needs: `patchright install chromium`. `scrapling install` fetches a different build, and the engine then reported `missing_browser` (SCRAPEFOLD-96).
+
 ## [0.23.1] - 2027-01-02
 
 Fixes for the MCP `scrape_url` tool, `scrapling_stealth` on pages that keep loading data, and slow default search.
