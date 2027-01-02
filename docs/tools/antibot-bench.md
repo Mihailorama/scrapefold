@@ -6,6 +6,12 @@ The bench is `scripts/bench_antibot.py`: 61 pages in 10 protection groups. A pag
 passes only if its text contains a phrase from the real page, which a block page lacks. Sites
 also judge the IP address, so scores move between networks and runs.
 
+## Free engines, 2027-01-01 (SCRAPEFOLD-96)
+
+Eight free engines, three runs each: [results](https://scrapefold.com/free-web-scrapers/) and
+[raw rows](https://github.com/Mihailorama/scrapefold/releases/download/bench-2027-01-01/free-engines-2027-01-01.jsonl).
+`impersonate` and `pydoll` opened 33 pages each and 40 together, the same set as all eight.
+
 ## Flowda, 2026-12-24 (SCRAPEFOLD-81)
 
 Run on the devserver against main with PR #60 merged, `--engines flowda --workers 2`, three runs back to back.

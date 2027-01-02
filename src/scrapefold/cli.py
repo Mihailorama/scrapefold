@@ -423,7 +423,7 @@ def _install_hint(name: str) -> str:
     )
     setup = {
         "obscura": "install -Dm755 ./obscura ~/.local/bin/obscura",
-        "scrapling": "scrapling install",
+        "scrapling": "patchright install chromium",
         "camoufox": "python -m camoufox fetch",
         "shardbrowser": "shardx install",
         "cloakbrowser": "cloakbrowser login",
