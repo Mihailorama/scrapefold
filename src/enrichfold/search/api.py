@@ -22,6 +22,7 @@ from enrichfold.search.types import EngineStat, SearchHit, SearchResult, SearchR
 logger = logging.getLogger(__name__)
 
 _KEYLESS_FALLBACK: tuple[str, ...] = ("duckduckgo",)
+_DEFAULT_WAIT_S = 5.0
 
 
 def _instantiate(name: str) -> SearchEngine | None:
@@ -93,22 +94,39 @@ async def search_detailed(
     engines = _select_engines(opts)
 
     elapsed_ms = [0] * len(engines)
+    nonempty = 0
 
     async def attempt(index: int, engine: SearchEngine) -> list[SearchHit]:
+        nonlocal nonempty
         started = monotonic()
         try:
-            return await engine.search(query, opts)
+            hits = await engine.search(query, opts)
+            if hits:
+                nonempty += 1
+            return hits
         finally:
             elapsed_ms[index] = int((monotonic() - started) * 1000)
 
-    outcomes = await asyncio.gather(
-        *(attempt(i, engine) for i, engine in enumerate(engines)),
-        return_exceptions=True,
-    )
+    tasks = [asyncio.create_task(attempt(i, engine)) for i, engine in enumerate(engines)]
+    pending = set(tasks)
+    try:
+        if pending:
+            timeout = None if opts.engines else _DEFAULT_WAIT_S
+            _, pending = await asyncio.wait(tasks, timeout=timeout)
+            while pending and nonempty < 3:
+                _, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        # Drain even on caller cancellation, keeping selection order for fusion.
+        for task in pending:
+            task.cancel()
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+
     stats: list[EngineStat] = []
     per_engine: dict[str, list[SearchHit]] = {}
-    for engine, outcome, ms in zip(engines, outcomes, elapsed_ms, strict=True):
+    for engine, task, outcome, ms in zip(engines, tasks, outcomes, elapsed_ms, strict=True):
         cost = engine.reported_cost_usd
+        if task in pending:
+            outcome = SearchEngineError(engine.NAME, "cancelled after enough engines returned hits")
         if isinstance(outcome, BaseException):
             if (
                 raise_on_failure
