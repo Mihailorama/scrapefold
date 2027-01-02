@@ -1,6 +1,6 @@
 """SERP engines ported from ai-utils: Jina, SerpAPI Google/Yandex, Scrapingdog,
 Outscraper. All HTTP is mocked with payloads shaped like the vendors' documented
-replies; request parameters are the ones ai-utils sends."""
+replies."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _params(httpx_mock: HTTPXMock) -> dict[str, str]:
     return dict(httpx_mock.get_requests()[0].url.params)
 
 
-async def test_jina_sends_ai_utils_body_and_maps_json(httpx_mock: HTTPXMock) -> None:
+async def test_jina_requests_snippets_without_page_content(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
         method="POST",
         url="https://s.jina.ai/search",
@@ -30,8 +30,6 @@ async def test_jina_sends_ai_utils_body_and_maps_json(httpx_mock: HTTPXMock) -> 
                     "title": "Acme",
                     "url": "https://acme.test/",
                     "description": "Acme makes anvils",
-                    "content": "# Acme\nfull page markdown",
-                    "links": {"About": "https://acme.test/about"},
                 },
                 {"title": "second", "url": "https://two.test/", "description": ""},
             ],
@@ -39,22 +37,18 @@ async def test_jina_sends_ai_utils_body_and_maps_json(httpx_mock: HTTPXMock) -> 
     )
 
     hits = await get_search_engine("jina")(api_key="jina_k").search(
-        'Acme "anvils"', SearchOptions(count=1)
+        'Acme "anvils"', SearchOptions(count=1, extra={"jina_gl": "de"})
     )
 
     request = httpx_mock.get_requests()[0]
     assert request.headers["authorization"] == "Bearer jina_k"
     assert request.headers["accept"] == "application/json"
-    assert json.loads(request.content) == {
-        "q": "Acme anvils",
-        "withGeneratedAlt": True,
-        "withLinksSummary": True,
-        "withImagesSummary": True,
-    }
+    assert request.headers["x-respond-with"] == "no-content"
+    assert json.loads(request.content) == {"q": "Acme anvils", "gl": "de"}
     assert [(h.url, h.title, h.snippet, h.engine) for h in hits] == [
         ("https://acme.test/", "Acme", "Acme makes anvils", "jina")
     ]
-    assert hits[0].raw["content"].startswith("# Acme")
+    assert hits[0].raw["description"] == "Acme makes anvils"
 
 
 def test_jina_reads_ai_utils_env_name(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -144,7 +138,7 @@ async def test_serpapi_bing_market_and_relative_links(
     httpx_mock.add_response(json={"organic_results": rows})
     hits = await get_search_engine("serpapi_bing")(api_key="k").search("q", opts)
     assert [(h.url, h.rank) for h in hits] == [("https://b.test/", 0)]
-    params = httpx_mock.get_request().url.params
+    params = _params(httpx_mock)
     assert params["engine"] == "bing"
     assert {key: params[key] for key in ("cc", "mkt") if key in params} == sent
 

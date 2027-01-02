@@ -1,13 +1,8 @@
 """Jina search: ``POST https://s.jina.ai/search``.
 
-Reads ``JINA_API_KEY`` (or ai-utils' ``JINAAI_API_KEY``). The body copies
-ai-utils' ``perform_jinaai_search``: ``q`` with double quotes removed, plus
-``withGeneratedAlt``, ``withLinksSummary`` and ``withImagesSummary``. ai-utils
-reads the default markdown reply; this engine adds ``Accept: application/json``
-to get the same results as structured items, so each hit's ``raw`` keeps
-Jina's ``content``, ``links`` and ``images``. Extra body fields go through
-``jina_*`` extras. Jina returns its own page size; hits are cut to
-``opts.count``.
+Reads ``JINA_API_KEY`` (or ai-utils' ``JINAAI_API_KEY``). Request search
+snippets without reading each result page. Extra body fields go through
+``jina_*`` extras.
 """
 
 from __future__ import annotations
@@ -26,14 +21,7 @@ _ENDPOINT = "https://s.jina.ai/search"
 
 
 def _build_body(query: str, opts: SearchOptions) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "q": query.replace('"', ""),
-        "withGeneratedAlt": True,
-        "withLinksSummary": True,
-        "withImagesSummary": True,
-    }
-    body.update(strip_extra_prefix(opts.extra, "jina_"))
-    return body
+    return {"q": query.replace('"', ""), **strip_extra_prefix(opts.extra, "jina_")}
 
 
 class JinaSearchEngine(SearchEngine):
@@ -48,6 +36,7 @@ class JinaSearchEngine(SearchEngine):
             "Authorization": f"Bearer {self.api_key or ''}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "X-Respond-With": "no-content",
         }
         async with httpx.AsyncClient(timeout=float(opts.timeout_s)) as client:
             response = await client.post(_ENDPOINT, json=_build_body(query, opts), headers=headers)
